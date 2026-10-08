@@ -1,0 +1,2190 @@
+(function () {
+	'use strict';
+	var cfg = window.ppaccessFrontend || {};
+	
+	// Debug: Log config on load
+	console.log('PaywallProject: Config loaded', {
+		has_rest: !!cfg.rest,
+		has_captcha_provider: !!cfg.captcha_provider,
+		captcha_provider: cfg.captcha_provider,
+		has_captcha_site_key: !!cfg.captcha_site_key
+	});
+	
+	if (!cfg.rest) { return; }
+	var core = window.ppaccessCore || {};
+
+	// Refresh the nonce on page load so cached pages don't use a stale one.
+	// The /public/nonce endpoint is uncached and always returns a fresh value.
+	// We fire this immediately and queue any REST calls behind the promise.
+	// Account token: stored locally so it never bleeds into non-account requests.
+	// Seeded from the server-baked cfg.account_token (set in wp_localize_script
+	// for logged-in users) and refreshed by each /public/nonce response.
+	var accountToken = cfg.account_token || null;
+
+	var nonceReady = fetch(
+		(cfg.rest || '').replace(/\/$/, '') + '/public/nonce',
+		{ method: 'GET', credentials: 'same-origin' }
+	).then(function (r) {
+		return r.ok ? r.json() : null;
+	}).then(function (data) {
+		if (data && data.nonce) { cfg.nonce = data.nonce; }
+		if (data && data.account_token) { accountToken = data.account_token; }
+	}).catch(function () { /* keep the page-load nonce as fallback */ });
+
+	function postJSON(path, body, opts) {
+		// Wait for the nonce refresh before sending any authenticated request.
+		return nonceReady.then(function () {
+			return core.api.postJSON(cfg, path, body, opts);
+		});
+	}
+
+	function postJSONWithAccountToken(path, body) {
+		// Like postJSON but sends X-PPAccess-Account-Token instead of X-WP-Nonce.
+		// Used only for My Account actions so WP core's rest_cookie_check_errors
+		// (which fires on any X-WP-Nonce header that fails verification) cannot
+		// block the request before our permission_callback runs.
+		return nonceReady.then(function () {
+			return core.api.postJSON(cfg, path, body, { accountToken: accountToken });
+		});
+	}
+
+	function addLoginToken(url, token) {
+		if (!token || !url) { return url; }
+		var sep = url.indexOf('?') >= 0 ? '&' : '?';
+		return url + sep + 'ppaccess_login=' + encodeURIComponent(token);
+	}
+
+	function setResult(form, success, message) {
+		var box = form.querySelector('.ppaccess-form-result');
+		if (!box) { return; }
+		box.classList.remove('success', 'error');
+		box.classList.add(success ? 'success' : 'error');
+		box.textContent = message;
+	}
+
+	function addCaptcha(form, body, action) {
+		// Ensure hidden input exists for reCAPTCHA v3
+		if (cfg && cfg.captcha_provider === 'recaptcha_v3' && cfg.captcha_site_key) {
+			var input = form.querySelector('input[name="captcha_token"]');
+			if (!input) {
+				input = document.createElement('input');
+				input.type = 'hidden';
+				input.name = 'captcha_token';
+				form.appendChild(input);
+			}
+		}
+		
+		return core.captcha.add(cfg, form, body, action).then(function (result) {
+			// Debug: log captcha result
+			if (cfg && cfg.captcha_provider !== 'none') {
+				console.log('PaywallProject Captcha: Result for action "' + action + '":', {
+					has_token: !!(result && (result.captcha_token || result['g-recaptcha-response'] || result['cf-turnstile-response'])),
+					provider: cfg.captcha_provider
+				});
+			}
+			return result;
+		});
+	}
+
+	function formatMoney(cents, currency) {
+		return core.money.format(cfg.currency_format || {}, cents, currency);
+	}
+
+	function discountedAmountCents(coupon, amountCents, currency) {
+		return core.coupon.discountedAmountCents(coupon, amountCents, currency);
+	}
+
+	function amountTargets(form) {
+		var roots = [form];
+		var section = form.closest ? form.closest('.ppaccess-subscribe') : null;
+		var standalone = form.closest ? form.closest('.ppaccess-standalone-page') : null;
+		if (section) { roots.push(section); }
+		if (standalone) { roots.push(standalone); }
+
+		var targets = [];
+		roots.forEach(function (root) {
+			if (!root || !root.querySelectorAll) { return; }
+			root.querySelectorAll('[data-ppaccess-amount-due]').forEach(function (target) {
+				if (targets.indexOf(target) === -1) {
+					targets.push(target);
+				}
+			});
+		});
+		return targets;
+	}
+
+	function setAmountDue(form, amountCents) {
+		// If a plan-change preview owns the display (e.g. "no charge today"),
+		// don't let coupon validation or resets overwrite it.
+		if (form.getAttribute('data-ppaccess-amount-locked')) { return; }
+		var currency = form.getAttribute('data-currency') || cfg.currency || 'usd';
+		// If this subscriber has Stripe credit on account, apply it automatically
+		// to every price update so the displayed amount is always the net charge.
+		var creditCents = parseInt(form.getAttribute('data-ppaccess-credit-cents') || '0', 10);
+		if (creditCents > 0) {
+			amountCents = Math.max(0, amountCents - creditCents);
+		}
+		amountTargets(form).forEach(function (target) {
+			target.textContent = formatMoney(amountCents, currency);
+		});
+
+		if (form.getAttribute('data-mode') === 'inline' && form.getAttribute('data-recurring') !== '1') {
+			var button = form.querySelector('.ppaccess-subscribe-button');
+			if (button) {
+				button.textContent = 'Pay ' + formatMoney(amountCents, currency);
+			}
+		}
+	}
+
+	function couponStatus(input) {
+		var parent = input.parentNode;
+		if (!parent) { return null; }
+		var status = parent.querySelector('[data-ppaccess-coupon-status]');
+		if (status) { return status; }
+		status = document.createElement('p');
+		status.className = 'ppaccess-coupon-status';
+		status.setAttribute('data-ppaccess-coupon-status', '');
+		status.setAttribute('role', 'status');
+		status.setAttribute('aria-live', 'polite');
+		input.insertAdjacentElement('afterend', status);
+		return status;
+	}
+
+	function setCouponStatus(input, message, state) {
+		var status = couponStatus(input);
+		if (!status) { return; }
+		status.classList.toggle('is-error', state === 'error');
+		status.classList.toggle('is-pending', state === 'pending');
+		status.textContent = message || '';
+
+		// Also show a compact applied badge next to the first amount-due element
+		// (the "Due today" price in the order summary above the form).
+		var form = input.closest('form');
+		if (!form) { return; }
+		var root = (form.closest && (form.closest('.ppaccess-standalone-page') || form.closest('.ppaccess-subscribe'))) || form;
+		var priceEl = root.querySelector('[data-ppaccess-amount-due]');
+		if (!priceEl) { return; }
+		var badge = priceEl.parentNode.querySelector('.ppaccess-coupon-badge');
+		if (state === 'success' && message) {
+			if (!badge) {
+				badge = document.createElement('span');
+				badge.className = 'ppaccess-coupon-badge';
+				badge.style.cssText = 'display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:#15803d;background:#dcfce7;border-radius:4px;padding:2px 7px;vertical-align:middle';
+				priceEl.insertAdjacentElement('afterend', badge);
+			}
+			badge.textContent = message;
+		} else if (badge) {
+			badge.remove();
+		}
+	}
+
+	function normalizeCouponCode(code) {
+		return core.coupon.normalizeCode(code);
+	}
+
+	function initCouponPricing(form) {
+		var input = form.querySelector('input[name="coupon"]');
+		if (!input) { return; }
+
+		var levelId = parseInt(form.getAttribute('data-level-id') || '0', 10);
+		var currency = form.getAttribute('data-currency') || cfg.currency || 'usd';
+		if (!levelId) { return; }
+
+		// Read dynamically so that the surcharge notice can update data-amount
+		// before coupons are applied on top.
+		function baseAmount() {
+			return parseInt(form.getAttribute('data-amount') || '0', 10);
+		}
+
+		var timer = null;
+		var requestId = 0;
+		var lastCheckedCode = null;
+
+		function resetCoupon() {
+			requestId++;
+			lastCheckedCode = null;
+			// If a plan-change preview has locked the amount (e.g. "no charge today"),
+			// don't reset back to the base price — the preview owns the display.
+			if (!form.getAttribute('data-ppaccess-amount-locked')) {
+				setAmountDue(form, baseAmount());
+			}
+			setCouponStatus(input, '', '');
+			// Re-run the plan-change preview so it reflects the removed coupon.
+			if (typeof form._ppRunPreview === 'function') { form._ppRunPreview(); }
+		}
+
+		function validateCoupon() {
+			var code = (input.value || '').trim();
+			var normalizedCode = normalizeCouponCode(code);
+			if (!normalizedCode) {
+				resetCoupon();
+				return;
+			}
+			if (normalizedCode === lastCheckedCode) {
+				return;
+			}
+
+			var thisRequest = ++requestId;
+			setCouponStatus(input, 'Checking coupon...', 'pending');
+			postJSON('/public/check-coupon', {
+				code: code,
+				level_id: levelId
+			}, { skipToken: true }).then(function (res) {
+				if (thisRequest !== requestId) { return; }
+				if (!res.ok || !res.body || !res.body.valid) {
+					lastCheckedCode = normalizedCode;
+					setAmountDue(form, baseAmount());
+					setCouponStatus(input, (res.body && res.body.message) || 'That coupon is not valid.', 'error');
+					return;
+				}
+
+				var amount = discountedAmountCents(res.body, baseAmount(), currency);
+				var saved = Math.max(0, baseAmount() - amount);
+				var appliedCode = res.body.code || code.toUpperCase();
+				input.value = appliedCode;
+				lastCheckedCode = normalizeCouponCode(appliedCode);
+				setAmountDue(form, amount);
+				setCouponStatus(input, 'Coupon ' + appliedCode + ' applied. You saved ' + formatMoney(saved, currency) + '.', 'success');
+				// Re-run the plan-change preview so it accounts for the newly applied coupon.
+				if (typeof form._ppRunPreview === 'function') { form._ppRunPreview(); }
+			}).catch(function () {
+				if (thisRequest !== requestId) { return; }
+				setAmountDue(form, baseAmount());
+				setCouponStatus(input, 'Could not check that coupon.', 'error');
+			});
+		}
+
+		input.addEventListener('input', function () {
+			window.clearTimeout(timer);
+			if (!(input.value || '').trim()) {
+				resetCoupon();
+				return;
+			}
+			if (normalizeCouponCode(input.value) !== lastCheckedCode) {
+				requestId++;
+			}
+			timer = window.setTimeout(validateCoupon, 450);
+		});
+		input.addEventListener('blur', function () {
+			window.clearTimeout(timer);
+			validateCoupon();
+		});
+
+		// Auto-apply if the input was pre-filled from a URL parameter.
+		if ((input.value || '').trim()) {
+			validateCoupon();
+		}
+
+		// Return a handle so other initializers (e.g. surcharge) can reset or
+		// re-validate the coupon total after changing data-amount.
+		return {
+			resetCoupon: resetCoupon,
+			revalidate: function () {
+				lastCheckedCode = null; // force re-check against new base amount
+				validateCoupon();
+			}
+		};
+	}
+
+	// Donation / pay-what-you-want levels: keep the form's data-amount and the
+	// displayed total in sync with the amount the buyer types, clamped to the
+	// level's configured range. The server re-clamps authoritatively.
+	function initCustomAmount(form, couponHandle) {
+		var input = form.querySelector('input[name="custom_amount"]');
+		if (!input) { return; }
+
+		function clampCents() {
+			var value = parseFloat(input.value);
+			if (isNaN(value) || value < 0) { value = 0; }
+			var cents = Math.round(value * 100);
+			var minAttr = parseFloat(input.getAttribute('min'));
+			var maxAttr = parseFloat(input.getAttribute('max'));
+			if (!isNaN(minAttr) && minAttr > 0 && cents < Math.round(minAttr * 100)) {
+				cents = Math.round(minAttr * 100);
+			}
+			if (!isNaN(maxAttr) && maxAttr > 0 && cents > Math.round(maxAttr * 100)) {
+				cents = Math.round(maxAttr * 100);
+			}
+			return cents;
+		}
+
+		function apply(revalidateCoupon) {
+			var cents = clampCents();
+			form.setAttribute('data-amount', String(cents));
+			// revalidate() re-applies any coupon against the new base and also
+			// refreshes the displayed amount-due; without a coupon handle just
+			// update the total directly.
+			if (revalidateCoupon && couponHandle && typeof couponHandle.revalidate === 'function') {
+				couponHandle.revalidate();
+			} else {
+				setAmountDue(form, cents);
+			}
+		}
+
+		// Live total while typing (cheap); re-check the coupon on commit (network).
+		input.addEventListener('input', function () { apply(false); });
+		input.addEventListener('change', function () {
+			// Snap the visible field to the clamped value so it's clear the minimum
+			// (or maximum) was applied — e.g. typing 9 under a $10 minimum shows 10.
+			var cents = clampCents();
+			var snapped = cents / 100;
+			var formatted = (cents % 100 === 0) ? String(snapped) : snapped.toFixed(2);
+			if (input.value !== '' && input.value !== formatted) {
+				input.value = formatted;
+			}
+			apply(true);
+		});
+		apply(false);
+	}
+
+	function bindForm(selector, path, transformBody, loadingText, minLoadingMs) {
+		document.addEventListener('submit', function (event) {
+			var form = event.target;
+			if (!form || !form.matches || !form.matches(selector)) { return; }
+			event.preventDefault();
+			var submitBtn = form.querySelector('[type="submit"]');
+			var data = new FormData(form);
+			var body = {};
+			data.forEach(function (value, key) { body[key] = value; });
+			if (typeof transformBody === 'function') { body = transformBody(body); }
+			setBtnLoading(submitBtn, true, loadingText);
+			// Hold the loading state for a minimum time so a fast response still reads
+			// as deliberate; the result (and any notice below) is delayed to match.
+			var started = Date.now();
+			function settle(done) {
+				var wait = Math.max(0, (minLoadingMs || 0) - (Date.now() - started));
+				if (wait > 0) { setTimeout(done, wait); } else { done(); }
+			}
+			addCaptcha(form, body, 'ppaccess_' + path.replace(/[^a-z0-9]+/gi, '_')).then(function (bodyWithCaptcha) {
+				return postJSON(path, bodyWithCaptcha);
+			}).then(function (res) {
+				settle(function () {
+					if (!res.ok) {
+						setBtnLoading(submitBtn, false);
+						setResult(form, false, (res.body && res.body.message) || 'Request failed.');
+						return;
+					}
+					setResult(form, true, (res.body && res.body.message) || 'Success.');
+					// On redirect, keep the spinner spinning through navigation; otherwise restore.
+					if (res.body && res.body.redirect) { window.location = res.body.redirect; return; }
+					setBtnLoading(submitBtn, false);
+				});
+			}).catch(function () {
+				settle(function () {
+					setBtnLoading(submitBtn, false);
+					setResult(form, false, 'Network error.');
+				});
+			});
+		});
+	}
+
+	bindForm('#ppaccess-register-form', '/public/register');
+	bindForm('#ppaccess-login-form', '/public/login', null, 'Signing in…');
+	bindForm('#ppaccess-lostpassword-form', '/public/lost-password', null, 'Sending…', 1200);
+	bindForm('#ppaccess-resetpass-form', '/public/reset-password', null, 'Saving…');
+
+	// Markup for the "account already exists — sign in" step shown in the free
+	// registration slide-up. Shared by both entry points (email-check and the
+	// post-OTP user_exists case) so they stay in sync. Includes a passwordless
+	// "email me a sign-in link" fallback for people who don't remember their
+	// password — the link works in any browser/device (it's a self-contained,
+	// server-validated token, not tied to this session).
+	function existingAccountLoginHtml(email) {
+		return '<p style="margin:0 0 12px;font-size:14px">An account with that email already exists. Sign in to continue:</p>' +
+			'<form class="ppaccess-form ppaccess-login-inline" style="margin:0">' +
+				'<input type="hidden" name="email" value="' + escHtml(email) + '">' +
+				'<div class="ppaccess-form-row"><label>Password</label>' +
+					'<input type="password" name="password" required autocomplete="current-password">' +
+				'</div>' +
+				'<button type="submit" class="ppaccess-button" style="width:100%">Sign in</button>' +
+				'<div class="ppaccess-form-result" role="status" aria-live="polite"></div>' +
+			'</form>' +
+			'<p class="ppaccess-inline-forgot-wrap" style="margin:10px 0 0;font-size:13px;text-align:center">' +
+				'<a href="#" class="ppaccess-inline-forgot" data-email="' + escHtml(email) + '">Forgot your password? Email me a sign-in link</a>' +
+			'</p>';
+	}
+
+	// Passwordless "email me a sign-in link" fallback in the existing-account step.
+	document.addEventListener('click', function (event) {
+		var link = event.target && event.target.closest ? event.target.closest('.ppaccess-inline-forgot') : null;
+		if (!link) { return; }
+		event.preventDefault();
+		if (link.getAttribute('data-ppaccess-busy')) { return; }
+		var email = link.getAttribute('data-email') || '';
+		if (!email) { return; }
+		link.setAttribute('data-ppaccess-busy', '1');
+		var original = link.textContent;
+		link.textContent = 'Sending…';
+		function restoreLink() {
+			link.removeAttribute('data-ppaccess-busy');
+			link.textContent = 'Could not send the link. Try again';
+			setTimeout(function () { link.textContent = original; }, 3000);
+		}
+		// Return the user to the article they were on after they click the link.
+		// skipToken: a public endpoint — must not consume a pending checkout token.
+		postJSON('/public/passwordless', { email: email, redirect: window.location.href }, { skipToken: true })
+			.then(function (res) {
+				if (!res.ok) { restoreLink(); return; }
+				var wrap = link.closest('.ppaccess-inline-forgot-wrap') || link;
+				wrap.textContent = 'Check your email for a link to sign in. The link expires in 30 minutes.';
+			})
+			.catch(restoreLink);
+	});
+
+	// Inline login form injected when a free-registration email already exists.
+	document.addEventListener('submit', function (event) {
+		var form = event.target;
+		if (!form || !form.matches || !form.matches('.ppaccess-login-inline')) { return; }
+		event.preventDefault();
+		var data = new FormData(form);
+		var body = { email: data.get('email') || '', password: data.get('password') || '' };
+		var submit = form.querySelector('button[type=submit]');
+		if (submit) { submit.disabled = true; }
+		addCaptcha(form, body, 'ppaccess_login').then(function (b) {
+			return postJSON('/public/login', b);
+		}).then(function (res) {
+			if (!res.ok) {
+				if (submit) { submit.disabled = false; }
+				setResult(form, false, (res.body && res.body.message) || 'Invalid email or password.');
+				return;
+			}
+			// Reload so the restriction resolver re-runs with the authenticated session.
+			window.location.reload();
+		}).catch(function () {
+			if (submit) { submit.disabled = false; }
+			setResult(form, false, 'Network error.');
+		});
+	});
+
+	// Free registration — two-step OTP flow.
+	// Step 1: email submitted → request OTP → show code input.
+	// Step 2: code submitted → verify OTP → final registration submit.
+	document.addEventListener('submit', function (event) {
+		var form = event.target;
+		if (!form || !form.matches) { return; }
+
+		// ── Step 1: initial email form ──────────────────────────────────────
+		if (form.matches('.ppaccess-quick-register')) {
+			event.preventDefault();
+			var emailInput = form.querySelector('[name=email]');
+			var email = emailInput ? emailInput.value.trim() : '';
+			if (!email) { setResult(form, false, 'Please enter your email.'); return; }
+
+			var btn = form.querySelector('[type=submit]');
+			if (btn) { btn.disabled = true; btn.textContent = 'Sending code…'; }
+			setResult(form, true, '');
+
+			// Always send the code first. Whether the email already has an account
+			// is only revealed after the visitor proves they own the inbox (the
+			// submit step answers user_exists), so the form can't be used to probe
+			// which addresses are registered.
+			postJSON('/public/free-registration/request-otp', { email: email })
+				.then(function (res) {
+					if (!res.ok) {
+						if (btn) { btn.disabled = false; btn.textContent = 'Continue'; }
+						setResult(form, false, (res.body && res.body.message) || 'Could not send code.');
+						return;
+					}
+					// Collect any extra hidden fields (level, source_post_id, etc.)
+					var hiddenFields = '';
+					var inputs = form.querySelectorAll('input[type=hidden]');
+					for (var i = 0; i < inputs.length; i++) {
+						hiddenFields += '<input type="hidden" name="' + escHtml(inputs[i].name) + '" value="' + escHtml(inputs[i].value) + '">';
+					}
+					// Replace the form with the OTP code-entry step.
+					var wrapper = document.createElement('div');
+					wrapper.className = form.className;
+					wrapper.style.cssText = form.style.cssText;
+					wrapper.innerHTML =
+						'<p style="margin:0 0 12px;font-size:14px">We sent a 6-digit code to <strong>' + escHtml(email) + '</strong>. Enter it below to verify your email.</p>' +
+						'<form class="ppaccess-form ppaccess-otp-verify" style="margin:0" autocomplete="off">' +
+							'<input type="hidden" name="email" value="' + escHtml(email) + '">' +
+							hiddenFields +
+							'<div class="ppaccess-form-row">' +
+								'<label for="ppaccess-otp-code">Verification code</label>' +
+								'<input id="ppaccess-otp-code" type="text" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">' +
+							'</div>' +
+							'<button type="submit" class="ppaccess-button" style="width:100%">Verify &amp; create account</button>' +
+							'<div class="ppaccess-form-result" role="status" aria-live="polite"></div>' +
+						'</form>' +
+						'<p style="margin:10px 0 0;font-size:13px;text-align:center">' +
+							'<a href="#" class="ppaccess-otp-resend" data-email="' + escHtml(email) + '">Resend code</a>' +
+						'</p>';
+					form.parentNode.replaceChild(wrapper, form);
+				})
+				.catch(function () {
+					if (btn) { btn.disabled = false; btn.textContent = 'Continue'; }
+					setResult(form, false, 'Network error. Please try again.');
+				});
+			return;
+		}
+
+		// ── Step 2: OTP verify + final submit ───────────────────────────────
+		if (form.matches('.ppaccess-otp-verify')) {
+			event.preventDefault();
+			var otpEmail = (form.querySelector('[name=email]') || {}).value || '';
+			var otpCode  = (form.querySelector('[name=otp_code]') || {}).value || '';
+			if (!otpCode || otpCode.replace(/\D/g, '').length !== 6) {
+				setResult(form, false, 'Please enter the 6-digit code.');
+				return;
+			}
+
+			var otpBtn = form.querySelector('[type=submit]');
+			if (otpBtn) { otpBtn.disabled = true; otpBtn.textContent = 'Verifying…'; }
+			setResult(form, true, '');
+
+			postJSON('/public/free-registration/verify-otp', { email: otpEmail, code: otpCode.replace(/\D/g, '') })
+				.then(function (res) {
+					if (!res.ok) {
+						if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
+						setResult(form, false, (res.body && res.body.message) || 'Incorrect code.');
+						return;
+					}
+					// Code verified — collect all fields and submit registration.
+					if (otpBtn) { otpBtn.textContent = 'Creating account…'; }
+					var formData = new FormData(form);
+					var body = {};
+					formData.forEach(function (value, key) { body[key] = value; });
+					body.otp_code = otpCode.replace(/\D/g, '');
+					// Single-use proof from verify-otp that THIS browser verified the code.
+					body.otp_token = (res.body && res.body.otp_token) || '';
+					return addCaptcha(form, body, 'ppaccess_free_registration_submit').then(function (bodyWithCaptcha) {
+						return postJSON('/public/free-registration/submit', bodyWithCaptcha);
+					}).then(function (submitRes) {
+						if (!submitRes.ok) {
+							if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
+							setResult(form, false, (submitRes.body && submitRes.body.message) || 'Registration failed.');
+							return;
+						}
+						if (submitRes.body && submitRes.body.user_exists) {
+							var wrapper2 = document.createElement('div');
+							wrapper2.className = 'ppaccess-form ppaccess-quick-register';
+							wrapper2.innerHTML = existingAccountLoginHtml(otpEmail);
+							var otpParent = form.closest('.ppaccess-quick-register') || form.parentNode;
+							otpParent.parentNode.replaceChild(wrapper2, otpParent);
+							return;
+						}
+						document.cookie = 'ppaccess_nag_loc=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
+						if (submitRes.body && submitRes.body.redirect) {
+							window.location = submitRes.body.redirect;
+						} else {
+							window.location.reload();
+						}
+					});
+				})
+				.catch(function () {
+					if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
+					setResult(form, false, 'Network error. Please try again.');
+				});
+			return;
+		}
+	});
+
+	// Resend OTP code link.
+	document.addEventListener('click', function (event) {
+		var link = event.target;
+		if (!link || !link.matches || !link.matches('.ppaccess-otp-resend')) { return; }
+		event.preventDefault();
+		var email = link.getAttribute('data-email') || '';
+		if (!email) { return; }
+		link.textContent = 'Sending…';
+		postJSON('/public/free-registration/request-otp', { email: email })
+			.then(function (res) {
+				link.textContent = res.ok ? 'Code resent!' : 'Could not resend. Try again.';
+				setTimeout(function () { link.textContent = 'Resend code'; }, 4000);
+			})
+			.catch(function () {
+				link.textContent = 'Could not resend. Try again.';
+				setTimeout(function () { link.textContent = 'Resend code'; }, 4000);
+			});
+	});
+
+	function initShippingSurchargeNotice(form, couponHandle) {
+		var surchargeAmountCents = parseInt(form.getAttribute('data-surcharge-amount') || '0', 10);
+		if (!surchargeAmountCents) { return; }
+		var localCodes = (form.getAttribute('data-surcharge-postal-codes') || '')
+			.split(',').map(function (c) { return c.trim().toUpperCase().replace(/\s+/g, ''); }).filter(Boolean);
+		var postalInput = form.querySelector('[name="shipping_postal_code"]');
+		if (!postalInput) { return; }
+
+		var originalAmountCents = parseInt(form.getAttribute('data-amount') || '0', 10);
+		var currency = form.getAttribute('data-currency') || cfg.currency || 'usd';
+
+		var notice = document.createElement('p');
+		notice.className = 'ppaccess-surcharge-notice';
+		notice.style.cssText = 'display:none;margin-top:6px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:4px;padding:6px 10px;font-size:13px';
+		postalInput.parentNode.appendChild(notice);
+
+		function update() {
+			var code = postalInput.value.trim().toUpperCase().replace(/\s+/g, '');
+			var applies = code && (localCodes.length === 0 || localCodes.indexOf(code) === -1);
+
+			var newBase = applies ? originalAmountCents + surchargeAmountCents : originalAmountCents;
+			form.setAttribute('data-amount', String(newBase));
+
+			if (applies) {
+				notice.textContent = 'A shipping surcharge of ' + formatMoney(surchargeAmountCents, currency) + ' per billing period has been added for your area.';
+				notice.style.display = 'block';
+			} else {
+				notice.style.display = 'none';
+			}
+
+			// Re-validate the coupon against the new base so a pre-filled coupon
+			// isn't cleared when the postal code changes.
+			if (couponHandle) { couponHandle.revalidate(); }
+			else { setAmountDue(form, newBase); }
+		}
+
+		postalInput.addEventListener('input', update);
+		postalInput.addEventListener('change', update);
+	}
+
+	// Stripe requires a customer name whenever a shipping address is sent, so as
+	// soon as the shopper types any shipping field, the first/last name inputs
+	// become required (and revert when every shipping field is cleared again).
+	function initShippingNameRequirement(form) {
+		var shippingInputs = form.querySelectorAll('[name^="shipping_"]');
+		if (!shippingInputs.length) { return; }
+		var nameInputs = [];
+		['first_name', 'last_name'].forEach(function (key) {
+			var el = form.querySelector('[name="' + key + '"]');
+			if (el) { nameInputs.push(el); }
+		});
+		if (!nameInputs.length) { return; }
+
+		function hasShipping() {
+			for (var i = 0; i < shippingInputs.length; i++) {
+				if ((shippingInputs[i].value || '').trim() !== '') { return true; }
+			}
+			return false;
+		}
+
+		function update() {
+			var required = hasShipping();
+			nameInputs.forEach(function (el) {
+				if (required) { el.setAttribute('required', 'required'); }
+				else if (!el.hasAttribute('data-ppaccess-req-locked')) { el.removeAttribute('required'); }
+			});
+		}
+
+		// Remember inputs the level already marks required so we never un-require them.
+		nameInputs.forEach(function (el) {
+			if (el.hasAttribute('required')) { el.setAttribute('data-ppaccess-req-locked', '1'); }
+		});
+		shippingInputs.forEach(function (el) {
+			el.addEventListener('input', update);
+			el.addEventListener('change', update);
+		});
+		update();
+	}
+
+	function checkTosAccepted(form) {
+		var cb = form ? form.querySelector('input[name="tos_accepted"]') : null;
+		return !cb || cb.checked;
+	}
+
+	var subscribeForm = document.getElementById('ppaccess-subscribe-form');
+	if (subscribeForm) {
+		var mode = subscribeForm.getAttribute('data-mode') || cfg.checkout_mode || 'redirect';
+		var couponHandle = initCouponPricing(subscribeForm);
+		initShippingSurchargeNotice(subscribeForm, couponHandle);
+		initShippingNameRequirement(subscribeForm);
+		initCustomAmount(subscribeForm, couponHandle);
+
+		// Check if the logged-in user already has a recurring subscription.
+		// If so, show a proration preview before they submit.
+		// Skip for non-recurring levels.
+		var levelSlug = subscribeForm.getAttribute('data-level') || '';
+		var levelIsRecurring = subscribeForm.getAttribute('data-recurring') === '1';
+		var levelHasTrial = subscribeForm.getAttribute('data-has-trial') === '1';
+		if (levelSlug && levelIsRecurring && !levelHasTrial && cfg.nonce && document.body.classList.contains('logged-in')) {
+			initPlanChangePreview(subscribeForm, levelSlug, mode);
+		}
+
+		if ('inline' === mode && typeof Stripe !== 'undefined') {
+			initInlineSubscribe(subscribeForm);
+		} else {
+			subscribeForm.addEventListener('submit', function (event) {
+				event.preventDefault();
+				var box = subscribeForm.querySelector('.ppaccess-form-result');
+				var submit = subscribeForm.querySelector('button[type=submit]');
+				if (!checkTosAccepted(subscribeForm)) {
+					if (box) { box.classList.add('error'); box.textContent = 'Please agree to the terms above before continuing.'; }
+					return;
+				}
+				var data = new FormData(subscribeForm);
+				var body = { level: subscribeForm.getAttribute('data-level') || data.get('level') || '' };
+				['email', 'password', 'coupon', 'custom_amount', 'source_post_id'].forEach(function (k) {
+					var v = data.get(k);
+					if (v) { body[k] = v; }
+				});
+				body.redirect_to = window.location.href;
+				if (submit) { submit.disabled = true; }
+				if (box) { box.classList.remove('success', 'error'); box.textContent = 'Redirecting to Stripe…'; }
+				addCaptcha(subscribeForm, body, 'ppaccess_subscribe').then(function (bodyWithCaptcha) {
+					return postJSON('/public/subscribe', bodyWithCaptcha);
+				}).then(function (res) {
+					if (!res.ok || !res.body || !res.body.redirect) {
+						if (submit) { submit.disabled = false; }
+						if (box) { box.classList.add('error'); box.textContent = (res.body && res.body.message) || 'Could not start checkout.'; }
+						return;
+					}
+					window.location = res.body.redirect;
+				}).catch(function () {
+					if (submit) { submit.disabled = false; }
+					if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+				});
+			});
+		}
+	}
+
+	function formatMoneyCents(cents, currency) {
+		var abs = Math.abs(cents);
+		var dollars = (abs / 100).toFixed(2);
+		var symbol = currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '$';
+		return (cents < 0 ? '-' : '') + symbol + dollars + ' ' + currency.toUpperCase();
+	}
+
+	function initPlanChangePreview(form, levelSlug, mode) {
+		var box = form.querySelector('.ppaccess-form-result');
+		var submit = form.querySelector('button[type=submit]');
+		var banner = document.createElement('div');
+		banner.className = 'ppaccess-plan-change-preview';
+		banner.style.cssText = 'display:none;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;padding:14px 16px;margin:12px 0;font-size:14px;line-height:1.5';
+
+		var reviewStep = form.querySelector('[data-ppaccess-step="review"] .ppaccess-checkout-step-body');
+		var insertTarget = reviewStep || (submit && submit.parentNode ? submit.parentNode : null);
+		if (insertTarget) {
+			if (reviewStep && submit && submit.parentNode === reviewStep) {
+				reviewStep.insertBefore(banner, submit);
+			} else if (reviewStep) {
+				reviewStep.insertBefore(banner, reviewStep.firstChild);
+			} else if (submit && submit.parentNode) {
+				submit.parentNode.insertBefore(banner, submit);
+			}
+		}
+
+		// Wire up postal code input to re-fetch the preview when the code changes,
+		// so that adding a surcharge-triggering postal code updates the banner live.
+		var postalEl = form ? form.querySelector('[name="shipping_postal_code"]') : null;
+		var postalDebounce;
+		if (postalEl) {
+			postalEl.addEventListener('change', function () {
+				clearTimeout(postalDebounce);
+				postalDebounce = setTimeout(function () {
+					// Clear the amount lock so the re-fetch can update prices.
+					form.removeAttribute('data-ppaccess-amount-locked');
+					runPreview(postalEl.value.trim());
+				}, 400);
+			});
+		}
+
+		var previewSeq = 0; // incremented on each call; stale responses are ignored
+		function runPreview(postalCode, attempt) {
+		attempt = attempt || 1;
+		var maxAttempts = 3;
+		var seq = ++previewSeq;
+		// Retry a transient failure (e.g. a brief Stripe blip surfaced as a 5xx)
+		// with a short backoff, as long as no newer request has superseded us.
+		function retryIfTransient() {
+			if (seq === previewSeq && attempt < maxAttempts) {
+				setTimeout(function () { runPreview(postalCode, attempt + 1); }, 600 * attempt);
+				return true;
+			}
+			return false;
+		}
+		var previewPayload = { level: levelSlug };
+		if (postalCode) {
+			previewPayload.shipping_postal_code = postalCode;
+		}
+		var couponEl = form ? form.querySelector('input[name="coupon"]') : null;
+		var couponCode = (couponEl ? (couponEl.value || '') : (form ? (form.getAttribute('data-prefill-coupon') || '') : '')).trim();
+		if (couponCode) {
+			previewPayload.coupon = couponCode;
+		}
+		postJSON('/public/account/preview-plan-change', previewPayload, { preserveToken: true })
+			.then(function (res) {
+				if (seq !== previewSeq) { return; } // a newer request is in flight — discard
+				if (!res.ok || !res.body) {
+					retryIfTransient();
+					return;
+				}
+				var b = res.body;
+
+				// Current sub is trialing (or target has a trial): backend will cancel
+				// and start fresh — show a neutral notice, no confirmation needed.
+				if (b.cancel_and_recheckout) {
+					banner.style.display = 'block';
+					var currentLabel = b.current_is_trial ? 'trial' : 'subscription';
+					banner.innerHTML = '<p style="margin:0 0 4px"><strong>Switching to ' + escHtml(b.level_name) + '</strong></p>'
+						+ '<p style="margin:0">Your current ' + currentLabel + ' will be cancelled and a new subscription will start today.</p>';
+					if (mode !== 'inline' && submit) {
+						// Redirect mode: go straight to checkout page; backend cancels on arrival.
+						var recheckoutBtn = document.createElement('button');
+						recheckoutBtn.type = 'button';
+						recheckoutBtn.className = submit.className;
+						recheckoutBtn.textContent = 'Continue to checkout';
+						submit.parentNode.replaceChild(recheckoutBtn, submit);
+						recheckoutBtn.addEventListener('click', function () {
+							recheckoutBtn.disabled = true;
+							window.location = b.checkout_url || window.location.href;
+						});
+					}
+					// Inline mode: submit button is untouched — normal handler runs.
+					return;
+				}
+
+				// Fresh checkout (no active Stripe subscription). If the customer has a
+				// Stripe credit balance, Stripe will apply it automatically — show the
+				// effective amount due rather than the full plan price.
+				if (b.fresh_checkout) {
+					// Stripe customer balance: negative value = credit on account.
+					// Store it on the form so setAmountDue always nets it out,
+					// regardless of whether a coupon is also applied.
+					var freshCreditCents = b.customer_balance_cents ? -b.customer_balance_cents : 0;
+					if (freshCreditCents > 0) {
+						form.setAttribute('data-ppaccess-credit-cents', freshCreditCents);
+						// Re-run setAmountDue with current displayed price to apply credit now.
+						// Use level_price_cents as the base; coupon validation will also call
+						// setAmountDue if a coupon is active, which will apply credit too.
+						setAmountDue(form, b.level_price_cents || 0);
+						// Show a badge so the subscriber knows credit is being applied.
+						var freshCreditRoot = (form.closest && (form.closest('.ppaccess-standalone-page') || form.closest('.ppaccess-subscribe'))) || form;
+						var freshPriceEl = freshCreditRoot.querySelector('[data-ppaccess-amount-due]');
+						if (freshPriceEl) {
+							var freshBadge = freshPriceEl.parentNode.querySelector('.ppaccess-coupon-badge');
+							if (!freshBadge) {
+								freshBadge = document.createElement('span');
+								freshBadge.className = 'ppaccess-coupon-badge';
+								freshBadge.style.cssText = 'display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:#15803d;background:#dcfce7;border-radius:4px;padding:2px 7px;vertical-align:middle';
+								freshPriceEl.insertAdjacentElement('afterend', freshBadge);
+							}
+							freshBadge.textContent = formatMoneyCents(freshCreditCents, b.currency) + ' credit applied';
+						}
+					}
+					return;
+				}
+
+				// Switching to a non-recurring plan: cancel sub + redirect to one-time checkout.
+				if (b.non_recurring) {
+					banner.style.display = 'block';
+					banner.innerHTML = '<p style="margin:0 0 8px"><strong>Switching to ' + escHtml(b.level_name) + '</strong></p>'
+						+ '<p style="margin:0">Your recurring subscription will be cancelled and you\'ll complete a one-time purchase instead.</p>';
+					if (submit) {
+						var confirmBtn = document.createElement('button');
+						confirmBtn.type = 'button';
+						confirmBtn.className = submit.className;
+						confirmBtn.textContent = 'Cancel subscription & continue';
+						submit.parentNode.replaceChild(confirmBtn, submit);
+						confirmBtn.addEventListener('click', function () {
+							confirmBtn.disabled = true;
+							if (box) { box.classList.remove('success', 'error'); box.textContent = 'Cancelling subscription…'; }
+							var couponInputNR = form.querySelector('input[name="coupon"]');
+							postJSON('/public/account/change-plan', { level: levelSlug, coupon: couponInputNR ? (couponInputNR.value || '') : '' })
+								.then(function (res2) {
+									var dest = (res2.body && res2.body.redirect) ? res2.body.redirect : (b.checkout_url || window.location.href);
+									window.location = dest;
+								}).catch(function () {
+									confirmBtn.disabled = false;
+									if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+								});
+						});
+					}
+					return;
+				}
+
+				var amountText;
+				var headingText;
+				if (b.same_plan) {
+					headingText = 'Updating your ' + escHtml(b.level_name) + ' subscription';
+					if (b.amount_due > 0) {
+						// A surcharge is being added — write the display first, then lock
+						// so the concurrent coupon revalidation (triggered by the postal
+						// code change event) can't race in and overwrite with the
+						// coupon-discounted plan price.
+						amountText = 'A prorated shipping surcharge of <strong>' + formatMoneyCents(b.amount_due, b.currency) + '</strong> will be charged today.';
+						amountTargets(form).forEach(function (el) { el.textContent = formatMoneyCents(b.amount_due, b.currency); });
+						form.setAttribute('data-ppaccess-amount-locked', '1');
+					} else {
+						amountText = 'No charge today — any changes (such as a coupon) will apply on your next renewal.';
+						// Lock the amount display so resetCoupon() can't overwrite it.
+						form.setAttribute('data-ppaccess-amount-locked', '1');
+						// Set all amount-due elements (including the order summary "Due today"
+						// and the review panel) to "—". Both show today's charge, which is $0.
+						// Use amountTargets() so we reach the review panel, which lives outside
+						// the <form> tag in the checkout steps sibling div.
+						amountTargets(form).forEach(function (el) { el.textContent = '—'; });
+					}
+				} else {
+					headingText = 'Switching to ' + escHtml(b.level_name);
+					var prorationTotal = typeof b.proration_total === 'number' ? b.proration_total : b.amount_due;
+					if (prorationTotal < 0) {
+						// Downgrade: the unused time on the old plan exceeds the new plan
+						// cost — Stripe will add the difference as credit to the account.
+						var creditBack = -prorationTotal;
+						amountText = 'No charge today — you\'ll receive a <strong>' + formatMoneyCents(creditBack, b.currency) + '</strong> credit applied to your next invoice.';
+						amountTargets(form).forEach(function (el) { el.textContent = '—'; });
+						form.setAttribute('data-ppaccess-amount-locked', '1');
+					} else if (b.amount_due <= 0) {
+						if (b.starting_balance < 0) {
+							// Credit on account fully covers the prorated charge.
+							amountText = 'No charge today — your account credit covers the cost of switching plans.';
+							amountTargets(form).forEach(function (el) { el.textContent = '—'; });
+							form.setAttribute('data-ppaccess-amount-locked', '1');
+						} else {
+							// $0 proration with no credit (e.g. upgrading from a $0 plan).
+							return;
+						}
+					} else {
+						// b.amount_due is the actual charge today (prorated), not the
+						// plan renewal price. Write directly then lock so coupon
+						// revalidation can't reset it to the full plan price.
+						amountText = 'You\'ll be charged <strong>' + formatMoneyCents(b.amount_due, b.currency) + '</strong> now (prorated for the remainder of your billing period';
+						if (b.starting_balance < 0) {
+							amountText += ', including <strong>' + formatMoneyCents(-b.starting_balance, b.currency) + '</strong> account credit';
+						}
+						amountText += ').';
+						amountTargets(form).forEach(function (el) { el.textContent = formatMoneyCents(b.amount_due, b.currency); });
+						form.setAttribute('data-ppaccess-amount-locked', '1');
+					}
+				}
+
+				banner.style.display = 'block';
+				banner.innerHTML = '<p style="margin:0 0 8px"><strong>' + headingText + '</strong></p>'
+					+ '<p style="margin:0">' + amountText + '</p>';
+
+				// Append a tax estimate line when Stripe Tax is enabled and there is a
+				// charge today (prorated amount > 0).
+				if (form.getAttribute('data-tax-enabled') === '1' && b.amount_due > 0) {
+					var cardPostal = (function () {
+						var el = form.querySelector('[name="card_postal_code"]');
+						return el ? el.value.trim() : '';
+					}());
+					var rest = String((cfg && cfg.rest) || '').replace(/\/$/, '');
+					fetch(rest + '/public/nonce', { credentials: 'same-origin' })
+						.then(function (r) { return r.json().catch(function () { return {}; }); })
+						.then(function (data) { if (data && data.nonce) { cfg.nonce = data.nonce; } })
+						.catch(function () {})
+						.then(function () {
+							return postJSON('/public/calculate-tax', {
+								level_id:            parseInt(form.getAttribute('data-level-id') || '0', 10),
+								amount_cents:        b.amount_due,
+								address_postal_code: cardPostal,
+								address_country:     cardPostal ? 'US' : '',
+							});
+						})
+						.then(function (res) {
+							if (res && res.ok && res.body && res.body.tax_display) {
+								var taxP = document.createElement('p');
+								taxP.style.cssText = 'margin:6px 0 0';
+								taxP.innerHTML = 'Includes <strong>' + escHtml(res.body.tax_display) + '</strong> in estimated sales tax.';
+								banner.appendChild(taxP);
+							}
+						})
+						.catch(function () {});
+				}
+
+				// For redirect mode, replace the submit button with a confirmation button
+				// that calls the change-plan endpoint directly.
+				if (mode !== 'inline') {
+					// Mark the form so the normal submit handler skips Stripe redirect.
+					form._ppPlanChange = true;
+
+					if (submit) {
+						submit.textContent = 'Confirm switch to ' + b.level_name;
+
+						// Capture source_post_id before replacing the submit button.
+						var hiddenPid = form.querySelector('input[name="source_post_id"]');
+						var sourcePid = hiddenPid ? (parseInt(hiddenPid.value, 10) || 0) : 0;
+
+						// Replace the submit button with a plain button to avoid form submit entirely.
+						var confirmBtn = document.createElement('button');
+						confirmBtn.type = 'button';
+						confirmBtn.className = submit.className;
+						confirmBtn.textContent = submit.textContent;
+						submit.parentNode.replaceChild(confirmBtn, submit);
+
+						confirmBtn.addEventListener('click', function () {
+							confirmBtn.disabled = true;
+							if (box) { box.classList.remove('success', 'error'); box.textContent = 'Switching plan…'; }
+							var couponInput = form.querySelector('input[name="coupon"]');
+							var payload = { level: levelSlug, coupon: couponInput ? (couponInput.value || '') : '' };
+							if (sourcePid) { payload.source_post_id = sourcePid; }
+							postJSON('/public/account/change-plan', payload)
+								.then(function (res2) {
+									if (!res2.ok || !res2.body) {
+										confirmBtn.disabled = false;
+										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || 'Could not switch plans.'; }
+										return;
+									}
+									if (box) { box.classList.add('success'); box.textContent = 'Plan switched! Redirecting…'; }
+									setTimeout(function () {
+										window.location = res2.body.redirect || window.location.href;
+									}, 800);
+								}).catch(function () {
+									confirmBtn.disabled = false;
+									if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+								});
+						});
+					}
+				}
+				// For inline mode, just show the banner - the normal inline checkout flow
+				// will handle the upgrade automatically when the form is submitted.
+			}).catch(function (err) {
+				// Network error — retry transiently before giving up.
+				if (retryIfTransient()) { return; }
+				// Log error for debugging but don't show to user
+				console.error('Plan change preview error:', err);
+			});
+		} // end runPreview
+
+		// Expose runPreview so initCouponPricing can re-trigger the preview when a
+		// coupon is applied or removed manually (i.e. not via a URL parameter).
+		form._ppRunPreview = function () {
+			form.removeAttribute('data-ppaccess-amount-locked');
+			runPreview(postalEl ? postalEl.value.trim() : '');
+		};
+
+		runPreview(postalEl ? postalEl.value.trim() : '');
+	}
+
+	function escHtml(str) {
+		return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+	}
+
+	function initTaxEstimate(form) {
+		var reviewPanel = form.querySelector('.ppaccess-review-panel');
+		if (!reviewPanel) { return null; }
+
+		function val(name) {
+			var el = form.querySelector('[name="' + name + '"]');
+			return el ? el.value.trim() : '';
+		}
+
+		function upsertTaxRow(taxDisplay, totalDisplay) {
+			var existing = reviewPanel.querySelector('[data-ppaccess-tax-row]');
+			if (taxDisplay) {
+				if (!existing) {
+					existing = document.createElement('div');
+					existing.setAttribute('data-ppaccess-tax-row', '1');
+					var amountRow = reviewPanel.querySelector('[data-ppaccess-amount-due]');
+					var insertBefore = amountRow ? amountRow.parentNode : null;
+					if (insertBefore && insertBefore.parentNode === reviewPanel) {
+						reviewPanel.insertBefore(existing, insertBefore);
+					} else {
+						reviewPanel.appendChild(existing);
+					}
+				}
+				existing.innerHTML = '<span>Sales tax</span><strong>' + escHtml(taxDisplay) + '</strong>';
+				var amountEl = reviewPanel.querySelector('[data-ppaccess-amount-due]');
+				if (amountEl && totalDisplay) { amountEl.textContent = totalDisplay; }
+			} else if (existing) {
+				existing.remove();
+			}
+		}
+
+		return function fetchTaxEstimate() {
+			// Refresh the nonce before calling calculate-tax so guest sessions
+			// with a stale page-baked nonce don't get a 403.
+			var rest = String((cfg && cfg.rest) || '').replace(/\/$/, '');
+			fetch(rest + '/public/nonce', { credentials: 'same-origin' })
+				.then(function (r) { return r.json().catch(function () { return {}; }); })
+				.then(function (data) { if (data && data.nonce) { cfg.nonce = data.nonce; } })
+				.catch(function () {})
+				.then(function () {
+					var cardPostalForTax = val('card_postal_code');
+					// Billing address fields → shipping address fields → nothing.
+					var postal  = cardPostalForTax || val('address_postal_code') || val('shipping_postal_code');
+					var country = val('address_country') || (cardPostalForTax ? 'US' : '') || val('shipping_country');
+					if (!postal && !country) { return; }
+					return postJSON('/public/calculate-tax', {
+				level_id:             parseInt(form.getAttribute('data-level-id') || '0', 10),
+				address_line1:        val('address_line1'),
+				address_city:         val('address_city'),
+				address_state:        val('address_state'),
+				address_postal_code:  postal,
+				address_country:      country,
+				shipping_line1:       val('shipping_line1'),
+				shipping_city:        val('shipping_city'),
+				shipping_state:       val('shipping_state'),
+				shipping_postal_code: val('shipping_postal_code'),
+				shipping_country:     val('shipping_country'),
+				}, { skipToken: true }).then(function (res) {
+					if (res.ok && res.body) {
+						upsertTaxRow(res.body.tax_display || '', res.body.total_display || '');
+					} else {
+						console.error('[ppaccess] Tax calculation failed:', res.body);
+					}
+				}).catch(function (err) { console.error('[ppaccess] Tax calculation error:', err); });
+				});
+		};
+	}
+
+	function initInlineSubscribe(form) {
+		var box = form.querySelector('.ppaccess-form-result');
+		var submit = form.querySelector('button[type=submit]');
+		function setLoading(on) {
+			if (!submit) { return; }
+			submit.disabled = on;
+			if (on) {
+				submit.dataset.originalText = submit.textContent;
+				submit.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>Processing…';
+				submit.classList.add('ppaccess-button--loading');
+			} else {
+				submit.classList.remove('ppaccess-button--loading');
+				if (submit.dataset.originalText) {
+					submit.textContent = submit.dataset.originalText;
+					delete submit.dataset.originalText;
+				}
+			}
+		}
+		var elementType = form.getAttribute('data-element-type') || 'card';
+		var usePaymentElement = elementType === 'payment';
+		var mountTarget = form.querySelector(usePaymentElement ? '#ppaccess-payment-element' : '#ppaccess-card-element');
+		var errorTarget = form.querySelector('#ppaccess-card-errors');
+		var layout = form.getAttribute('data-layout') || 'default';
+		var isStepped = layout === 'stepped';
+		var accountComplete = form.getAttribute('data-account-complete') === '1';
+		var cardComplete = false;
+
+		if (!mountTarget) { return; }
+		// Shared object populated by the Address Element change event so that
+		var fetchTaxEstimate = initTaxEstimate(form) || function () {};
+
+		// Declare before bindSteppedCheckout() so setStep('payment') can set
+		// paymentStepVisible = true without it being reset by a later var declaration.
+		var paymentElementSetup = null;
+		var confirmedPmId = null; // cached after a successful confirmSetup so retries don't re-confirm an already-succeeded SetupIntent
+		var paymentElementMounted = false;
+		var paymentStepVisible = false;
+
+		bindSteppedCheckout();
+		if (!cfg.publishable_key) {
+			setStatus('Stripe is not configured.', true);
+			return;
+		}
+
+		// A site charging through the PaywallProject platform makes payments on
+		// its own connected account, and Stripe.js has to be told so — without
+		// it Elements builds a payment for the platform's account, which holds
+		// none of this publisher's customers.
+		var stripe = cfg.stripe_account
+			? Stripe(cfg.publishable_key, { stripeAccount: cfg.stripe_account })
+			: Stripe(cfg.publishable_key);
+
+		function mountPaymentElement() {
+			if (paymentElementMounted || !paymentElementSetup || !paymentStepVisible) { return; }
+			paymentElementMounted = true;
+			mountTarget.innerHTML = '';
+			paymentElementSetup.paymentElement.mount(mountTarget);
+			paymentElementSetup.paymentElement.on('change', function (event) {
+				cardComplete = !!event.complete;
+				if (errorTarget) {
+					errorTarget.textContent = event.error ? event.error.message : '';
+				}
+			});
+		}
+
+		if (usePaymentElement) {
+			// Mark payment step as visible immediately for non-stepped layouts.
+			if (!isStepped) { paymentStepVisible = true; }
+
+			postJSON('/public/payment-element-intent', {
+				level_id: form.getAttribute('data-level-id') || ''
+			}, { skipToken: true }).then(function (res) {
+				if (!res.ok || !res.body || !res.body.client_secret) {
+					setStatus('Could not initialise payment form.', true);
+					return;
+				}
+				var elements = core.stripePaymentElement.createElements(stripe, res.body.client_secret);
+				var pe = elements.create('payment');
+				paymentElementSetup = {
+					elements: elements,
+					paymentElement: pe,
+					isComplete: function () { return cardComplete; }
+				};
+
+				// Mount immediately if the payment step is already visible
+				// (non-stepped layout, or logged-in user who skipped the account step).
+				mountPaymentElement();
+			}).catch(function () {
+				setStatus('Could not initialise payment form.', true);
+			});
+		} else {
+			// Classic card element.
+			var cardSetup = core.stripeCard.create(stripe, mountTarget, errorTarget);
+			var card = cardSetup.card;
+			card.on('change', function (event) {
+				cardComplete = !!event.complete;
+			});
+		}
+
+		function setStatus(message, isError) {
+			if (!box) { return; }
+			box.classList.remove('success', 'error');
+			if (isError) { box.classList.add('error'); }
+			box.textContent = message;
+		}
+
+		function val(name) {
+			var els = form.querySelectorAll('[name="' + name + '"]');
+			for (var i = 0; i < els.length; i++) {
+				if (!els[i].disabled) { return (els[i].value || '').trim(); }
+			}
+			return '';
+		}
+
+		function validateRequired(container) {
+			var required = Array.prototype.slice.call((container || form).querySelectorAll('input[required], textarea[required], select[required]'));
+			for (var i = 0; i < required.length; i++) {
+				if (!required[i].checkValidity()) {
+					required[i].reportValidity();
+					return false;
+				}
+			}
+			return true;
+		}
+
+		function stepSection(name) {
+			return form.querySelector('[data-ppaccess-step="' + name + '"]');
+		}
+
+		function setStep(name) {
+			if (!isStepped) { return; }
+			var order = ['account', 'payment', 'billing', 'review'];
+			var activeIndex = order.indexOf(name);
+			var sections = form.querySelectorAll('[data-ppaccess-step]');
+			sections.forEach(function (section) {
+				var stepName = section.getAttribute('data-ppaccess-step');
+				var stepIndex = order.indexOf(stepName);
+				section.classList.toggle('is-active', stepName === name);
+				section.classList.toggle('is-complete', stepIndex >= 0 && stepIndex < activeIndex);
+				section.classList.toggle('is-locked', stepIndex > activeIndex);
+				var marker = section.querySelector('.ppaccess-step-marker');
+				if (marker && stepIndex >= 0) {
+					marker.textContent = stepIndex < activeIndex ? '✓' : String(stepIndex + 1);
+				}
+			});
+			// Mount Payment Element now that the payment step is visible in the DOM.
+			// Defer one rAF so the browser has a chance to apply the is-active CSS
+			// (display:none → display:block) before Stripe measures the container.
+			if (name === 'payment' && usePaymentElement) {
+				paymentStepVisible = true;
+				requestAnimationFrame(function () { mountPaymentElement(); });
+			}
+		}
+
+		function setAccountSummary(email) {
+			var summary = form.querySelector('[data-ppaccess-account-summary]');
+			if (summary) { summary.textContent = email || 'Account ready.'; }
+		}
+
+		function setAccountHint(message, isError) {
+			var hint = form.querySelector('[data-ppaccess-account-hint]');
+			if (!hint) { return; }
+			hint.classList.toggle('error', !!isError);
+			hint.textContent = message;
+		}
+
+		function lockAccount(email) {
+			accountComplete = true;
+			form.setAttribute('data-account-complete', '1');
+			setAccountSummary(email);
+			var emailField = form.querySelector('[name="email"]');
+			if (emailField) { emailField.readOnly = true; }
+			setStep('payment');
+		}
+
+		function bindSteppedCheckout() {
+			if (!isStepped) { return; }
+
+			setStep(accountComplete ? 'payment' : 'account');
+			if (accountComplete) {
+				setAccountSummary(val('email'));
+			}
+
+			var emailField = form.querySelector('[name="email"]');
+			var passwordField = form.querySelector('[name="password"]');
+			var passwordWrap = form.querySelector('[data-ppaccess-password-field]');
+			var accountButton = form.querySelector('[data-ppaccess-account-continue]');
+			var forgotWrap = form.querySelector('[data-ppaccess-forgot]');
+			var forgotButton = form.querySelector('[data-ppaccess-passwordless]');
+			var accountMode = '';
+
+			function showPasswordField(mode) {
+				if (!passwordWrap || !passwordField) { return; }
+				passwordWrap.hidden = false;
+				passwordField.disabled = false;
+				passwordField.setAttribute('autocomplete', mode === 'existing' ? 'current-password' : 'new-password');
+				// Offer the sign-in-link recovery only for existing accounts.
+				if (forgotWrap) { forgotWrap.hidden = mode !== 'existing'; }
+			}
+
+			function hidePasswordField() {
+				if (!passwordWrap || !passwordField) { return; }
+				passwordField.value = '';
+				passwordField.disabled = true;
+				passwordWrap.hidden = true;
+				if (forgotWrap) { forgotWrap.hidden = true; }
+			}
+
+			if (forgotButton) {
+				forgotButton.addEventListener('click', function () {
+					var email = val('email');
+					if (!emailField || !emailField.checkValidity()) {
+						if (emailField) { emailField.reportValidity(); }
+						return;
+					}
+					forgotButton.disabled = true;
+					setAccountHint('Sending your sign-in link...', false);
+					// Bake the current checkout URL in so the emailed link returns
+					// the user right back here, logged in, to finish paying.
+					postJSON('/public/passwordless', { email: email, redirect: window.location.href }).then(function () {
+						forgotButton.disabled = false;
+						setAccountHint('Check your email for a sign-in link. Open it on this device and you’ll come right back here to finish.', false);
+					}).catch(function () {
+						forgotButton.disabled = false;
+						setAccountHint('Could not send the sign-in link. Please try again.', true);
+					});
+				});
+			}
+
+			function checkEmail() {
+				var email = val('email');
+				if (!emailField || !emailField.checkValidity()) {
+					return Promise.resolve(false);
+				}
+				setAccountHint('Checking account...', false);
+				return postJSON('/public/check-account-email', { email: email }).then(function (res) {
+					if (!res.ok || !res.body) {
+						setAccountHint((res.body && res.body.message) || 'Could not check that email.', true);
+						return false;
+						}
+						accountMode = res.body.exists ? 'existing' : 'new';
+						showPasswordField(accountMode);
+						setAccountHint(
+							accountMode === 'existing' ? 'Enter your password to sign in.' : 'Create a password to finish your account.',
+							false
+						);
+					return true;
+				}).catch(function () {
+					setAccountHint('Network error while checking email.', true);
+					return false;
+				});
+			}
+
+				if (emailField && !accountComplete) {
+					emailField.addEventListener('blur', checkEmail);
+					emailField.addEventListener('input', function () {
+						accountMode = '';
+						hidePasswordField();
+						setAccountHint('We will check whether this email already has an account.', false);
+					});
+				}
+
+				if (accountButton) {
+					accountButton.addEventListener('click', function () {
+						var account = stepSection('account');
+						if (!accountMode) {
+							if (!emailField || !emailField.checkValidity()) {
+								if (emailField) { emailField.reportValidity(); }
+								return;
+							}
+							accountButton.disabled = true;
+							checkEmail().then(function (ok) {
+								accountButton.disabled = false;
+								if (ok && passwordField) { passwordField.focus(); }
+							});
+							return;
+						}
+						if (!validateRequired(account)) { return; }
+						// For new accounts, just validate and move forward.
+						// Account will be created on payment submission (like default checkout).
+						if (accountMode === 'existing') {
+							// Existing user: verify password via API
+							accountButton.disabled = true;
+							setAccountHint('Signing in...', false);
+							postJSON('/public/checkout-account', {
+								email: val('email'),
+								password: val('password')
+							}).then(function (res) {
+								accountButton.disabled = false;
+								if (!res.ok || !res.body) {
+									setAccountHint((res.body && res.body.message) || 'Could not continue.', true);
+									return;
+								}
+								if (res.body.nonce) { cfg.nonce = res.body.nonce; }
+								if (res.body.checkout_token) { cfg.checkoutToken = res.body.checkout_token; }
+								lockAccount(res.body.email || val('email'));
+								setStatus('', false);
+								if (res.body.has_recurring_sub && levelIsRecurring && !levelHasTrial) {
+									initPlanChangePreview(form, levelSlug, mode);
+								}
+							}).catch(function () {
+								accountButton.disabled = false;
+								setAccountHint('Network error.', true);
+							});
+						} else {
+							// New account: just validate and proceed, account created on payment
+							lockAccount(val('email'));
+							setStatus('', false);
+						}
+					});
+				}
+
+			form.querySelectorAll('[data-ppaccess-edit-step]').forEach(function (button) {
+				button.addEventListener('click', function () {
+					var emailField = form.querySelector('[name="email"]');
+					if (emailField) { emailField.readOnly = false; }
+					accountComplete = false;
+					form.setAttribute('data-account-complete', '0');
+					setStep(button.getAttribute('data-ppaccess-edit-step') || 'account');
+				});
+			});
+
+			form.querySelectorAll('[data-ppaccess-next-step]').forEach(function (button) {
+				button.addEventListener('click', function () {
+					var next = button.getAttribute('data-ppaccess-next-step') || '';
+					if (next === 'billing' && !cardComplete) {
+						setStatus('Please enter your card details.', true);
+						return;
+					}
+					if (next === 'review' && !validateRequired(stepSection('billing'))) {
+						return;
+					}
+					setStatus('', false);
+					setStep(next);
+					if (next === 'review' && form.getAttribute('data-tax-enabled') === '1') {
+						fetchTaxEstimate();
+					}
+				});
+			});
+		}
+
+		form.addEventListener('submit', function (event) {
+			event.preventDefault();
+			if (isStepped && !accountComplete) {
+				setStatus('Please complete the account step first.', true);
+				setStep('account');
+				return;
+			}
+			if (!cardComplete) {
+				setStatus('Please enter your card details.', true);
+				if (isStepped) { setStep('payment'); }
+				return;
+			}
+			if (!checkTosAccepted(form)) {
+				setStatus('Please agree to the terms above before continuing.', true);
+				return;
+			}
+
+			var firstName = val('first_name');
+			var lastName = val('last_name');
+			var email = val('email');
+			if (!email) {
+				setStatus('Email is required.', true);
+				if (isStepped) { setStep('account'); }
+				return;
+			}
+			if (isStepped && !validateRequired(stepSection('billing'))) {
+				setStep('billing');
+				return;
+			}
+			if (!isStepped && !validateRequired(form)) {
+				return;
+			}
+
+			setLoading(true);
+			setStatus('', false);
+
+			var payerName = (firstName + ' ' + lastName).trim();
+			var billingDetails = { email: email };
+			if (payerName) { billingDetails.name = payerName; }
+			if (val('phone')) { billingDetails.phone = val('phone'); }
+			var addressLine1   = val('address_line1');
+			var cardPostal     = val('card_postal_code');
+			var addressPostal  = val('address_postal_code');
+			var addressCountry = val('address_country');
+			if (addressLine1 || cardPostal || addressPostal || addressCountry) {
+				billingDetails.address = {
+					line1:       addressLine1 || undefined,
+					line2:       val('address_line2') || undefined,
+					city:        val('address_city')  || undefined,
+					state:       val('address_state') || undefined,
+					postal_code: cardPostal || addressPostal || undefined,
+					country:     addressCountry || undefined
+				};
+			}
+
+			// Shared body sent to create-subscription-intent after we have a payment_method id.
+			function buildSubscribeBody(paymentMethodId) {
+				return {
+					level: form.getAttribute('data-level') || '',
+					payment_method: paymentMethodId,
+					email: email,
+					first_name: firstName,
+					last_name: lastName,
+					phone: val('phone'),
+					company: val('company'),
+					password: val('password'),
+					address_line1: val('address_line1'),
+					address_line2: val('address_line2'),
+					address_city: val('address_city'),
+					address_state: val('address_state'),
+					address_postal_code: val('address_postal_code'),
+					address_country: val('address_country'),
+					shipping_line1: val('shipping_line1'),
+					shipping_line2: val('shipping_line2'),
+					shipping_city: val('shipping_city'),
+					shipping_state: val('shipping_state'),
+					shipping_postal_code: val('shipping_postal_code'),
+					shipping_country: val('shipping_country'),
+					card_postal_code: val('card_postal_code'),
+					coupon: val('coupon'),
+					custom_amount: val('custom_amount'),
+					source_post_id: val('source_post_id'),
+					redirect_to: window.location.href
+				};
+			}
+
+			// Shared: send the body to the server, handle 3DS / finalize redirect.
+			function submitToServer(paymentMethodId) {
+				var body = buildSubscribeBody(paymentMethodId);
+				return addCaptcha(form, body, 'ppaccess_inline_subscribe').then(function (bodyWithCaptcha) {
+					return postJSON('/public/create-subscription-intent', bodyWithCaptcha);
+				}).then(function (res) {
+					// The account may exist now even though payment failed; retry as it.
+					var retryToken = res.body && (res.body.retry_token || (res.body.data && res.body.data.retry_token));
+					if (!res.ok || !res.body) {
+						if (retryToken) { cfg.checkoutToken = retryToken; }
+						setStatus((res.body && res.body.message) || 'Could not start subscription.', true);
+						setLoading(false);
+						return;
+					}
+					if (res.body.status === 'succeeded') {
+						setStatus('Subscribed.', false);
+						var dest = res.body.redirect || cfg.return_url || window.location.href;
+						window.location = addLoginToken(dest, res.body.login_token);
+						return;
+					}
+					if (res.body.client_secret) {
+						var fn = res.body.intent_type === 'setup_intent' ? 'confirmCardSetup' : 'confirmCardPayment';
+						return stripe[fn](res.body.client_secret, { payment_method: paymentMethodId })
+							.then(function (confirmResult) {
+								if (confirmResult.error) {
+									if (retryToken) { cfg.checkoutToken = retryToken; }
+									setStatus(confirmResult.error.message || 'Payment failed.', true);
+									setLoading(false);
+									return;
+								}
+								return postJSON('/public/finalize-subscription', {
+									subscription_id: res.body.subscription_id,
+									finalize_token: res.body.finalize_token
+								})
+									.then(function (fin) {
+										setStatus('Subscribed.', false);
+										window.location = addLoginToken(cfg.return_url || window.location.href, fin && fin.body && fin.body.login_token);
+									});
+							});
+					}
+				});
+			}
+
+			var submitPromise;
+
+			if (usePaymentElement && paymentElementSetup) {
+				// Payment Element: confirm the SetupIntent client-side to save the
+				// payment method (no charge here), then hand the payment_method id to
+				// our existing create-subscription-intent endpoint which handles the
+				// actual charge / subscription creation identically to the card element.
+				// If confirmSetup already succeeded on a prior attempt (e.g. server returned
+				// an error after the card was saved), reuse the cached pmId instead of
+				// calling confirmSetup again on the already-succeeded SetupIntent.
+				var confirmPromise;
+				if (confirmedPmId) {
+					confirmPromise = Promise.resolve(confirmedPmId);
+				} else {
+					confirmPromise = stripe.confirmSetup({
+						elements: paymentElementSetup.elements,
+						confirmParams: {
+							return_url: window.location.href,
+							payment_method_data: { billing_details: billingDetails }
+						},
+						redirect: 'if_required'
+					}).then(function (result) {
+						if (result.error) {
+							setStatus(result.error.message || 'Payment failed.', true);
+							setLoading(false);
+							return null;
+						}
+						var intent = result.setupIntent;
+						var pmId = typeof intent.payment_method === 'string'
+							? intent.payment_method
+							: (intent.payment_method && intent.payment_method.id) || '';
+						if (!pmId) {
+							setStatus('Could not retrieve payment method.', true);
+							setLoading(false);
+							return null;
+						}
+						confirmedPmId = pmId;
+						return pmId;
+					});
+				}
+				submitPromise = confirmPromise.then(function (pmId) {
+					if (!pmId) { return; }
+					return submitToServer(pmId);
+				});
+			} else {
+				// Classic card element: create payment method then submit.
+				submitPromise = stripe.createPaymentMethod({
+					type: 'card',
+					card: card,
+					billing_details: billingDetails
+				}).then(function (pmResult) {
+					if (pmResult.error) {
+						setStatus(pmResult.error.message || 'Card was declined.', true);
+						setLoading(false);
+						return;
+					}
+					return submitToServer(pmResult.paymentMethod.id);
+				});
+			}
+
+			submitPromise.catch(function (err) {
+				setStatus((err && err.message) || 'Network error.', true);
+				setLoading(false);
+			});
+		});
+	}
+
+	// Free-for-your-organization offer on the paid checkout.
+	//
+	// Nothing here runs until an address is typed, and nothing is shown unless
+	// the server says that address qualifies. A buyer whose domain is not
+	// listed sees the checkout exactly as it was — no extra step, no notice,
+	// no change of any kind.
+	var subscribeForm = document.getElementById('ppaccess-subscribe-form');
+	if (subscribeForm &&
+		subscribeForm.getAttribute('data-domain-offer') === '1' &&
+		subscribeForm.getAttribute('data-logged-in') !== '1') {
+		var domainEmail  = subscribeForm.querySelector('[name="email"]');
+		var domainLevel  = subscribeForm.getAttribute('data-level') || '';
+		var domainPanel  = null;
+		var domainAsked  = '';
+		// The address the visible offer belongs to. The offer sends a code to
+		// this address and claims the level for it, so it must never outlive
+		// the address still being in the email field.
+		var domainOfferEmail = '';
+		var domainHidden = [];
+
+		// Someone who is not paying should not be asked to build a paid
+		// account. Showing the offer puts the password, its hint and the
+		// Continue button away, and choosing to pay brings them all back.
+		var paidAccountFields = function () {
+			var password = subscribeForm.querySelector('#ppaccess-password');
+			return [
+				subscribeForm.querySelector('[data-ppaccess-password-field]') ||
+					(password ? password.closest('.ppaccess-form-field') : null),
+				subscribeForm.querySelector('[data-ppaccess-account-hint]'),
+				subscribeForm.querySelector('[data-ppaccess-account-continue]'),
+				subscribeForm.querySelector('button[type=submit]')
+			];
+		};
+
+		var domainObserver = null;
+
+		var hidePaidAccountFields = function () {
+			var password = subscribeForm.querySelector('#ppaccess-password');
+			// Disabled as well as hidden: a hidden required field would block
+			// submission, and nothing typed in it should be posted.
+			if (password) {
+				domainHidden.push({ el: password, disabled: password.disabled });
+				password.disabled = true;
+			}
+			paidAccountFields().forEach(function (el) {
+				if (el && !el.hidden) {
+					domainHidden.push({ el: el, hidden: false });
+					el.hidden = true;
+				}
+			});
+
+			// The checkout runs its own account lookup on the same blur, and
+			// reveals the password field when it answers. That answer can land
+			// after this one, so keep the paid fields down for as long as the
+			// offer is on screen rather than hiding them once and hoping.
+			if (domainObserver || typeof MutationObserver === 'undefined') { return; }
+			domainObserver = new MutationObserver(function () {
+				if (!domainPanel) { return; }
+				var pw = subscribeForm.querySelector('#ppaccess-password');
+				if (pw && !pw.disabled) { pw.disabled = true; }
+				paidAccountFields().forEach(function (el) {
+					if (el && !el.hidden) { el.hidden = true; }
+				});
+			});
+			domainObserver.observe(subscribeForm, {
+				attributes: true,
+				subtree: true,
+				attributeFilter: ['hidden', 'disabled']
+			});
+		};
+
+		var restorePaidAccountFields = function () {
+			if (domainObserver) {
+				domainObserver.disconnect();
+				domainObserver = null;
+			}
+			domainHidden.forEach(function (entry) {
+				if (Object.prototype.hasOwnProperty.call(entry, 'disabled')) {
+					entry.el.disabled = entry.disabled;
+				} else {
+					entry.el.hidden = entry.hidden;
+				}
+			});
+			domainHidden = [];
+		};
+
+		// Take the offer down and hand the checkout back exactly as it was.
+		var closeDomainOffer = function () {
+			if (!domainPanel) { return; }
+			domainPanel.remove();
+			domainPanel      = null;
+			domainOfferEmail = '';
+			restorePaidAccountFields();
+		};
+
+		var showDomainOffer = function (email) {
+			if (domainPanel) { return; }
+			domainOfferEmail = email;
+			domainPanel = document.createElement('div');
+			domainPanel.className = 'ppaccess-domain-offer';
+			// The size is set here rather than left to the theme, which styles
+			// checkout paragraphs large enough that this notice shouted.
+			domainPanel.style.cssText =
+				'margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:6px;' +
+				'font-size:14px;line-height:1.5';
+			domainPanel.innerHTML =
+				'<p style="margin:0 0 4px;font-size:15px;font-weight:600">' +
+				'You\'re eligible for free access</p>' +
+				// Says nothing about where the address is from: it may be a
+				// school, an employer, a membership or anything else the
+				// publisher has an arrangement with.
+				'<p style="margin:0 0 8px;font-size:14px" data-ppaccess-domain-intro>' +
+				'This email address qualifies for this plan at no cost. ' +
+				'To check that the address is yours, we\'ll send it a 6-digit code.</p>' +
+				'<button type="button" class="ppaccess-button" data-ppaccess-domain-start>' +
+				'Send the code to this email</button>' +
+				'<div class="ppaccess-domain-result" role="status" aria-live="polite" style="margin-top:8px;font-size:14px"></div>' +
+				'<p style="margin:8px 0 0;font-size:13px">' +
+				'<button type="button" class="ppaccess-link-button" data-ppaccess-domain-pay>' +
+				'No thanks, I will pay for this plan</button></p>';
+			domainEmail.parentNode.insertBefore(domainPanel, domainEmail.nextSibling);
+			hidePaidAccountFields();
+
+			var result = domainPanel.querySelector('.ppaccess-domain-result');
+			var intro  = domainPanel.querySelector('[data-ppaccess-domain-intro]');
+			var say    = function (message) { if (result) { result.textContent = message; } };
+
+			domainPanel.addEventListener('click', function (event) {
+				var startBtn = event.target.closest('[data-ppaccess-domain-start]');
+				var claimBtn = event.target.closest('[data-ppaccess-domain-claim]');
+				var payBtn   = event.target.closest('[data-ppaccess-domain-pay]');
+
+				// Back to the ordinary checkout, exactly as it was. The blur is
+				// re-fired so the checkout's own account lookup decides what the
+				// account step should show, rather than this code guessing.
+				if (payBtn) {
+					closeDomainOffer();
+					if (domainEmail) { domainEmail.dispatchEvent(new Event('blur')); }
+					return;
+				}
+
+				if (startBtn) {
+					startBtn.disabled = true;
+					say('Sending a code…');
+					postJSON('/public/free-registration/request-otp', { email: email })
+						.then(function (res) {
+							if (!res.ok) {
+								startBtn.disabled = false;
+								say((res.body && res.body.message) || 'Could not send a code.');
+								return;
+							}
+							startBtn.remove();
+							if (intro) {
+								intro.textContent = 'We sent a 6-digit code to ' + email +
+									'. Enter it below and your free access starts right away.';
+							}
+							var box = document.createElement('div');
+							box.innerHTML =
+								'<label for="ppaccess-domain-code" style="font-size:14px">Enter your code</label> ' +
+								'<input id="ppaccess-domain-code" type="text" inputmode="numeric" pattern="[0-9]{6}" ' +
+								'maxlength="6" placeholder="123456" autocomplete="one-time-code"> ' +
+								'<button type="button" class="ppaccess-button" data-ppaccess-domain-claim>Activate free access</button>';
+							domainPanel.insertBefore(box, result);
+							say('');
+						})
+						.catch(function () { startBtn.disabled = false; say('Network error.'); });
+					return;
+				}
+
+				if (claimBtn) {
+					var codeField = domainPanel.querySelector('#ppaccess-domain-code');
+					var code = ((codeField && codeField.value) || '').replace(/\D/g, '');
+					if (code.length !== 6) { say('Please enter the 6-digit code.'); return; }
+					claimBtn.disabled = true;
+					say('Confirming…');
+					postJSON('/public/free-registration/verify-otp', { email: email, code: code })
+						.then(function (res) {
+							if (!res.ok) {
+								claimBtn.disabled = false;
+								say((res.body && res.body.message) || 'Incorrect code.');
+								return;
+							}
+							var body = { level: domainLevel, email: email };
+							['first_name', 'last_name', 'phone', 'company'].forEach(function (name) {
+								var field = subscribeForm.querySelector('[name="' + name + '"]');
+								if (field && field.value) { body[name] = field.value; }
+							});
+							return addCaptcha(subscribeForm, body, 'ppaccess_claim_free')
+								.then(function (withCaptcha) { return postJSON('/public/claim-free', withCaptcha); })
+								.then(function (claimRes) {
+									if (!claimRes.ok || !claimRes.body || claimRes.body.status !== 'succeeded') {
+										claimBtn.disabled = false;
+										say((claimRes.body && claimRes.body.message) || 'Could not activate.');
+										return;
+									}
+									say('Done. Redirecting…');
+									window.location = claimRes.body.redirect || window.location.href;
+								});
+						})
+						.catch(function () { claimBtn.disabled = false; say('Network error.'); });
+				}
+			});
+		};
+
+		var checkDomainOffer = function () {
+			var email = (domainEmail.value || '').trim();
+
+			// An offer belongs to the address it was raised for. The moment the
+			// field holds a different address the old offer is wrong — it would
+			// mail the code to the previous address and create the account
+			// there — so it comes down before anything else, whether or not the
+			// new address turns out to qualify. Leaving it up on a "no" would
+			// also strand the buyer: the password and Continue stay hidden.
+			if (domainPanel && email !== domainOfferEmail) { closeDomainOffer(); }
+
+			if (!email || email === domainAsked || !domainEmail.checkValidity()) { return; }
+			domainAsked = email;
+			postJSON('/public/domain-eligibility', { level: domainLevel, email: email })
+				.then(function (res) {
+					// A slow answer for an address the buyer has since replaced
+					// must not raise an offer for it.
+					if (email !== domainAsked) { return; }
+					if (res.ok && res.body && res.body.eligible) { showDomainOffer(email); }
+				})
+				.catch(function () { /* Offer simply does not appear. */ });
+		};
+
+		if (domainEmail) {
+			domainEmail.addEventListener('blur', checkDomainOffer);
+			domainEmail.addEventListener('change', checkDomainOffer);
+		}
+	}
+
+	var freeForm = document.getElementById('ppaccess-claim-free');
+	if (freeForm) {
+		freeForm.addEventListener('submit', function (event) {
+			event.preventDefault();
+			var box = freeForm.querySelector('.ppaccess-form-result');
+			var submit = freeForm.querySelector('button[type=submit]');
+			function setStatus(message, isError) {
+				if (!box) { return; }
+				box.classList.remove('success', 'error');
+				if (isError) { box.classList.add('error'); }
+				box.textContent = message;
+			}
+			var data = new FormData(freeForm);
+			var body = { level: freeForm.getAttribute('data-level') || '' };
+			// Send every field the form rendered (email, name, phone, company,
+			// billing + shipping address) so the level's configured fields all
+			// reach the claim endpoint.
+			data.forEach(function (v, k) {
+				if (v !== '' && v !== null) { body[k] = v; }
+			});
+			// Don't send the current (subscribe) page as the redirect — the
+			// server decides where to land (the source article, or home), so
+			// the user isn't bounced back onto the subscribe form.
+			if (submit) { submit.disabled = true; }
+
+			// A plan limited to certain email domains has to prove the address
+			// before it is granted, so the first submit sends a code and adds a
+			// field for it. Every other free plan is unaffected and claims on
+			// the first submit as before.
+			var domainRequired = freeForm.getAttribute('data-domain-required') === '1';
+			var typedCode = (freeForm.querySelector('[name=otp_code]') || {}).value || '';
+
+			if (domainRequired && !typedCode) {
+				setStatus('Checking your email address…', false);
+				postJSON('/public/domain-eligibility', { level: body.level, email: body.email || '' })
+					.then(function (res) {
+						if (!res.ok || !res.body || !res.body.eligible) {
+							if (submit) { submit.disabled = false; }
+							// The endpoint deliberately never says which of the two
+							// it is, so that it cannot be used to discover which
+							// addresses already have accounts here.
+							setStatus('This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in.', true);
+							return;
+						}
+						return postJSON('/public/free-registration/request-otp', { email: body.email || '' })
+							.then(function (otpRes) {
+								if (submit) { submit.disabled = false; }
+								if (!otpRes.ok) {
+									setStatus((otpRes.body && otpRes.body.message) || 'Could not send a code to that address.', true);
+									return;
+								}
+								var row = document.createElement('div');
+								row.className = 'ppaccess-form-field ppaccess-full';
+								row.innerHTML =
+									'<label for="ppaccess-free-otp">Enter your code</label>' +
+									'<input id="ppaccess-free-otp" type="text" name="otp_code" inputmode="numeric" ' +
+									'pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">';
+								(freeForm.querySelector('.ppaccess-form-grid') || freeForm).appendChild(row);
+								if (submit) { submit.textContent = 'Activate free access'; }
+								setStatus('We sent a 6-digit code to ' + (body.email || 'your email') + '.', false);
+							});
+					})
+					.catch(function () {
+						if (submit) { submit.disabled = false; }
+						setStatus('Network error.', true);
+					});
+				return;
+			}
+
+			setStatus('Activating…', false);
+			var claimRequest = domainRequired
+				? postJSON('/public/free-registration/verify-otp', {
+					email: body.email || '',
+					code: String(typedCode).replace(/\D/g, '')
+				}).then(function (res) {
+					if (!res.ok) {
+						return { ok: false, body: (res.body || { message: 'Incorrect code.' }) };
+					}
+					return addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
+						return postJSON('/public/claim-free', bodyWithCaptcha);
+					});
+				})
+				: addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
+					return postJSON('/public/claim-free', bodyWithCaptcha);
+				});
+
+			claimRequest.then(function (res) {
+				if (!res.ok || !res.body || res.body.status !== 'succeeded') {
+					setStatus((res.body && res.body.message) || 'Could not activate.', true);
+					if (submit) { submit.disabled = false; }
+					return;
+				}
+				setStatus('Done. Redirecting…', false);
+				window.location = res.body.redirect || window.location.href;
+			}).catch(function () {
+				setStatus('Network error.', true);
+				if (submit) { submit.disabled = false; }
+			});
+		});
+	}
+
+	// Re-fetch a fresh nonce immediately before any account action so that
+	// cached pages (where the baked-in nonce may be stale or belong to a
+	// different session) never trigger rest_cookie_invalid_nonce.  This is
+	// the same root problem that was solved for checkout via checkout_token;
+	// for account actions (which require check_logged_in_with_nonce) we must
+	// ensure the nonce matches the current logged-in session.
+	function refreshNonceForAccountAction() {
+		return fetch(
+			(cfg.rest || '').replace(/\/$/, '') + '/public/nonce',
+			{ method: 'GET', credentials: 'same-origin' }
+		).then(function (r) {
+			return r.ok ? r.json() : null;
+		}).then(function (data) {
+			if (data && data.nonce) { cfg.nonce = data.nonce; }
+			if (data && data.account_token) { accountToken = data.account_token; }
+		}).catch(function () { /* keep existing token/nonce as fallback */ });
+	}
+
+	function setBtnLoading(button, on, loadingText) {
+		if (!button) { return; }
+		button.disabled = on;
+		if (on) {
+			button.dataset.originalHtml = button.innerHTML;
+			button.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>' + (loadingText || 'Processing…');
+			button.classList.add('ppaccess-button--loading');
+		} else {
+			button.classList.remove('ppaccess-button--loading');
+			if (button.dataset.originalHtml) {
+				button.innerHTML = button.dataset.originalHtml;
+				delete button.dataset.originalHtml;
+			}
+		}
+	}
+
+	function openCancelModal(triggerBtn) {
+		var accountEl = triggerBtn.closest('.ppaccess-account');
+		var modal = accountEl ? accountEl.querySelector('[data-ppaccess-modal="cancel"]') : null;
+		if (!modal) { return; }
+		modal.hidden = false;
+		document.body.style.overflow = 'hidden';
+		var focusBtn = modal.querySelector('.ppaccess-button--danger') || modal.querySelector('[data-ppaccess-modal-close]');
+		if (focusBtn) { focusBtn.focus(); }
+	}
+
+	function closeAccountModals() {
+		document.querySelectorAll('[data-ppaccess-modal]').forEach(function (m) { m.hidden = true; });
+		document.body.style.overflow = '';
+	}
+
+	document.querySelectorAll('[data-ppaccess-account-action]').forEach(function (btn) {
+		btn.addEventListener('click', function (e) {
+			var action = btn.getAttribute('data-ppaccess-account-action');
+
+			// Prevent anchor default navigation.
+			if (btn.tagName === 'A') { e.preventDefault(); }
+
+			// Copying the feed URL is purely client-side — no REST round-trip.
+			if (action === 'copy-rss-feed') {
+				var feedInput = document.getElementById('ppaccess-rss-feed-url');
+				if (feedInput && navigator.clipboard) {
+					navigator.clipboard.writeText(feedInput.value).then(function () {
+						var original = btn.textContent;
+						btn.textContent = 'Copied!';
+						setTimeout(function () { btn.textContent = original; }, 1500);
+					});
+				}
+				return;
+			}
+
+			var paths = {
+				cancel: '/public/account/cancel',
+				resume: '/public/account/resume',
+				renew: '/public/account/resume',
+				'update-card': '/public/account/update-payment-method',
+				'update-profile': '/public/account/update-profile',
+				'regenerate-rss-feed': '/public/account/rss-feed/regenerate'
+			};
+			if (!paths[action]) { return; }
+
+			// Cancel requires explicit confirmation through the modal dialog.
+			if (action === 'cancel') {
+				if (btn.getAttribute('data-ppaccess-confirmed') !== '1') {
+					openCancelModal(btn);
+					return;
+				}
+				setBtnLoading(btn, true, 'Cancelling…');
+			}
+
+			// Update-profile: collect fields from the account form.
+			var payload = {};
+			if (action === 'update-card') {
+				payload = { return_url: window.location.href };
+			} else if (action === 'update-profile') {
+				var accountEl = btn.closest('.ppaccess-account');
+				['first_name', 'last_name', 'email', 'new_password', 'confirm_password'].forEach(function (field) {
+					var input = accountEl ? accountEl.querySelector('[name="' + field + '"]') : null;
+					if (input) { payload[field] = input.value; }
+				});
+			}
+
+			// Profile saves show their progress on the button itself.
+			if (action === 'update-profile') {
+				setBtnLoading(btn, true, 'Saving…');
+			}
+			if (action === 'regenerate-rss-feed') {
+				setBtnLoading(btn, true, 'Regenerating…');
+			}
+
+			// Always fetch a fresh token before firing the account action so that
+			// stale page-load nonces (e.g. from a CDN cache) don't cause a 403.
+			refreshNonceForAccountAction().then(function () {
+				return postJSONWithAccountToken(paths[action], payload);
+			}).then(function (res) {
+				var accountEl = btn.closest('.ppaccess-account');
+				var box = accountEl ? accountEl.querySelector('.ppaccess-form-result') : null;
+
+				if (res.ok && res.body && res.body.url) {
+					if (box) {
+						box.textContent = 'Redirecting…';
+						box.classList.remove('success', 'error');
+						box.classList.add('success');
+					}
+					window.location = res.body.url;
+					return;
+				}
+				if (res.ok) {
+					if (action === 'resume' || action === 'renew' || action === 'cancel') {
+						window.location.reload();
+						return;
+					}
+					if (action === 'update-profile') {
+						// Clear the password fields after a successful save.
+						['new_password', 'confirm_password'].forEach(function (field) {
+							var input = accountEl ? accountEl.querySelector('[name="' + field + '"]') : null;
+							if (input) { input.value = ''; }
+						});
+						// Confirm on the button itself, then revert after a moment.
+						if (box) { box.textContent = ''; box.classList.remove('success', 'error'); }
+						btn.classList.remove('ppaccess-button--loading');
+						btn.classList.add('ppaccess-button--done');
+						btn.innerHTML = 'Done.';
+						setTimeout(function () {
+							btn.classList.remove('ppaccess-button--done');
+							setBtnLoading(btn, false);
+						}, 1500);
+						return;
+					}
+					if (action === 'regenerate-rss-feed') {
+						var feedInput = document.getElementById('ppaccess-rss-feed-url');
+						if (feedInput && res.body && res.body.feed_url) { feedInput.value = res.body.feed_url; }
+						btn.classList.remove('ppaccess-button--loading');
+						btn.classList.add('ppaccess-button--done');
+						btn.innerHTML = 'Done.';
+						setTimeout(function () {
+							btn.classList.remove('ppaccess-button--done');
+							setBtnLoading(btn, false);
+						}, 1500);
+						return;
+					}
+					if (box) {
+						box.classList.remove('error');
+						box.classList.add('success');
+						box.textContent = 'Saved.';
+					}
+					return;
+				}
+
+				// Failure: close any open modal, restore the button, surface the message.
+				closeAccountModals();
+				setBtnLoading(btn, false);
+				if (box) {
+					box.textContent = (res.body && res.body.message) || 'Failed.';
+					box.classList.remove('success');
+					box.classList.add('error');
+				}
+			}).catch(function () {
+				closeAccountModals();
+				setBtnLoading(btn, false);
+				var accountEl = btn.closest('.ppaccess-account');
+				var box = accountEl ? accountEl.querySelector('.ppaccess-form-result') : null;
+				if (box) {
+					box.textContent = 'Network error. Please try again.';
+					box.classList.remove('success');
+					box.classList.add('error');
+				}
+			});
+		});
+	});
+
+	document.querySelectorAll('[data-ppaccess-modal-close]').forEach(function (el) {
+		el.addEventListener('click', function () { closeAccountModals(); });
+	});
+
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape') { closeAccountModals(); }
+	});
+})();

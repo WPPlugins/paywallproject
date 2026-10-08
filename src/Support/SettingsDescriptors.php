@@ -1,0 +1,716 @@
+<?php
+/**
+ * Canonical settings descriptors grouped by product domain.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Support;
+
+/**
+ * Canonical settings descriptors grouped by product domain.
+ *
+ * Each descriptor defines a default value, a sanitize type, and optional
+ * constraint parameters (min, max, allowed, allow_empty).
+ *
+ * @package PaywallProjectAccess\Support
+ */
+final class SettingsDescriptors {
+
+	/**
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	public static function domains(): array {
+		return array(
+			'general'      => array(
+				'site_name'                => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'from_name'                => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'from_email'               => array(
+					'default'  => '',
+					'sanitize' => 'email',
+				),
+				'admin_notification_email' => array(
+					'default'  => '',
+					'sanitize' => 'email_list',
+				),
+				'currency'                 => array(
+					'default'  => 'USD',
+					'sanitize' => 'currency',
+				),
+				'currency_position'        => array(
+					'default'  => 'left',
+					'sanitize' => 'currency_position',
+				),
+				'thousand_separator'       => array(
+					'default'     => ',',
+					'sanitize'    => 'separator',
+					'allow_empty' => true,
+				),
+				'decimal_separator'        => array(
+					'default'     => '.',
+					'sanitize'    => 'separator',
+					'allow_empty' => false,
+				),
+				'number_decimals'          => array(
+					'default'  => 2,
+					'sanitize' => 'int',
+					'min'      => 0,
+					'max'      => 6,
+				),
+			),
+			'pages'        => array(
+				'page_for_subscribe'          => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'page_for_login'              => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'page_for_account'            => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'page_for_terms'              => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'login_redirect'              => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'registration_redirect'       => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'page_for_gift_subscriptions' => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'page_for_gift_redemptions'   => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+			),
+			'restrictions' => array(
+				// One, not a handful. A single free read is enough to show a
+				// reader what the writing is like, and every article past it is
+				// one they had no reason to subscribe for.
+				'meter_count'                => array(
+					'default'  => 1,
+					'sanitize' => 'int',
+					'min'      => 0,
+				),
+				'meter_post_types'           => array(
+					'default'  => array( 'post' ),
+					'sanitize' => 'slug_array',
+				),
+				'restricted_post_types'      => array(
+					'default'  => array( 'post' ),
+					'sanitize' => 'slug_array',
+				),
+				'restricted_categories'      => array(
+					'default'  => array(),
+					'sanitize' => 'int_array',
+				),
+				'restricted_tags'            => array(
+					'default'  => array(),
+					'sanitize' => 'int_array',
+				),
+				'restriction_rules'          => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+				'content_restrictions'       => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+				'block_level_marker'         => array(
+					'default'  => '<!--ppaccess-restrict-->',
+					'sanitize' => 'text',
+				),
+				'lead_in_words'              => array(
+					'default'  => 75,
+					'sanitize' => 'int',
+					'min'      => 0,
+				),
+				'free_window_days'           => array(
+					'default'  => 0,
+					'sanitize' => 'int',
+					'min'      => 0,
+				),
+				'js_post_container'          => array(
+					'default'  => 'article .entry-content',
+					'sanitize' => 'text',
+				),
+				'js_page_container'          => array(
+					'default'  => 'article .entry-content',
+					'sanitize' => 'text',
+				),
+				'meter_period_value'         => array(
+					'default'  => 30,
+					'sanitize' => 'int',
+					'min'      => 1,
+				),
+				'meter_period_unit'          => array(
+					'default'  => 'days',
+					'sanitize' => 'key',
+					'allowed'  => array( 'hours', 'days', 'weeks', 'months' ),
+				),
+				'combined_restrictions'      => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'lapsed_free_access_enabled' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'lapsed_free_access_level'   => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'bypass_restriction_roles'   => array(
+					'default'  => array( 'administrator' ),
+					'sanitize' => 'slug_array',
+				),
+				'comment_gate_enabled'       => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'comment_gate_levels'        => array(
+					'default'  => array(),
+					'sanitize' => 'int_array_unique',
+				),
+			),
+			'paywall'      => array(
+				'paywall_message'                   => array(
+					'default'  => 'Subscribe to keep reading.',
+					'sanitize' => 'textarea',
+				),
+				'paywall_message_upgrade'           => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'paywall_preset'                    => array(
+					'default'  => 'default',
+					'sanitize' => 'key',
+					'allowed'  => array( 'default', 'economist', 'wsj', 'minimal', 'ft-classic' ),
+				),
+				'paywall_layout'                    => array(
+					'default'  => 'inline',
+					'sanitize' => 'key',
+					'allowed'  => array( 'inline', 'modal' ),
+				),
+				'paywall_fade_color'                => array(
+					'default'  => '#ffffff',
+					'sanitize' => 'hex',
+				),
+				'paywall_show_plans'                => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'paywall_plan_ids'                  => array(
+					'default'  => array(),
+					'sanitize' => 'int_array_unique',
+				),
+				'paywall_modal_trigger'             => array(
+					'default'  => 'load',
+					'sanitize' => 'key',
+					'allowed'  => array( 'load', 'scroll', 'exit' ),
+				),
+				'paywall_modal_delay'               => array(
+					'default'  => 6,
+					'sanitize' => 'int',
+					'min'      => 0,
+				),
+				'paywall_modal_inline_checkout'     => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'paywall_free_registration_enabled' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'paywall_free_registration_level'   => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'free_reg_blocked_domains'          => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'paywall_free_heading'              => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_free_subhead'              => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'paywall_free_cta_label'            => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_free_footer_text'          => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_free_footer_link_label'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_free_cta_url'              => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'paywall_free_show_login'           => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'paywall_subscribe_heading'         => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_subscribe_subhead'         => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'paywall_subscribe_cta_label'       => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_subscribe_cta_url'         => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'paywall_subscribe_show_login'      => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				// Sparse list of per-category free/subscribe heading+subhead overrides.
+				// Sanitized in SaveSettingsHandler (nested structure).
+				'paywall_category_copy_overrides'   => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+				'paywall_upgrade_heading'           => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_upgrade_subhead'           => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'paywall_upgrade_cta_label'         => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_upgrade_cta_url'           => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'comment_gate_guest_heading'        => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'comment_gate_guest_subhead'        => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'comment_gate_guest_cta_label'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'comment_gate_guest_cta_url'        => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'comment_gate_guest_show_login'     => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'comment_gate_upgrade_heading'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'comment_gate_upgrade_subhead'      => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				'comment_gate_upgrade_cta_label'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'comment_gate_upgrade_cta_url'      => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'paywall_box_bg'                    => array(
+					'default'  => '',
+					'sanitize' => 'hex_or_empty',
+				),
+				'paywall_box_text'                  => array(
+					'default'  => '',
+					'sanitize' => 'hex_or_empty',
+				),
+				'paywall_box_button_bg'             => array(
+					'default'  => '',
+					'sanitize' => 'hex_or_empty',
+				),
+				'paywall_box_button_text'           => array(
+					'default'  => '',
+					'sanitize' => 'hex_or_empty',
+				),
+				'paywall_box_terms_text'            => array(
+					'default'  => '',
+					'sanitize' => 'hex_or_empty',
+				),
+			),
+			'checkout'     => array(
+				'stripe_checkout_mode'   => array(
+					'default'  => 'redirect',
+					'sanitize' => 'key',
+					'allowed'  => array( 'redirect', 'inline' ),
+				),
+				'stripe_element_type'    => array(
+					'default'  => 'card',
+					'sanitize' => 'key',
+					'allowed'  => array( 'card', 'payment' ),
+				),
+				'checkout_form_layout'   => array(
+					'default'  => 'default',
+					'sanitize' => 'key',
+					'allowed'  => array( 'default', 'stepped' ),
+				),
+				'checkout_page_template' => array(
+					'default'  => 'default',
+					'sanitize' => 'key',
+					'allowed'  => array( 'default', 'full_page', 'standalone', 'standalone_full' ),
+				),
+			),
+			'stripe'       => array(
+				'stripe_mode'                => array(
+					'default'  => 'test',
+					'sanitize' => 'key',
+					'allowed'  => array( 'test', 'live' ),
+				),
+				'stripe_test_publishable'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_test_secret'         => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_test_webhook_secret' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_live_publishable'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_live_secret'         => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_live_webhook_secret' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'stripe_tax_enabled'         => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'stripe_tax_code'            => array(
+					'default'  => 'txcd_10501000',
+					'sanitize' => 'text',
+				),
+				'stripe_customer_portal'     => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+			),
+			'captcha'      => array(
+				'captcha_provider'        => array(
+					'default'  => 'none',
+					'sanitize' => 'key',
+					'allowed'  => array( 'none', 'recaptcha_v2', 'recaptcha_v3', 'turnstile' ),
+				),
+				'captcha_site_key'        => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'captcha_secret_key'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'captcha_score_threshold' => array(
+					'default'  => 0.4,
+					'sanitize' => 'float',
+					'min'      => 0,
+					'max'      => 1,
+				),
+			),
+			'gifts'        => array(
+				'gift_allow_message'          => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'gift_reminder_enabled'       => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'gift_reminder_days'          => array(
+					'default'  => 7,
+					'sanitize' => 'int',
+					'min'      => 1,
+					'max'      => 90,
+				),
+				'gift_checkout_page_template' => array(
+					'default'  => 'full_page',
+					'sanitize' => 'key',
+					'allowed'  => array( 'default', 'full_page' ),
+				),
+				'page_for_gift_subscriptions' => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'page_for_gift_redemptions'   => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+			),
+			'slack'        => array(
+				'slack_enabled'     => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'slack_webhook_url' => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'slack_events'      => array(
+					'default'  => array( 'subscriber_created', 'subscription_canceled', 'payment_failed' ),
+					'sanitize' => 'slug_array',
+				),
+			),
+			'woocommerce'  => array(
+				'woocommerce_enabled' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+			),
+			'webhooks'     => array(
+				'webhooks' => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+			),
+			'ip'           => array(
+				'ip_blocker_enabled' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+			),
+			'advanced'     => array(
+				'debug_logging'                  => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'event_log_retention_days'       => array(
+					'default'  => 90,
+					'sanitize' => 'int',
+					'min'      => 1,
+				),
+				'bot_bypass_enabled'             => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'bot_bypass_reverse_dns'         => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				// Off by default: the link it hands out carries full paywalled
+				// content, so a site opts into distributing that rather than
+				// finding it already running after an update.
+				'rss_feed_enabled'               => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'leaky_paywall_migrator_enabled' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Off by default. The report reads every live subscription from
+				// Stripe, and the repair alongside it writes expiry dates, so a
+				// site turns it on to do a job rather than finding it sitting on
+				// the Tools page waiting to be clicked.
+				'stripe_reconcile_enabled'       => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Off by default. This one records what named people read, which
+				// is a different kind of data from the rest of the plugin's
+				// counters, so it is switched on deliberately rather than
+				// arriving with an update.
+				'reading_history_enabled'        => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	public static function defaults(): array {
+		$defaults = array();
+		foreach ( self::domains() as $settings ) {
+			foreach ( $settings as $key => $descriptor ) {
+				$defaults[ $key ] = $descriptor['default'] ?? null;
+			}
+		}
+		return $defaults;
+	}
+
+	/**
+	 * Sanitize all settings values for a given settings tab.
+	 *
+	 * @param string              $tab  Settings tab slug (e.g. 'general', 'stripe').
+	 * @param array<string,mixed> $post Raw POST data for the tab.
+	 * @return array<string,mixed>|null Sanitized key/value pairs, or null if the tab is unknown.
+	 */
+	public static function sanitize_tab( string $tab, array $post ): ?array {
+		$domain = self::tab_domain( $tab );
+		if ( null === $domain ) {
+			return null;
+		}
+
+		$out = array();
+		foreach ( self::domains()[ $domain ] as $key => $descriptor ) {
+			if ( ! array_key_exists( $key, $post ) && ! in_array( $descriptor['sanitize'], array( 'bool', 'int_array_unique', 'slug_array', 'int_array', 'raw_array' ), true ) ) {
+				continue;
+			}
+			$fallback    = 'bool' === (string) $descriptor['sanitize'] ? 0 : ( $descriptor['default'] ?? null );
+			$out[ $key ] = self::sanitize_value( $post[ $key ] ?? $fallback, $descriptor );
+		}
+		return $out;
+	}
+
+	/**
+	 * Map a settings tab slug to its domain key.
+	 *
+	 * @param string $tab Settings tab slug.
+	 * @return string|null Domain key, or null if the tab is unknown.
+	 */
+	private static function tab_domain( string $tab ): ?string {
+		return array(
+			'general'      => 'general',
+			'pages'        => 'pages',
+			'restrictions' => 'restrictions',
+			'paywall'      => 'paywall',
+			'checkout'     => 'checkout',
+			'stripe'       => 'stripe',
+			'captcha'      => 'captcha',
+			'gifts'        => 'gifts',
+			'slack'        => 'slack',
+			'woocommerce'  => 'woocommerce',
+			'webhooks'     => 'webhooks',
+			'advanced'     => 'advanced',
+			'emails'       => 'general',
+		)[ $tab ] ?? null;
+	}
+
+	/**
+	 * Sanitize a single setting value according to its descriptor.
+	 *
+	 * @param mixed               $value      Raw value to sanitize.
+	 * @param array<string,mixed> $descriptor Setting descriptor array (sanitize type, default, constraints).
+	 * @return mixed Sanitized value.
+	 */
+	private static function sanitize_value( mixed $value, array $descriptor ): mixed {
+		return match ( (string) $descriptor['sanitize'] ) {
+			'absint'           => absint( $value ),
+			'bool'             => Sanitize::bool( $value ),
+			'currency'         => CurrencyFormatter::supported_currency_or_default( $value ?? 'USD' ),
+			'currency_position' => CurrencyFormatter::normalize_position( $value ?? 'left' ),
+			'email'            => sanitize_email( (string) $value ),
+			'email_list'       => implode( ', ', array_filter( array_map( 'sanitize_email', array_map( 'trim', explode( ',', (string) $value ) ) ) ) ),
+			'float'            => self::clamp_float( (float) $value, $descriptor ),
+			'hex'              => sanitize_hex_color( (string) $value ) ? sanitize_hex_color( (string) $value ) : (string) ( $descriptor['default'] ?? '#ffffff' ),
+			'hex_or_empty'     => sanitize_hex_color( (string) $value ) ? sanitize_hex_color( (string) $value ) : '',
+			'html'             => wp_kses_post( (string) $value ),
+			'int'              => self::clamp_int( (int) $value, $descriptor ),
+			'int_array'        => array_values( array_filter( array_map( 'absint', (array) $value ) ) ),
+			'int_array_unique' => array_values( array_unique( array_filter( array_map( 'absint', (array) $value ) ) ) ),
+			'key'              => Sanitize::key_or_default( $value ?? '', (array) ( $descriptor['allowed'] ?? array() ), (string) ( $descriptor['default'] ?? '' ) ),
+			'raw_array'        => (array) $value,
+			'separator'        => self::sanitize_separator( $value, (string) ( $descriptor['default'] ?? '' ), (bool) ( $descriptor['allow_empty'] ?? true ) ),
+			'slug_array'       => Sanitize::slug_array( $value ),
+			'textarea'         => sanitize_textarea_field( (string) $value ),
+			'url'              => esc_url_raw( (string) $value ),
+			default            => sanitize_text_field( (string) $value ),
+		};
+	}
+
+	/**
+	 * Clamp an integer value to the min/max constraints in its descriptor.
+	 *
+	 * @param int                 $value      Integer value to clamp.
+	 * @param array<string,mixed> $descriptor Setting descriptor containing optional 'min' and 'max' keys.
+	 * @return int Clamped integer value.
+	 */
+	private static function clamp_int( int $value, array $descriptor ): int {
+		if ( array_key_exists( 'min', $descriptor ) ) {
+			$value = max( (int) $descriptor['min'], $value );
+		}
+		if ( array_key_exists( 'max', $descriptor ) ) {
+			$value = min( (int) $descriptor['max'], $value );
+		}
+		return $value;
+	}
+
+	/**
+	 * Clamp a float value to the min/max constraints in its descriptor.
+	 *
+	 * @param float               $value      Float value to clamp.
+	 * @param array<string,mixed> $descriptor Setting descriptor containing optional 'min' and 'max' keys.
+	 * @return float Clamped float value.
+	 */
+	private static function clamp_float( float $value, array $descriptor ): float {
+		if ( array_key_exists( 'min', $descriptor ) ) {
+			$value = max( (float) $descriptor['min'], $value );
+		}
+		if ( array_key_exists( 'max', $descriptor ) ) {
+			$value = min( (float) $descriptor['max'], $value );
+		}
+		return $value;
+	}
+
+	/**
+	 * Sanitize a number-format separator character (thousand or decimal).
+	 *
+	 * @param mixed  $value         Raw value from settings form.
+	 * @param string $default_value Default separator to fall back to when empty is not allowed.
+	 * @param bool   $allow_empty   Whether an empty string is a valid separator value.
+	 * @return string Sanitized separator (at most one character).
+	 */
+	private static function sanitize_separator( mixed $value, string $default_value, bool $allow_empty ): string {
+		$value = str_replace( array( "\r", "\n", "\t", '<', '>' ), '', (string) $value );
+		if ( '' === $value ) {
+			return $allow_empty ? '' : $default_value;
+		}
+
+		return substr( $value, 0, 1 );
+	}
+}

@@ -1,0 +1,1178 @@
+<?php
+/**
+ * Settings page (sub-tabs: General / Pages / Stripe / Captcha / Slack / Webhooks / Emails / Advanced).
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Admin\Pages;
+
+use PaywallProjectAccess\Database\DatabasePruner;
+use PaywallProjectAccess\Gateways\Stripe\ConnectService;
+use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Insights\AnalyticsEventTypes;
+use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\Settings;
+
+/**
+ * Admin settings page (General, Pages, Stripe, Captcha, Slack, Webhooks, Emails, Advanced).
+ *
+ * @package PaywallProjectAccess\Admin\Pages
+ */
+final class SettingsPage extends BasePage {
+
+	/**
+	 * Menu slug for this page.
+	 *
+	 * @var string
+	 */
+	protected string $slug = 'ppaccess-settings';
+
+	/**
+	 * Page title shown in the admin menu.
+	 *
+	 * @var string
+	 */
+	protected string $title = 'Settings';
+
+	/**
+	 * Introductory description shown at the top of the page.
+	 *
+	 * @var string
+	 */
+	protected string $intro = 'General preferences, Stripe keys, captcha, and other plugin-wide configuration.';
+
+	private const TABS = array(
+		'general'             => 'General',
+		'pages'               => 'Pages',
+		'stripe'              => 'Stripe',
+		'woocommerce'         => 'WooCommerce',
+		'captcha'             => 'Captcha',
+		'slack'               => 'Slack',
+		'webhooks'            => 'Webhooks',
+		'gifts'               => 'Gift subscriptions',
+		'emails'              => 'Email defaults',
+		'registration-fields' => 'Registration fields',
+		'advanced'            => 'Advanced',
+	);
+
+	private const STANDALONE_TABS = array( 'registration-fields' );
+
+	/**
+	 * Render the main content area for the settings page.
+	 */
+	protected function render_content(): void {
+		$this->maybe_render_settings_notice();
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display parameters (view, filter, paging); no state change.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : 'general';
+		// phpcs:enable
+		if ( ! array_key_exists( $tab, self::TABS ) ) {
+			$tab = 'general';
+		}
+
+		echo '<div class="ppaccess-pill-tabs">';
+		foreach ( self::TABS as $key => $label ) {
+			$url   = add_query_arg(
+				array(
+					'page' => $this->slug,
+					'tab'  => $key,
+				),
+				admin_url( 'admin.php' )
+			);
+			$class = $key === $tab ? 'is-active' : '';
+			printf( '<a class="%1$s" href="%2$s">%3$s</a>', esc_attr( $class ), esc_url( $url ), esc_html( $label ) );
+		}
+		echo '</div>';
+
+		/** @var Settings $settings */
+		$settings = $this->container->get( Settings::class );
+
+		if ( in_array( $tab, self::STANDALONE_TABS, true ) ) {
+			$this->render_tab( $tab, $settings );
+			return;
+		}
+		?>
+		<?php // autocomplete=off asks the browser not to refill this form from its own cache; the pageshow reset below is what actually guarantees it. ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-card" autocomplete="off">
+			<?php wp_nonce_field( 'ppaccess_save_settings' ); ?>
+			<input type="hidden" name="action" value="ppaccess_save_settings">
+			<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>">
+			<?php $this->render_tab( $tab, $settings ); ?>
+			<p>
+				<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Save changes', 'paywallproject' ); ?></button>
+			</p>
+		</form>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		/* Warn before leaving a tab with unsaved edits.
+		 *
+		 * Nothing here auto-saves, but a browser restores form state on a soft
+		 * reload, so an unsaved change looks convincingly saved: tick a box,
+		 * press Cmd-R, and it comes back ticked from the browser rather than
+		 * from the database. The mistake is only visible on a hard reload or
+		 * after switching tabs — by which point the edit is gone. Tab links are
+		 * ordinary navigations, so beforeunload catches those too. */
+		(function () {
+			var form = document.querySelector('form input[name="action"][value="ppaccess_save_settings"]');
+			form = form ? form.form : null;
+			if (!form) { return; }
+
+			/* Put the server's values back after the browser has had its turn.
+			 *
+			 * On a reload a browser restores what was typed, which on a settings
+			 * screen is worse than unhelpful: an unsaved tick reappears looking
+			 * saved, and a change that was saved can be overwritten on screen by
+			 * the stale value it replaced. Every control here is server-rendered,
+			 * so defaultChecked / defaultValue is the stored truth.
+			 *
+			 * pageshow runs after restoration — including the back/forward cache,
+			 * where a plain load handler never fires at all. */
+			function resetToStored() {
+				form.querySelectorAll('input, select, textarea').forEach(function (el) {
+					if (el.type === 'checkbox' || el.type === 'radio') {
+						el.checked = el.defaultChecked;
+					} else if (el.tagName === 'SELECT') {
+						Array.prototype.forEach.call(el.options, function (opt) {
+							opt.selected = opt.defaultSelected;
+						});
+					} else if (el.type !== 'hidden' && el.type !== 'file') {
+						el.value = el.defaultValue;
+					}
+				});
+				// Anything keyed off a control's state (the All-events greying,
+				// say) has to be recomputed against the values just restored.
+				form.dispatchEvent(new Event('ppaccess:reset', { bubbles: false }));
+			}
+			window.addEventListener('pageshow', resetToStored);
+
+			var dirty = false;
+
+			form.addEventListener('change', function () { dirty = true; });
+			form.addEventListener('input', function () { dirty = true; });
+			// Any submit is a save — including the test-webhook buttons, which
+			// post this same form and so persist the tab on their way past.
+			form.addEventListener('submit', function () { dirty = false; });
+
+			window.addEventListener('beforeunload', function (event) {
+				if (!dirty) { return; }
+				event.preventDefault();
+				// Browsers show their own wording; returnValue is still needed
+				// for the older ones that gate the prompt on it being set.
+				event.returnValue = '';
+				return '';
+			});
+		})();
+		PPACCESS_JS
+		);
+		?>
+		<?php
+	}
+
+	/**
+	 * Dispatch rendering to the appropriate tab method.
+	 *
+	 * @param string   $tab      Active tab slug.
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_tab( string $tab, Settings $settings ): void {
+		switch ( $tab ) {
+			case 'general':
+				$this->render_general( $settings );
+				break;
+			case 'pages':
+				$this->render_pages( $settings );
+				break;
+			case 'stripe':
+				$this->render_stripe( $settings );
+				break;
+			case 'woocommerce':
+				$this->render_woocommerce( $settings );
+				break;
+			case 'captcha':
+				$this->render_captcha( $settings );
+				break;
+			case 'slack':
+				$this->render_slack( $settings );
+				break;
+			case 'webhooks':
+				$this->render_webhooks( $settings );
+				break;
+			case 'gifts':
+				$this->render_gifts( $settings );
+				break;
+			case 'emails':
+				$this->render_emails( $settings );
+				break;
+			case 'registration-fields':
+				$this->render_registration_fields();
+				break;
+			default:
+				$this->render_advanced( $settings );
+		}
+	}
+
+	/**
+	 * Output a form row wrapper with a label and input slot.
+	 *
+	 * @param string $id          Input element ID.
+	 * @param string $label       Human-readable label text.
+	 * @param string $description Optional description text shown beneath the input.
+	 */
+	private function row( string $id, string $label, string $description = '' ): void {
+		echo '<div class="ppaccess-form-row">';
+		printf( '<label for="%1$s">%2$s</label>', esc_attr( $id ), esc_html( $label ) );
+		echo '<div>';
+		echo '__INPUT__';
+		if ( '' !== $description ) {
+			printf( '<p class="description">%s</p>', esc_html( $description ) );
+		}
+		echo '</div></div>';
+	}
+
+	/**
+	 * Render the General settings tab (email defaults, currency options).
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_general( Settings $settings ): void {
+		$currency = CurrencyFormatter::supported_currency_or_default( $settings->get( 'currency', 'USD' ) );
+		$position = CurrencyFormatter::normalize_position( $settings->get( 'currency_position', 'left' ) );
+		?>
+		<div class="ppaccess-form-row">
+			<label for="from_name"><?php esc_html_e( 'From name', 'paywallproject' ); ?></label>
+			<div><input id="from_name" name="from_name" type="text" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'from_name' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="from_email"><?php esc_html_e( 'From email', 'paywallproject' ); ?></label>
+			<div><input id="from_email" name="from_email" type="email" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'from_email' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="admin_notification_email"><?php esc_html_e( 'Admin notification email(s)', 'paywallproject' ); ?></label>
+			<div>
+				<input id="admin_notification_email" name="admin_notification_email" type="text" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'admin_notification_email' ) ); ?>">
+				<p class="description"><?php esc_html_e( 'Separate multiple addresses with commas. Leave blank to use the site admin email.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<h2 class="ppaccess-section-heading"><?php esc_html_e( 'Currency options', 'paywallproject' ); ?></h2>
+		<div class="ppaccess-form-row">
+			<label for="currency"><?php esc_html_e( 'Currency', 'paywallproject' ); ?></label>
+			<div>
+				<select id="currency" name="currency">
+					<?php foreach ( CurrencyFormatter::currencies() as $code => $data ) : ?>
+						<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $currency, $code ); ?>><?php echo esc_html( CurrencyFormatter::currency_label( $code ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<p class="description"><?php esc_html_e( 'Default currency for new levels and fallback checkout displays.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="currency_position"><?php esc_html_e( 'Currency position', 'paywallproject' ); ?></label>
+			<div>
+				<select id="currency_position" name="currency_position">
+					<?php foreach ( CurrencyFormatter::positions() as $key => $label ) : ?>
+						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $position, $key ); ?>><?php echo esc_html( $this->currency_position_label( $key, $currency ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="thousand_separator"><?php esc_html_e( 'Thousand separator', 'paywallproject' ); ?></label>
+			<div><input id="thousand_separator" name="thousand_separator" type="text" maxlength="1" value="<?php echo esc_attr( (string) $settings->get( 'thousand_separator', ',' ) ); ?>" style="width:70px"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="decimal_separator"><?php esc_html_e( 'Decimal separator', 'paywallproject' ); ?></label>
+			<div><input id="decimal_separator" name="decimal_separator" type="text" maxlength="1" value="<?php echo esc_attr( (string) $settings->get( 'decimal_separator', '.' ) ); ?>" style="width:70px"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="number_decimals"><?php esc_html_e( 'Number of decimals', 'paywallproject' ); ?></label>
+			<div><input id="number_decimals" name="number_decimals" type="number" min="0" max="6" step="1" value="<?php echo esc_attr( (string) (int) $settings->get( 'number_decimals', 2 ) ); ?>" style="width:90px"></div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Build a display label for a currency position option including a formatted example.
+	 *
+	 * @param string $position Currency position key (e.g. 'left', 'right', 'left_space').
+	 * @param string $currency ISO currency code used to derive the symbol.
+	 * @return string Label with example formatted price.
+	 */
+	private function currency_position_label( string $position, string $currency ): string {
+		$symbol  = CurrencyFormatter::currency_symbol( $currency );
+		$number  = '99.99';
+		$example = match ( $position ) {
+			'right'       => $number . $symbol,
+			'left_space'  => $symbol . ' ' . $number,
+			'right_space' => $number . ' ' . $symbol,
+			default       => $symbol . $number,
+		};
+		$label = CurrencyFormatter::positions()[ $position ] ?? CurrencyFormatter::positions()['left'];
+
+		return sprintf( '%s (%s)', $label, $example );
+	}
+
+	/**
+	 * Render the Pages settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_pages( Settings $settings ): void {
+		$pages  = get_posts(
+			array(
+				'post_type'   => 'page',
+				'numberposts' => 100,
+				'post_status' => 'publish',
+			)
+		);
+		$labels = array(
+			'page_for_subscribe' => array( __( 'Subscribe page', 'paywallproject' ), __( 'Auto-inserts [ppaccess_subscribe] when first selected.', 'paywallproject' ) ),
+			'page_for_login'     => array( __( 'Login page', 'paywallproject' ), __( 'Auto-inserts [ppaccess_login] when first selected.', 'paywallproject' ) ),
+			'page_for_account'   => array( __( 'Account page', 'paywallproject' ), __( 'Auto-inserts [ppaccess_account] when first selected.', 'paywallproject' ) ),
+			'page_for_terms'     => array( __( 'Terms page', 'paywallproject' ), '' ),
+		);
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Map plugin destinations to WordPress pages. When you select an empty page, the matching shortcode is appended automatically so visitors see the right form.', 'paywallproject' ); ?></p>
+		<?php foreach ( $labels as $key => [ $label, $hint ] ) : ?>
+			<div class="ppaccess-form-row">
+				<label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+				<div>
+					<select id="<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>">
+						<option value="0">— <?php esc_html_e( 'None', 'paywallproject' ); ?> —</option>
+						<?php foreach ( $pages as $page ) : ?>
+							<option value="<?php echo esc_attr( (string) $page->ID ); ?>" <?php selected( (int) $settings->get( $key ), $page->ID ); ?>>
+								<?php echo esc_html( $page->post_title ); ?>
+							</option>
+						<?php endforeach; ?>
+					</select>
+					<?php if ( '' !== $hint ) : ?>
+						<p class="description"><?php echo esc_html( $hint ); ?></p>
+					<?php endif; ?>
+				</div>
+			</div>
+		<?php endforeach; ?>
+		<div class="ppaccess-form-row">
+			<label for="login_redirect"><?php esc_html_e( 'Login redirect URL', 'paywallproject' ); ?></label>
+			<div>
+				<input id="login_redirect" name="login_redirect" type="url" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'login_redirect' ) ); ?>">
+				<p class="description"><?php esc_html_e( 'Optional same-site URL used after successful login.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="registration_redirect"><?php esc_html_e( 'Registration redirect URL', 'paywallproject' ); ?></label>
+			<div>
+				<input id="registration_redirect" name="registration_redirect" type="url" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'registration_redirect' ) ); ?>">
+				<p class="description"><?php esc_html_e( 'Optional same-site fallback used after public registration and free account claims.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render a single content-restriction table row.
+	 *
+	 * @param int                 $index       Row index (used for input names).
+	 * @param array<string,mixed> $rule        Rule data array with keys post_type, taxonomy, term, allowed.
+	 * @param bool                $is_template Whether to use placeholder index for JS template cloning.
+	 */
+	public function render_restriction_row( int $index, array $rule, bool $is_template = false ): void {
+		$idx       = $is_template ? '__INDEX__' : (string) $index;
+		$post_type = isset( $rule['post_type'] ) ? (string) $rule['post_type'] : 'post';
+		$taxonomy  = isset( $rule['taxonomy'] ) ? (string) $rule['taxonomy'] : '';
+		$term      = isset( $rule['term'] ) ? (int) $rule['term'] : 0;
+		$allowed   = array_key_exists( 'allowed', $rule ) ? (int) $rule['allowed'] : 1;
+		?>
+		<tr data-rules-row>
+			<td>
+				<select name="content_restrictions[<?php echo esc_attr( $idx ); ?>][post_type]" data-rule-post-type>
+					<?php foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $obj ) : ?>
+						<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $post_type === $name ); ?>><?php echo esc_html( $obj->labels->singular_name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</td>
+			<td>
+				<select name="content_restrictions[<?php echo esc_attr( $idx ); ?>][term]" data-rule-term>
+					<option value="0"><?php esc_html_e( 'All', 'paywallproject' ); ?></option>
+					<?php
+					foreach ( get_object_taxonomies( $post_type, 'objects' ) as $tax_name => $tax_obj ) {
+						if ( ! $tax_obj->public ) {
+							continue;
+						}
+						echo '<optgroup label="' . esc_attr( $tax_obj->labels->name ) . '">';
+						$terms = get_terms(
+							array(
+								'taxonomy'   => $tax_name,
+								'hide_empty' => false,
+								'number'     => 200,
+							)
+						);
+						if ( is_array( $terms ) ) {
+							foreach ( $terms as $t ) {
+								if ( ! $t instanceof \WP_Term ) {
+									continue;
+								}
+								$is_selected = ( $taxonomy === $tax_name && $term === $t->term_id );
+								printf(
+									'<option value="%1$d" data-tax="%2$s" %3$s>%4$s</option>',
+									(int) $t->term_id,
+									esc_attr( $tax_name ),
+									$is_selected ? 'selected' : '',
+									esc_html( $t->name )
+								);
+							}
+						}
+						echo '</optgroup>';
+					}
+					?>
+				</select>
+				<input type="hidden" name="content_restrictions[<?php echo esc_attr( $idx ); ?>][taxonomy]" value="<?php echo esc_attr( $taxonomy ); ?>" data-rule-taxonomy>
+			</td>
+			<td>
+				<input type="number" name="content_restrictions[<?php echo esc_attr( $idx ); ?>][allowed]" value="<?php echo esc_attr( (string) $allowed ); ?>" min="0" style="width:80px">
+			</td>
+			<td>
+				<button type="button" class="button-link button-link-delete ppaccess-link-delete" data-rules-remove aria-label="<?php esc_attr_e( 'Remove restriction', 'paywallproject' ); ?>">×</button>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * A fee rate as a publisher would write it: 2.5, not 2.500, and 3 not 3.0.
+	 *
+	 * The stored value carries three decimals so the arithmetic is right; a
+	 * sentence about what someone pays should not.
+	 *
+	 * @param float $percent Fee percentage.
+	 * @return string
+	 */
+	private function format_rate( float $percent ): string {
+		return rtrim( rtrim( number_format( $percent, 3, '.', '' ), '0' ), '.' );
+	}
+
+	/**
+	 * The Stripe Connect panel.
+	 *
+	 * Shown per mode, because a connection is per mode: connecting live says
+	 * nothing about test.
+	 *
+	 * @param string   $mode     Current Stripe mode.
+	 * @param Settings $settings Site settings, for keys a site stored before Connect.
+	 * @return void
+	 */
+	private function render_stripe_connection( string $mode, Settings $settings ): void {
+		$connection = PlatformConnection::for_mode( $mode );
+		$connected  = $connection instanceof PlatformConnection;
+
+		// A site that stored its own keys before Connect keeps charging with
+		// them and is not offered Connect: a button in front of it invites a
+		// click that changes what it pays. The keys can no longer be viewed or
+		// edited here.
+		$offer = (bool) apply_filters(
+			'ppaccess_offer_stripe_connect',
+			$connected || ! ( new StripeGateway( $settings ) )->has_own_secret_key(),
+			$mode
+		);
+		if ( ! $offer ) {
+			?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Payments', 'paywallproject' ); ?></label>
+				<div>
+					<p class="description"><?php esc_html_e( 'This site takes payments with the Stripe API keys saved before Connect with Stripe was available. They keep working.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<?php
+			return;
+		}
+
+		// Only asked when there is an offer to make. A connected site already
+		// has its authoritative rate stored, and an unconnected site that is not
+		// being offered anything has no reason to call the service at all.
+		$quoted_rate = $connected
+			? $connection->fee_percent
+			: ( new ConnectService( new StripeGateway( $settings ) ) )->quoted_fee_percent();
+
+		$action = admin_url( 'admin-post.php' );
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'PaywallProject payments', 'paywallproject' ); ?></label>
+			<div>
+				<?php if ( $connected ) : ?>
+					<p>
+						<strong><?php esc_html_e( 'Connected', 'paywallproject' ); ?></strong>
+						<?php if ( '' !== $connection->display_name ) : ?>
+							&mdash; <?php echo esc_html( $connection->display_name ); ?>
+						<?php endif; ?>
+						<code><?php echo esc_html( $connection->account_id ); ?></code>
+					</p>
+					<p class="description">
+						<?php
+						if ( $connection->charges_a_fee() ) {
+							printf(
+								/* translators: %s: fee percentage, for example 2.5. */
+								esc_html__( 'Your payments are handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are. PaywallProject retains %s%% of each transaction.', 'paywallproject' ),
+								esc_html( $this->format_rate( $connection->fee_percent ) )
+							);
+						} else {
+							esc_html_e( 'Your payments are handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are, at no platform fee.', 'paywallproject' );
+						}
+						?>
+					</p>
+					<form method="post" action="<?php echo esc_url( $action ); ?>" style="margin-top:8px">
+						<?php wp_nonce_field( 'ppaccess_stripe_disconnect' ); ?>
+						<input type="hidden" name="action" value="ppaccess_stripe_disconnect">
+						<button type="submit" class="button"><?php esc_html_e( 'Disconnect', 'paywallproject' ); ?></button>
+						<span class="description" style="margin-left:8px">
+							<?php esc_html_e( 'Payments stop until you connect again.', 'paywallproject' ); ?>
+						</span>
+					</form>
+				<?php elseif ( null === $quoted_rate ) : ?>
+					<?php
+					// No button without a rate to put on it. The fee is the term
+					// the publisher is agreeing to, and one that cannot be stated
+					// cannot be agreed to, so an unreachable service withholds the
+					// offer rather than asking for a blank cheque.
+					?>
+					<p class="description">
+						<?php esc_html_e( 'Connecting through PaywallProject is unavailable right now, because the platform fee for this site could not be retrieved. Try again shortly.', 'paywallproject' ); ?>
+					</p>
+				<?php else : ?>
+					<form method="post" action="<?php echo esc_url( $action ); ?>">
+						<?php wp_nonce_field( 'ppaccess_stripe_connect' ); ?>
+						<input type="hidden" name="action" value="ppaccess_stripe_connect">
+						<button type="submit" name="mode" value="live" class="button button-primary"><?php esc_html_e( 'Connect with Stripe', 'paywallproject' ); ?></button>
+						<button type="submit" name="mode" value="test" class="button-link" style="margin-left:12px"><?php esc_html_e( 'Connect a test account instead', 'paywallproject' ); ?></button>
+					</form>
+					<p class="description">
+						<?php
+						if ( $quoted_rate > 0.0 ) {
+							printf(
+								/* translators: %s: fee percentage, for example 2.5. */
+								esc_html__( 'Connect the Stripe account you already have, and everything else is handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are. PaywallProject retains %s%% of each transaction.', 'paywallproject' ),
+								esc_html( $this->format_rate( $quoted_rate ) )
+							);
+						} else {
+							esc_html_e( 'Connect the Stripe account you already have, and everything else is handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are, at no platform fee.', 'paywallproject' );
+						}
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Stripe settings tab.
+	 *
+	 * @param Settings $settings Settings.
+	 * @return void
+	 */
+	private function render_stripe( Settings $settings ): void {
+		$mode = (string) $settings->get( 'stripe_mode', 'test' );
+		$mode = in_array( $mode, array( 'test', 'live' ), true ) ? $mode : 'test';
+		$this->render_stripe_connection( $mode, $settings );
+
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Mode', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="radio" name="stripe_mode" value="test" <?php checked( $mode, 'test' ); ?>> <?php esc_html_e( 'Test', 'paywallproject' ); ?></label>
+				<label style="margin-left:16px"><input type="radio" name="stripe_mode" value="live" <?php checked( $mode, 'live' ); ?>> <?php esc_html_e( 'Live', 'paywallproject' ); ?></label>
+				<p class="description">
+					<?php esc_html_e( 'Checkout style, form layout, and page template now live under', 'paywallproject' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=ppaccess-checkout' ) ); ?>"><?php esc_html_e( 'Checkout', 'paywallproject' ); ?></a>.
+				</p>
+			</div>
+		</div>
+		<?php if ( PlatformConnection::for_mode( $mode ) instanceof PlatformConnection ) : ?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Webhook', 'paywallproject' ); ?></label>
+			<div>
+				<span class="ppaccess-badge ppaccess-badge--success"><?php esc_html_e( 'Handled by PaywallProject', 'paywallproject' ); ?></span>
+				<p class="description">
+					<?php esc_html_e( 'Stripe sends this account\'s events to PaywallProject, which forwards them here. There is nothing to set up, and no signing secret to enter.', 'paywallproject' ); ?>
+				</p>
+			</div>
+		</div>
+		<?php endif; ?>
+		<?php $stripe_tax_enabled = 1 === (int) $settings->get( 'stripe_tax_enabled' ); ?>
+		<div class="ppaccess-form-row">
+			<label for="stripe_tax_enabled"><?php esc_html_e( 'Stripe Tax', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="stripe_tax_enabled" name="stripe_tax_enabled" value="1" <?php checked( $stripe_tax_enabled ); ?>> <?php esc_html_e( 'Calculate sales tax on checkout via Stripe Tax.', 'paywallproject' ); ?></label>
+				<div id="ppaccess-stripe-tax-code" class="ppaccess-subfield"<?php echo $stripe_tax_enabled ? '' : ' style="display:none"'; ?>>
+					<label for="stripe_tax_code" class="ppaccess-subfield-label"><?php esc_html_e( 'Tax code', 'paywallproject' ); ?></label>
+					<input type="text" id="stripe_tax_code" name="stripe_tax_code" value="<?php echo esc_attr( (string) $settings->get( 'stripe_tax_code' ) ); ?>" style="width:220px;max-width:100%" placeholder="txcd_10501000">
+					<p class="description">
+						<?php esc_html_e( 'Tax must be enabled per state under', 'paywallproject' ); ?>
+						<a href="https://dashboard.stripe.com/tax/locations" target="_blank" rel="noopener"><?php esc_html_e( 'Stripe Tax → Locations', 'paywallproject' ); ?></a>.
+						<?php esc_html_e( 'Find the right tax code at', 'paywallproject' ); ?>
+						<a href="https://docs.stripe.com/tax/tax-codes" target="_blank" rel="noopener">docs.stripe.com/tax/tax-codes</a>.
+					</p>
+				</div>
+				<?php
+				\PaywallProjectAccess\Support\InlineAssets::script(
+					<<<'PPACCESS_JS'
+				(function () {
+					var cb    = document.getElementById('stripe_tax_enabled');
+					var field = document.getElementById('ppaccess-stripe-tax-code');
+					if (!cb || !field) { return; }
+					function sync() { field.style.display = cb.checked ? '' : 'none'; }
+					cb.addEventListener('change', sync);
+					sync();
+				}());
+				PPACCESS_JS
+				);
+				?>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Customer Portal', 'paywallproject' ); ?></label>
+			<div><label><input type="checkbox" name="stripe_customer_portal" value="1" <?php checked( (int) $settings->get( 'stripe_customer_portal' ), 1 ); ?>> <?php esc_html_e( 'Show a "Manage billing" link from My Account.', 'paywallproject' ); ?></label></div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render WooCommerce integration settings.
+	 *
+	 * The checkbox remains usable when WooCommerce is absent so an administrator
+	 * can enable the integration before activating the dependency. The runtime
+	 * bootstrap will fail safely and display the same dependency status.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_woocommerce( Settings $settings ): void {
+		$enabled     = 1 === (int) $settings->get( 'woocommerce_enabled', 0 );
+		$available   = function_exists( 'wc_get_order' ) && function_exists( 'wc_get_product' );
+		$status_text = $available ? __( 'WooCommerce is active and its order APIs are available.', 'paywallproject' ) : __( 'WooCommerce is not active. Enable this option now or activate WooCommerce first; processing will begin automatically once both are available.', 'paywallproject' );
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Use WooCommerce for checkout and let Paywall Project enforce access. Product and variation mappings are configured on each subscription level.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="woocommerce_enabled"><?php esc_html_e( 'Enable WooCommerce payments', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="woocommerce_enabled" name="woocommerce_enabled" value="1" <?php checked( $enabled ); ?>> <?php esc_html_e( 'Grant and maintain Paywall Project access from paid WooCommerce orders.', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Dependency status', 'paywallproject' ); ?></label>
+			<div>
+				<span class="ppaccess-badge ppaccess-badge--<?php echo $available ? 'success' : 'neutral'; ?>"><?php echo esc_html( $available ? __( 'Available', 'paywallproject' ) : __( 'Not available', 'paywallproject' ) ); ?></span>
+				<p class="description"><?php echo esc_html( $status_text ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Product mapping', 'paywallproject' ); ?></label>
+			<div><p class="description"><?php esc_html_e( 'Edit a level under Paywall Project → Levels and select the WooCommerce products or variations that grant it. If an order contains multiple mapped items, the first matching item is used because a subscriber has one current level.', 'paywallproject' ); ?></p></div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Captcha settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_captcha( Settings $settings ): void {
+		?>
+		<div class="ppaccess-form-row">
+			<label for="captcha_provider"><?php esc_html_e( 'Provider', 'paywallproject' ); ?></label>
+			<div>
+				<select id="captcha_provider" name="captcha_provider">
+					<option value="none" <?php selected( $settings->get( 'captcha_provider' ), 'none' ); ?>><?php esc_html_e( 'None', 'paywallproject' ); ?></option>
+					<option value="recaptcha_v2" <?php selected( $settings->get( 'captcha_provider' ), 'recaptcha_v2' ); ?>>reCAPTCHA v2</option>
+					<option value="recaptcha_v3" <?php selected( $settings->get( 'captcha_provider' ), 'recaptcha_v3' ); ?>>reCAPTCHA v3</option>
+					<option value="turnstile" <?php selected( $settings->get( 'captcha_provider' ), 'turnstile' ); ?>>Cloudflare Turnstile</option>
+				</select>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="captcha_site_key"><?php esc_html_e( 'Site key', 'paywallproject' ); ?></label>
+			<div><input id="captcha_site_key" name="captcha_site_key" type="text" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'captcha_site_key' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="captcha_secret_key"><?php esc_html_e( 'Secret key', 'paywallproject' ); ?></label>
+			<div><input id="captcha_secret_key" name="captcha_secret_key" type="password" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'captcha_secret_key' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="captcha_score_threshold"><?php esc_html_e( 'reCAPTCHA v3 threshold', 'paywallproject' ); ?></label>
+			<div>
+				<input id="captcha_score_threshold" name="captcha_score_threshold" type="number" min="0" max="1" step="0.1" value="<?php echo esc_attr( (string) $settings->get( 'captcha_score_threshold', 0.4 ) ); ?>">
+				<p class="description"><?php esc_html_e( 'Only applies to reCAPTCHA v3. Scores below this value fail verification.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Slack integration settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_slack( Settings $settings ): void {
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Enable Slack notifications', 'paywallproject' ); ?></label>
+			<div><label><input type="checkbox" name="slack_enabled" value="1" <?php checked( (int) $settings->get( 'slack_enabled' ), 1 ); ?>> <?php esc_html_e( 'Post key events to a Slack channel.', 'paywallproject' ); ?></label></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="slack_webhook_url"><?php esc_html_e( 'Incoming webhook URL', 'paywallproject' ); ?></label>
+			<div><input id="slack_webhook_url" name="slack_webhook_url" type="url" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'slack_webhook_url' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Events to send', 'paywallproject' ); ?></label>
+			<div>
+				<?php
+				$selected = (array) $settings->get( 'slack_events', array() );
+				foreach ( array(
+					'subscriber_created'    => 'New subscribers',
+					'subscription_canceled' => 'Cancellations',
+					'payment_failed'        => 'Payment failures',
+				) as $k => $label ) {
+					printf(
+						'<label style="display:block"><input type="checkbox" name="slack_events[]" value="%1$s" %2$s> %3$s</label>',
+						esc_attr( $k ),
+						in_array( $k, $selected, true ) ? 'checked' : '',
+						esc_html( $label )
+					);
+				}
+				?>
+				<input type="hidden" name="slack_events[]" value="">
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render one webhook's event picker: a checkbox per event that can actually
+	 * fire, each with a line saying when, plus "All events".
+	 *
+	 * This replaced a free-text "comma-separated, * for all" box. Nothing there
+	 * told an admin which names were valid, so a typo silently produced a
+	 * webhook that matched nothing and simply never fired.
+	 *
+	 * Anything stored that is not in the catalogue is kept and shown as a
+	 * checked custom entry — a hand-written or filter-added event must survive
+	 * an unrelated save on this tab.
+	 *
+	 * @param int              $index    Webhook index in the settings array.
+	 * @param array<int,mixed> $selected Currently stored event names.
+	 * @return void
+	 */
+	private function render_webhook_events_field( int $index, array $selected ): void {
+		$selected  = array_map( 'strval', $selected );
+		$catalogue = AnalyticsEventTypes::webhook_catalogue();
+		$all       = in_array( '*', $selected, true );
+		$custom    = array_values( array_diff( $selected, array_keys( $catalogue ), array( '*' ) ) );
+		$name      = 'webhooks[' . $index . '][events][]';
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Events', 'paywallproject' ); ?></label>
+			<div>
+				<label style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #e5e7eb">
+					<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="*" <?php checked( $all ); ?> data-webhook-all>
+					<span>
+						<strong><?php esc_html_e( 'All events', 'paywallproject' ); ?></strong>
+						<code style="font-size:11px;margin-left:4px">*</code>
+						<span style="display:block;font-size:12px;color:#6b7280;margin-top:2px"><?php esc_html_e( 'Includes any event added in a future release.', 'paywallproject' ); ?></span>
+					</span>
+				</label>
+
+				<div data-webhook-specific style="<?php echo $all ? 'opacity:.45' : ''; ?>">
+					<?php foreach ( $catalogue as $event => $meta ) : ?>
+						<label style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #f3f4f6">
+							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $event ); ?>" <?php checked( in_array( $event, $selected, true ) ); ?> <?php disabled( $all ); ?>>
+							<span>
+								<strong><?php echo esc_html( $meta['label'] ); ?></strong>
+								<code style="font-size:11px;margin-left:4px"><?php echo esc_html( $event ); ?></code>
+								<span style="display:block;font-size:12px;color:#6b7280;margin-top:2px"><?php echo esc_html( $meta['description'] ); ?></span>
+							</span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+
+				<?php foreach ( $custom as $event ) : ?>
+					<label style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f3f4f6">
+						<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $event ); ?>" checked>
+						<span>
+							<code style="font-size:11px"><?php echo esc_html( $event ); ?></code>
+							<span style="font-size:12px;color:#92400e;margin-left:6px"><?php esc_html_e( 'custom — not a built-in event', 'paywallproject' ); ?></span>
+						</span>
+					</label>
+				<?php endforeach; ?>
+
+				<p class="description" style="margin-top:8px"><?php esc_html_e( 'Select nothing to receive every event, same as "All events".', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render one webhook's "send a test to this endpoint" control.
+	 *
+	 * Previously there was a single control at the top of the tab that fired at
+	 * every webhook subscribed to the chosen event. With more than one endpoint
+	 * that cannot answer the question anyone actually has — "is *this* one
+	 * working?" — and a webhook being added had to be saved and the page
+	 * revisited before it could be tested at all.
+	 *
+	 * Saving is unavoidable: the send happens server-side from stored settings,
+	 * so the row has to exist first. The button says so rather than saving
+	 * silently, and because it submits the whole tab, a brand-new webhook can be
+	 * entered and tested in one click.
+	 *
+	 * @param int $index Webhook index in the form.
+	 * @return void
+	 */
+	private function render_webhook_test_row( int $index ): void {
+		?>
+		<div class="ppaccess-form-row">
+			<label for="ppaccess_test_event_<?php echo (int) $index; ?>"><?php esc_html_e( 'Send a test', 'paywallproject' ); ?></label>
+			<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+				<select id="ppaccess_test_event_<?php echo (int) $index; ?>" name="webhooks[<?php echo (int) $index; ?>][test_event]">
+					<?php foreach ( AnalyticsEventTypes::webhook_catalogue() as $event => $meta ) : ?>
+						<option value="<?php echo esc_attr( $event ); ?>"><?php echo esc_html( $meta['label'] ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<button class="button button-secondary" type="submit" name="send_test_webhook" value="<?php echo (int) $index; ?>">
+					<?php esc_html_e( 'Save and send test', 'paywallproject' ); ?>
+				</button>
+				<p class="description" style="flex-basis:100%;margin:4px 0 0">
+					<?php esc_html_e( 'Saves the tab, then sends a sample payload to this endpoint only — regardless of which events it is subscribed to, so you can check it works before deciding what it should listen to.', 'paywallproject' ); ?>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Webhooks settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_webhooks( Settings $settings ): void {
+		$webhooks = (array) $settings->get( 'webhooks', array() );
+		?>
+		<p class="description"><?php esc_html_e( 'Outgoing webhooks fire on subscriber events. Useful for Zapier, Make, Pabbly, or your own integrations. Each one has its own "send a test" button below.', 'paywallproject' ); ?></p>
+		<div id="ppaccess-webhooks-list">
+			<?php foreach ( $webhooks as $i => $hook ) : ?>
+				<div class="ppaccess-card" style="margin-bottom:8px" data-webhook-row>
+					<div class="ppaccess-form-row">
+						<label><?php esc_html_e( 'URL', 'paywallproject' ); ?></label>
+						<div><input name="webhooks[<?php echo (int) $i; ?>][url]" type="url" class="regular-text" value="<?php echo esc_attr( (string) ( $hook['url'] ?? '' ) ); ?>"></div>
+					</div>
+					<?php $this->render_webhook_events_field( (int) $i, (array) ( $hook['events'] ?? array() ) ); ?>
+					<div class="ppaccess-form-row">
+						<label><?php esc_html_e( 'Signing secret', 'paywallproject' ); ?></label>
+						<div><input name="webhooks[<?php echo (int) $i; ?>][secret]" type="text" class="regular-text" value="<?php echo esc_attr( (string) ( $hook['secret'] ?? '' ) ); ?>"></div>
+					</div>
+					<?php $this->render_webhook_test_row( (int) $i ); ?>
+					<div class="ppaccess-form-row">
+						<label></label>
+						<div>
+							<button type="button" class="button button-link-delete" data-webhook-remove><?php esc_html_e( 'Remove webhook', 'paywallproject' ); ?></button>
+							<p class="description" data-webhook-removed-note hidden><?php esc_html_e( 'Marked for removal — click Save changes to confirm.', 'paywallproject' ); ?></p>
+						</div>
+					</div>
+				</div>
+			<?php endforeach; ?>
+			<div class="ppaccess-card">
+				<h3><?php esc_html_e( 'Add a new webhook', 'paywallproject' ); ?></h3>
+				<?php $next = count( $webhooks ); ?>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'URL', 'paywallproject' ); ?></label>
+					<div><input name="webhooks[<?php echo (int) $next; ?>][url]" type="url" class="regular-text"></div>
+				</div>
+				<?php $this->render_webhook_events_field( (int) $next, array( '*' ) ); ?>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Signing secret', 'paywallproject' ); ?></label>
+					<div><input name="webhooks[<?php echo (int) $next; ?>][secret]" type="text" class="regular-text"></div>
+				</div>
+				<?php $this->render_webhook_test_row( (int) $next ); ?>
+			</div>
+		</div>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		/* Removing a webhook disables its inputs so they aren't submitted; the
+		 * save handler rebuilds the list from what it receives, so the row is
+		 * dropped on save. Disabling rather than deleting the node keeps the
+		 * action reversible until the admin commits it. */
+		(function () {
+			var list = document.getElementById('ppaccess-webhooks-list');
+			if (!list) { return; }
+			list.addEventListener('click', function (event) {
+				var btn = event.target.closest('[data-webhook-remove]');
+				if (!btn) { return; }
+				event.preventDefault();
+				var row = btn.closest('[data-webhook-row]');
+				if (!row) { return; }
+				var note = row.querySelector('[data-webhook-removed-note]');
+				var undo = row.getAttribute('data-webhook-removing') === '1';
+
+				row.querySelectorAll('input').forEach(function (input) { input.disabled = !undo; });
+				row.style.opacity = undo ? '' : '.5';
+				row.setAttribute('data-webhook-removing', undo ? '0' : '1');
+				btn.textContent = undo
+					? __PPACCESS_REMOVE_WEBHOOK__
+					: __PPACCESS_UNDO_REMOVE__;
+				if (note) { note.hidden = undo; }
+			});
+		})();
+
+		/* "All events" supersedes the individual picks, so grey them out and
+		 * stop them submitting while it is on — a stored list of ["*", "x"] is
+		 * just a confusing way to write ["*"]. Re-enabling on untick restores
+		 * whatever was ticked before, since disabling never cleared it. */
+		(function () {
+			var list = document.getElementById('ppaccess-webhooks-list');
+			if (!list) { return; }
+
+			function sync(allBox) {
+				var row = allBox.closest('[data-webhook-row]') || allBox.closest('.ppaccess-card');
+				if (!row) { return; }
+				var group = row.querySelector('[data-webhook-specific]');
+				if (!group) { return; }
+				group.style.opacity = allBox.checked ? '.45' : '';
+				group.querySelectorAll('input[type=checkbox]').forEach(function (box) {
+					box.disabled = allBox.checked;
+				});
+			}
+
+			function syncAll() { list.querySelectorAll('[data-webhook-all]').forEach(sync); }
+
+			syncAll();
+			list.addEventListener('change', function (event) {
+				if (event.target.matches('[data-webhook-all]')) { sync(event.target); }
+			});
+			// The settings form restores its stored values on pageshow, after a
+			// browser may have refilled it. That moves checkboxes without raising
+			// change events, so the greying has to be recomputed against what
+			// the reset just put back.
+			var settingsForm = list.closest('form');
+			if (settingsForm) { settingsForm.addEventListener('ppaccess:reset', syncAll); }
+		})();
+		PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_REMOVE_WEBHOOK__' => __( 'Remove webhook', 'paywallproject' ),
+				'__PPACCESS_UNDO_REMOVE__'    => __( 'Undo remove', 'paywallproject' ),
+			)
+		);
+		?>
+		<?php
+	}
+
+	/**
+	 * Render the Gift Subscriptions settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_gifts( Settings $settings ): void {
+		$pages       = get_posts(
+			array(
+				'post_type'   => 'page',
+				'numberposts' => 100,
+				'post_status' => 'publish',
+			)
+		);
+		$page_fields = array(
+			'page_for_gift_subscriptions' => array( __( 'Gift purchase page', 'paywallproject' ), __( 'Auto-inserts [ppaccess_gift_subscriptions] when first selected.', 'paywallproject' ) ),
+			'page_for_gift_redemptions'   => array( __( 'Gift redemption page', 'paywallproject' ), __( 'Auto-inserts [ppaccess_gift_redemptions] when first selected.', 'paywallproject' ) ),
+		);
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Configure the public gift purchase and redemption flow. Gifts are one-time prepaid access periods based on existing paid levels.', 'paywallproject' ); ?></p>
+			<?php foreach ( $page_fields as $key => [ $label, $hint ] ) : ?>
+				<div class="ppaccess-form-row">
+					<label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+					<div>
+					<select id="<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>">
+						<option value="0">— <?php esc_html_e( 'None', 'paywallproject' ); ?> —</option>
+						<?php foreach ( $pages as $page ) : ?>
+							<option value="<?php echo esc_attr( (string) $page->ID ); ?>" <?php selected( (int) $settings->get( $key ), $page->ID ); ?>>
+								<?php echo esc_html( $page->post_title ); ?>
+							</option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php echo esc_html( $hint ); ?></p>
+					</div>
+				</div>
+			<?php endforeach; ?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Gift checkout template', 'paywallproject' ); ?></label>
+				<div>
+						<?php
+						$current_template = (string) $settings->get( 'gift_checkout_page_template', 'full_page' );
+						if ( ! in_array( $current_template, array( 'default', 'full_page' ), true ) ) {
+							$current_template = 'full_page';
+						}
+						$template_options = array(
+							'default'   => array( __( 'Default Template', 'paywallproject' ), __( 'Renders the gift checkout inside the current page content.', 'paywallproject' ) ),
+							'full_page' => array( __( 'Full Page Template', 'paywallproject' ), __( 'Uses the two-column checkout and order summary layout.', 'paywallproject' ) ),
+						);
+						?>
+						<?php foreach ( $template_options as $value => [ $label, $description ] ) : ?>
+							<label style="display:block<?php echo 'default' === $value ? '' : ';margin-top:8px'; ?>">
+								<input type="radio" name="gift_checkout_page_template" value="<?php echo esc_attr( $value ); ?>" <?php checked( $current_template, $value ); ?>>
+								<strong><?php echo esc_html( $label ); ?></strong> — <?php echo esc_html( $description ); ?>
+							</label>
+					<?php endforeach; ?>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Gift message', 'paywallproject' ); ?></label>
+				<div>
+				<label><input type="checkbox" name="gift_allow_message" value="1" <?php checked( (int) $settings->get( 'gift_allow_message', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow buyers to include a custom recipient message.', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Recipient reminder', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="gift_reminder_enabled" value="1" <?php checked( (int) $settings->get( 'gift_reminder_enabled', 1 ), 1 ); ?>> <?php esc_html_e( 'Send one reminder for delivered gifts that remain unredeemed.', 'paywallproject' ); ?></label>
+				<p style="margin-top:8px">
+					<label for="gift_reminder_days" style="font-weight:400">
+						<?php esc_html_e( 'Reminder delay', 'paywallproject' ); ?>
+						<input id="gift_reminder_days" name="gift_reminder_days" type="number" min="1" max="90" value="<?php echo esc_attr( (string) (int) $settings->get( 'gift_reminder_days', 7 ) ); ?>" style="width:90px">
+						<?php esc_html_e( 'days after delivery', 'paywallproject' ); ?>
+					</label>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Email defaults settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_emails( Settings $settings ): void {
+		?>
+		<p class="description"><?php esc_html_e( 'Default email-related settings. Per-template content is edited under the Emails tab.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="from_email_2"><?php esc_html_e( 'From email', 'paywallproject' ); ?></label>
+			<div><input id="from_email_2" name="from_email" type="email" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'from_email' ) ); ?>"></div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Advanced settings tab (bot bypass, debug logging, log retention).
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_advanced( Settings $settings ): void {
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Search engine access', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="bot_bypass_enabled" value="1" <?php checked( (int) $settings->get( 'bot_bypass_enabled' ), 1 ); ?>> <?php esc_html_e( 'Let known search crawlers index restricted articles.', 'paywallproject' ); ?></label><br>
+				<label><input type="checkbox" name="bot_bypass_reverse_dns" value="1" <?php checked( (int) $settings->get( 'bot_bypass_reverse_dns' ), 1 ); ?>> <?php esc_html_e( 'Verify crawler identity with reverse DNS.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'These SEO controls only affect recognized search engine bots. Regular readers still follow the restriction rules.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Debug logging', 'paywallproject' ); ?></label>
+			<div><label><input type="checkbox" name="debug_logging" value="1" <?php checked( (int) $settings->get( 'debug_logging' ), 1 ); ?>> <?php esc_html_e( 'Record verbose events in the event log.', 'paywallproject' ); ?></label></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="event_log_retention_days"><?php esc_html_e( 'Event log retention (days)', 'paywallproject' ); ?></label>
+			<div><input id="event_log_retention_days" name="event_log_retention_days" type="number" min="1" value="<?php echo esc_attr( (string) $settings->get( 'event_log_retention_days' ) ); ?>"></div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Subscriber RSS feed', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="rss_feed_enabled" value="1" <?php checked( (int) $settings->get( 'rss_feed_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Let active subscribers add a personal, full-content RSS feed link from My Account.', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Leaky Paywall migrator', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="leaky_paywall_migrator_enabled" value="1" <?php checked( (int) $settings->get( 'leaky_paywall_migrator_enabled' ), 1 ); ?>> <?php esc_html_e( 'Show the Leaky Paywall importer on the Tools page.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. Enable this only while migrating from Leaky Paywall.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Stripe reconciliation', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="stripe_reconcile_enabled" value="1" <?php checked( (int) $settings->get( 'stripe_reconcile_enabled' ), 1 ); ?>> <?php esc_html_e( 'Show the Stripe reconciliation report on the Tools page.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. The report compares every live Stripe subscription against this site and changes nothing; the repair beside it writes expiry dates. Enable it while checking or fixing a drift, then switch it back off.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Reading history', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="reading_history_enabled" value="1" <?php checked( (int) $settings->get( 'reading_history_enabled' ), 1 ); ?>> <?php esc_html_e( 'Record which articles each subscriber opens.', 'paywallproject' ); ?></label>
+				<p class="description">
+				<?php
+				printf(
+					/* translators: %d: number of days reading history is kept. */
+					esc_html__( 'Off by default. Kept for %d days, and used to evidence that a subscription was actually used when a payment is disputed. Because this records named people\'s reading, check your privacy policy before enabling it. Entries are included in the personal-data export and erase tools.', 'paywallproject' ),
+					(int) DatabasePruner::view_retention_days()
+				);
+				?>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+
+
+	/**
+	 * Render the Registration Fields standalone tab (add/list custom checkout fields).
+	 */
+	private function render_registration_fields(): void {
+		$fields = (array) get_option( 'ppaccess_registration_fields', array() );
+		?>
+		<div class="ppaccess-card">
+			<h3><?php esc_html_e( 'Custom registration fields', 'paywallproject' ); ?></h3>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ppaccess_save_custom_field' ); ?>
+				<input type="hidden" name="action" value="ppaccess_save_custom_field">
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Label', 'paywallproject' ); ?></label>
+					<div><input name="label" type="text" class="regular-text" required></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Meta key', 'paywallproject' ); ?></label>
+					<div><input name="meta_key" type="text" class="regular-text" required></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Field type', 'paywallproject' ); ?></label>
+					<div>
+						<select name="type">
+							<?php foreach ( array( 'text', 'textarea', 'select', 'checkbox', 'radio' ) as $t ) : ?>
+								<option value="<?php echo esc_attr( $t ); ?>"><?php echo esc_html( $t ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Required', 'paywallproject' ); ?></label>
+					<div><label><input type="checkbox" name="required" value="1"> <?php esc_html_e( 'Yes', 'paywallproject' ); ?></label></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Where', 'paywallproject' ); ?></label>
+					<div>
+						<label><input type="checkbox" name="locations[]" value="registration" checked> <?php esc_html_e( 'Registration', 'paywallproject' ); ?></label>
+						<label><input type="checkbox" name="locations[]" value="account"> <?php esc_html_e( 'Account', 'paywallproject' ); ?></label>
+					</div>
+				</div>
+				<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Add field', 'paywallproject' ); ?></button>
+			</form>
+			<?php if ( ! empty( $fields ) ) : ?>
+				<h4><?php esc_html_e( 'Configured fields', 'paywallproject' ); ?></h4>
+				<ul>
+					<?php foreach ( $fields as $f ) : ?>
+						<li><strong><?php echo esc_html( (string) $f['label'] ); ?></strong> — <code><?php echo esc_html( (string) $f['meta_key'] ); ?></code> (<?php echo esc_html( (string) $f['type'] ); ?>)</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+}

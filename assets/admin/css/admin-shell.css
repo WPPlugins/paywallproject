@@ -1,0 +1,750 @@
+:root {
+	--ppaccess-bg: #f5f7f9;
+	--ppaccess-card-bg: #ffffff;
+	--ppaccess-text: #1f2937;
+	--ppaccess-muted: #6b7280;
+	--ppaccess-primary: #1e2747;
+	--ppaccess-primary-hover: #2d3a6b;
+	--ppaccess-border: #e5e7eb;
+	--ppaccess-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 4px 16px rgba(15, 23, 42, .05);
+	--ppaccess-shadow-md: 0 4px 12px rgba(15, 23, 42, .08);
+	--ppaccess-radius: 8px;
+	/* Cards sit on a larger radius than controls; sharing one token made either
+	 * the cards boxy or the buttons pill-shaped. */
+	--ppaccess-radius-lg: 14px;
+	/* Chart palette. Declared here rather than only in admin-charts.js because
+	 * the count labels above each chart are rendered in PHP — with the values
+	 * in two places, muting the bars left their legends on the old hues. The
+	 * script reads these back, so this stays the single source. */
+	--ppaccess-chart-accent: #6E9BD6;
+	--ppaccess-chart-revenue: #5FA37E;
+	--ppaccess-chart-paid: #D9946A;
+	--ppaccess-chart-converted: #6FBF95;
+	--ppaccess-chart-free: #8FB4E3;
+	--ppaccess-nav-width: 240px;
+}
+
+#wpcontent { padding-left: 0; }
+.ppaccess-admin {
+	background: var(--ppaccess-bg); margin: 0; min-height: calc(100vh - 32px);
+	color: var(--ppaccess-text); display: grid;
+	grid-template-columns: var(--ppaccess-nav-width) minmax(0, 1fr);
+}
+.ppaccess-admin * { box-sizing: border-box; }
+
+/* Vertical nav */
+.ppaccess-nav {
+	background: var(--ppaccess-primary); color: #fff;
+	display: flex; flex-direction: column; gap: 4px;
+	padding: 20px 12px; min-height: calc(100vh - 32px);
+	position: sticky; top: 32px; align-self: start;
+}
+.ppaccess-nav-brand {
+	display: flex; align-items: center; justify-content: center;
+	padding: 8px 12px 16px; margin-bottom: 8px;
+	border-bottom: 1px solid rgba(255, 255, 255, .08);
+	overflow: hidden;
+}
+.ppaccess-nav .ppaccess-brand-logo {
+	display: block;
+	width: 100%; height: auto;
+	max-width: 160px; max-height: 48px;
+	object-fit: contain;
+	/* Force the dark-navy logo to white so it stands out against the dark sidebar.
+	 * brightness(0) flattens any color to black, then invert(1) flips it to white. */
+	filter: brightness(0) invert(1);
+}
+
+.ppaccess-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.ppaccess-nav-item {
+	display: flex; align-items: center; gap: 10px;
+	padding: 8px 12px; border-radius: 6px;
+	color: rgba(255, 255, 255, .75); text-decoration: none;
+	font-size: 13px; font-weight: 500; line-height: 1.3;
+	transition: background .12s ease, color .12s ease;
+}
+.ppaccess-nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.ppaccess-nav-item.is-active { background: rgba(255, 255, 255, .12); color: #fff; }
+.ppaccess-nav-item:focus { outline: 2px solid #fff; outline-offset: 1px; box-shadow: none; }
+.ppaccess-nav-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; }
+.ppaccess-nav-icon .dashicons { font-size: 18px; width: 18px; height: 18px; line-height: 1; }
+.ppaccess-nav-icon .ppaccess-nav-svg-icon {
+	display: block;
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* Main column */
+.ppaccess-main { min-width: 0; }
+.ppaccess-header {
+	background: #fff; border-bottom: 1px solid var(--ppaccess-border);
+	padding: 24px 32px;
+}
+.ppaccess-header-inner { max-width: 1200px; margin: 0 auto; }
+.ppaccess-page-title { font-size: 24px; font-weight: 700; color: var(--ppaccess-primary); margin: 0; }
+.ppaccess-header-intro { color: var(--ppaccess-muted); font-size: 14px; line-height: 1.5; margin: 6px 0 0; max-width: 720px; }
+
+.ppaccess-admin-notice-area { max-width: 1200px; margin: 16px auto 0; padding: 0 32px; }
+.ppaccess-admin-notice-area .notice { margin: 8px 0; }
+
+.ppaccess-content-wrap {
+	max-width: 1200px; margin: 0 auto; padding: 24px 32px;
+	display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px;
+}
+.ppaccess-admin.has-sidebar .ppaccess-content-wrap { grid-template-columns: minmax(0, 1fr) 280px; }
+.ppaccess-content { min-width: 0; }
+
+.ppaccess-card {
+	background: var(--ppaccess-card-bg); border: 1px solid #eef1f5;
+	border-radius: var(--ppaccess-radius-lg); padding: 22px; box-shadow: var(--ppaccess-shadow);
+	margin-bottom: 16px;
+}
+.ppaccess-card h2, .ppaccess-card h3 { margin-top: 0; }
+.ppaccess-card > .ppaccess-section-heading {
+	color: var(--ppaccess-text);
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.35;
+	margin: 20px 0 4px;
+}
+
+.ppaccess-button, .ppaccess-admin .button-primary {
+	background: var(--ppaccess-primary); border-color: var(--ppaccess-primary); color: #fff;
+	border: 1px solid var(--ppaccess-primary); border-radius: 6px; padding: 8px 16px;
+	font-weight: 500; line-height: 1.2; min-height: 36px; text-decoration: none;
+	display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+	cursor: pointer; transition: all .15s ease;
+}
+.ppaccess-button:hover, .ppaccess-admin .button-primary:hover {
+	background: var(--ppaccess-primary-hover); border-color: var(--ppaccess-primary-hover); color: #fff;
+}
+.ppaccess-button--secondary {
+	background: #fff;
+	border-color: #cbd5e1;
+	color: var(--ppaccess-primary);
+}
+.ppaccess-button--secondary:hover {
+	background: #f8fafc;
+	border-color: #94a3b8;
+	color: var(--ppaccess-primary);
+}
+.ppaccess-button--danger {
+	background: #fff;
+	border-color: #fecaca;
+	color: #991b1b;
+}
+.ppaccess-button--danger:hover {
+	background: #fef2f2;
+	border-color: #fca5a5;
+	color: #7f1d1d;
+}
+
+.ppaccess-sidebar { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 56px; align-self: start; }
+.ppaccess-sidebar-card { background: #fff; border: 1px solid #eef1f5; border-radius: var(--ppaccess-radius-lg); padding: 18px; }
+.ppaccess-sidebar-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--ppaccess-primary); }
+.ppaccess-sidebar-card p { margin: 0; color: var(--ppaccess-muted); font-size: 13px; line-height: 1.5; }
+
+/* One card with hairline dividers rather than N bordered boxes. Five separate
+ * cards meant five borders and five shadows competing at the top of the page;
+ * the numbers are one row of related facts and now read as one. */
+/* A fixed column count, not auto-fit. Analytics renders seven KPIs, and with
+ * flex-wrap the seventh dropped to a second row with no divider and no rule
+ * above it — a deterministic grid is what lets nth-child know where each row
+ * starts, which is the only way to place the dividers correctly. */
+.ppaccess-kpi-strip {
+	display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin-bottom: 18px; background: #fff; border: 1px solid #eef1f5;
+	border-radius: var(--ppaccess-radius-lg); box-shadow: var(--ppaccess-shadow);
+	padding: 20px 0;
+}
+.ppaccess-kpi-card { min-width: 0; padding: 2px 22px; border-left: 1px solid #eef1f5; }
+.ppaccess-kpi-card:nth-child(4n + 1) { border-left: 0; }
+.ppaccess-kpi-card:nth-child(n + 5) { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eef1f5; }
+
+@media (max-width: 1200px) {
+	.ppaccess-kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.ppaccess-kpi-card:nth-child(4n + 1) { border-left: 1px solid #eef1f5; }
+	.ppaccess-kpi-card:nth-child(3n + 1) { border-left: 0; }
+	.ppaccess-kpi-card:nth-child(n + 4) { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eef1f5; }
+}
+@media (max-width: 782px) {
+	.ppaccess-kpi-strip { grid-template-columns: minmax(0, 1fr); padding: 18px 0; }
+	.ppaccess-kpi-card { border-left: 0; }
+	.ppaccess-kpi-card + .ppaccess-kpi-card { margin-top: 18px; padding-top: 18px; border-top: 1px solid #eef1f5; }
+}
+/* Sentence case, not uppercase: the label is a quiet caption above the number,
+ * and letter-spaced caps read as competing with it. */
+.ppaccess-kpi-card .label { color: var(--ppaccess-muted); font-size: 13px; font-weight: 400; }
+.ppaccess-kpi-card .value {
+	font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em;
+	color: var(--ppaccess-primary); margin-top: 6px;
+}
+.ppaccess-kpi-card .delta { font-size: 12px; color: var(--ppaccess-muted); margin-top: 2px; }
+.ppaccess-kpi-card .delta.up { color: #15803d; }
+.ppaccess-kpi-card .delta.down { color: #b91c1c; }
+
+/* Report card grids. Two columns, because three squeezes tables of article
+ * titles and email addresses into a width where everything wraps. */
+.ppaccess-dashboard-grid,
+.ppaccess-report-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 24px;
+}
+.ppaccess-report-grid > .ppaccess-card { margin-bottom: 0; }
+.ppaccess-dashboard-card {
+	margin-bottom: 0;
+	min-height: 128px;
+}
+.ppaccess-dashboard-card h2 {
+	margin: 0 0 16px;
+	font-size: 15px;
+	line-height: 1.35;
+	color: var(--ppaccess-text);
+}
+.ppaccess-dashboard-card--chart {
+	min-height: 320px;
+}
+.ppaccess-dashboard-empty {
+	margin: 0;
+	color: var(--ppaccess-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.ppaccess-dashboard-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.ppaccess-dashboard-table th,
+.ppaccess-dashboard-table td {
+	padding: 10px 0;
+	border-bottom: 1px solid var(--ppaccess-border);
+	text-align: left;
+	vertical-align: top;
+}
+.ppaccess-dashboard-table tr:last-child td {
+	border-bottom: 0;
+}
+/* Sentence case at normal tracking. Uppercase 700 with .08em spacing gave the
+ * column headings more visual weight than the figures underneath them.
+ *
+ * Scoped to tables inside our cards so it reaches Analytics, which builds its
+ * reports on core's .wp-list-table rather than our own class — styling
+ * .wp-list-table globally would also repaint the Subscribers list and every
+ * other core screen. */
+.ppaccess-dashboard-table th,
+.ppaccess-card .wp-list-table > thead th,
+.ppaccess-card .wp-list-table > thead td {
+	color: var(--ppaccess-muted);
+	font-size: 12px;
+	font-weight: 500;
+	text-transform: none;
+}
+/* Core paints alternate rows a flat grey and boxes every cell; inside a card
+ * that reads as a second surface sitting on the first. */
+.ppaccess-card .wp-list-table.striped > tbody > :nth-child(odd) { background: transparent; }
+.ppaccess-card .wp-list-table,
+.ppaccess-card .wp-list-table td,
+.ppaccess-card .wp-list-table th { border-color: #eef1f5; box-shadow: none; }
+.ppaccess-card .wp-list-table { border: 0; }
+.ppaccess-card .wp-list-table > tbody > tr > td { border-bottom: 1px solid #eef1f5; }
+.ppaccess-card .wp-list-table > tbody > tr:last-child > td { border-bottom: 0; }
+
+/* Proportional row bars — the value is the row's background rather than a
+ * separate column of bars. Used for ranked single-series lists, where the
+ * length already encodes the number and a second hue would say nothing. */
+.ppaccess-bar-rows { display: flex; flex-direction: column; gap: 3px; }
+/* The label takes the slack so the caption and the figure land in the same
+ * place on every row; space-between instead parked the caption wherever the
+ * title happened to end, giving a ragged middle column. */
+.ppaccess-bar-row {
+	position: relative; display: flex; align-items: center; gap: 12px;
+	padding: 8px 10px; border-radius: 7px; font-size: 13px; overflow: hidden;
+}
+.ppaccess-bar-row .ppaccess-bar-fill {
+	position: absolute; top: 0; bottom: 0; left: 0;
+	background: rgba(110, 155, 214, .16); border-radius: 7px;
+}
+.ppaccess-bar-row .ppaccess-bar-label,
+.ppaccess-bar-row .ppaccess-bar-value { position: relative; z-index: 1; }
+.ppaccess-bar-row .ppaccess-bar-label {
+	flex: 1 1 auto; min-width: 0;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ppaccess-bar-row .ppaccess-bar-label a { text-decoration: none; color: var(--ppaccess-text); }
+.ppaccess-bar-row .ppaccess-bar-label a:hover { text-decoration: underline; }
+.ppaccess-bar-row .ppaccess-bar-value {
+	flex: 0 0 auto; min-width: 3.5ch; text-align: right;
+	font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ppaccess-bar-row .ppaccess-bar-meta {
+	position: relative; z-index: 1; color: var(--ppaccess-muted);
+	font-size: 12px; white-space: nowrap;
+}
+.ppaccess-dashboard-table td {
+	font-size: 13px;
+	line-height: 1.45;
+}
+.ppaccess-dashboard-table .is-numeric {
+	width: 88px;
+	text-align: right;
+	white-space: nowrap;
+}
+.ppaccess-dashboard-table a {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: top;
+	white-space: nowrap;
+}
+
+.ppaccess-form-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ppaccess-border); align-items: start; }
+.ppaccess-form-row:last-child { border-bottom: none; }
+.ppaccess-form-row label { font-weight: 500; padding-top: 6px; }
+.ppaccess-form-row .description { color: var(--ppaccess-muted); font-size: 12px; margin-top: 4px; }
+
+.ppaccess-subfield { margin-top: 12px; padding-left: 14px; border-left: 2px solid var(--ppaccess-border); }
+.ppaccess-subfield > .ppaccess-subfield-label { display: block; padding-top: 0; margin-bottom: 4px; }
+.ppaccess-subfield .description { margin-top: 6px; }
+
+.ppaccess-pill-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; padding: 4px; background: #eef0f4; border-radius: 8px; }
+.ppaccess-pill-tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--ppaccess-muted); font-size: 13px; }
+.ppaccess-pill-tabs a.is-active { background: #fff; color: var(--ppaccess-primary); box-shadow: var(--ppaccess-shadow); }
+
+.ppaccess-badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.ppaccess-badge--success { background: #d1fae5; color: #065f46; }
+.ppaccess-badge--neutral { background: #e5e7eb; color: #374151; }
+
+.ppaccess-empty { text-align: center; padding: 48px 24px; color: var(--ppaccess-muted); }
+.ppaccess-empty h2 { color: var(--ppaccess-primary); }
+
+.ppaccess-table-toolbar { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+
+.ppaccess-tools-page {
+	display: grid;
+	gap: 18px;
+}
+.ppaccess-tools-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+	gap: 16px;
+	align-items: stretch;
+}
+.ppaccess-tool-card {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-height: 156px;
+	margin-bottom: 0;
+	padding: 18px;
+}
+.ppaccess-tool-card__heading {
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+	margin-bottom: 18px;
+}
+.ppaccess-tool-card__heading h3 {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.35;
+	color: var(--ppaccess-text);
+}
+.ppaccess-tool-card__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border: 1px solid #dbe3ef;
+	border-radius: 8px;
+	background: #f8fafc;
+	color: var(--ppaccess-primary);
+	font-size: 18px;
+	line-height: 1;
+}
+.ppaccess-tool-form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	align-items: flex-start;
+	margin-top: auto;
+}
+.ppaccess-tool-card--import .ppaccess-tool-form {
+	align-items: stretch;
+}
+.ppaccess-tool-card--import .ppaccess-button {
+	align-self: flex-start;
+}
+.ppaccess-file-input {
+	width: 100%;
+	max-width: 100%;
+	padding: 7px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	background: #fff;
+	color: var(--ppaccess-text);
+}
+.ppaccess-file-input::file-selector-button {
+	margin-right: 10px;
+	border: 0;
+	border-radius: 5px;
+	background: #eef2f7;
+	color: var(--ppaccess-primary);
+	font-weight: 600;
+	padding: 6px 10px;
+	cursor: pointer;
+}
+.ppaccess-tool-form .description {
+	margin: 0;
+	color: var(--ppaccess-muted);
+	font-size: 12px;
+	line-height: 1.45;
+}
+.ppaccess-tool-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+}
+.ppaccess-inline-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--ppaccess-text);
+	font-size: 13px;
+	line-height: 1.3;
+}
+.ppaccess-inline-check input {
+	margin: 0;
+}
+.ppaccess-check-grid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 6px 12px;
+	margin-bottom: 8px;
+}
+.ppaccess-check-grid label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--ppaccess-text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.ppaccess-check-grid label input {
+	flex-shrink: 0;
+	margin: 0;
+}
+.ppaccess-check-filter {
+	display: block;
+	width: 100%;
+	max-width: 260px;
+	padding: 4px 8px;
+	margin-bottom: 8px;
+	font-size: 12px;
+	border: 1px solid var(--ppaccess-border);
+	border-radius: 4px;
+	color: var(--ppaccess-text);
+	background: var(--ppaccess-bg, #fff);
+}
+.ppaccess-check-filter:focus {
+	outline: none;
+	border-color: var(--ppaccess-primary, #2271b1);
+	box-shadow: 0 0 0 1px var(--ppaccess-primary, #2271b1);
+}
+.ppaccess-check-grid label[hidden] {
+	display: none;
+}
+.ppaccess-event-log-card {
+	overflow: hidden;
+	margin-bottom: 0;
+	padding: 0;
+}
+.ppaccess-event-log-header {
+	display: flex;
+	justify-content: space-between;
+	gap: 18px;
+	align-items: flex-start;
+	padding: 20px;
+	border-bottom: 1px solid var(--ppaccess-border);
+	background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%);
+}
+.ppaccess-event-log-header h3 {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.35;
+	color: var(--ppaccess-text);
+}
+.ppaccess-event-log-header .description {
+	margin: 6px 0 0;
+	color: var(--ppaccess-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.ppaccess-event-log-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	padding: 14px 20px;
+	border-bottom: 1px solid var(--ppaccess-border);
+	background: #f8fafc;
+}
+.ppaccess-event-log-toolbar label {
+	font-weight: 600;
+	color: var(--ppaccess-text);
+}
+.ppaccess-event-log-toolbar select {
+	min-width: 190px;
+	min-height: 36px;
+	border-color: #cbd5e1;
+	border-radius: 6px;
+}
+.ppaccess-event-log-empty {
+	margin: 0;
+	padding: 24px 20px;
+	color: var(--ppaccess-muted);
+}
+.ppaccess-event-log-table-wrap {
+	overflow-x: auto;
+}
+.ppaccess-event-log-table {
+	margin: 0;
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	table-layout: fixed;
+}
+.ppaccess-event-log-table th,
+.ppaccess-event-log-table td {
+	padding: 12px 14px;
+	vertical-align: top;
+}
+.ppaccess-event-log-table th {
+	background: #fff;
+	color: var(--ppaccess-muted);
+	font-size: 12px;
+	font-weight: 700;
+}
+.ppaccess-event-log-table th:nth-child(1) { width: 136px; }
+.ppaccess-event-log-table th:nth-child(2) { width: 90px; }
+.ppaccess-event-log-table th:nth-child(3) { width: 230px; }
+.ppaccess-event-log-table th:nth-child(4) { width: 120px; }
+.ppaccess-event-log-table td {
+	color: #374151;
+	line-height: 1.45;
+}
+.ppaccess-event-log-table code {
+	display: inline;
+	padding: 2px 5px;
+	border-radius: 4px;
+	background: #eef2f7;
+	color: #374151;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.ppaccess-event-log-table a {
+	color: var(--ppaccess-primary);
+	text-decoration: none;
+}
+.ppaccess-event-log-table a:hover {
+	text-decoration: underline;
+}
+.ppaccess-event-level {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: #eef2f7;
+	color: #334155;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.ppaccess-event-level--warning {
+	background: #fff7ed;
+	color: #9a3412;
+}
+.ppaccess-event-level--error,
+.ppaccess-event-level--critical {
+	background: #fef2f2;
+	color: #991b1b;
+}
+.ppaccess-event-level--info {
+	background: #eff6ff;
+	color: #1d4ed8;
+}
+
+.ppaccess-levels-table .ppaccess-levels-name-column { width: 21%; }
+.ppaccess-levels-table .ppaccess-levels-price-column { width: 12%; }
+.ppaccess-levels-table .ppaccess-levels-interval-column { width: 13%; }
+.ppaccess-levels-table .ppaccess-levels-trial-column { width: 8%; }
+.ppaccess-levels-table .ppaccess-levels-direct-link-column { width: 34%; }
+.ppaccess-levels-table .ppaccess-levels-actions-column { width: 130px; }
+
+.ppaccess-direct-link-cell {
+	position: relative;
+	display: block;
+	min-width: 0;
+}
+.ppaccess-direct-link-cell::before {
+	content: '';
+	position: absolute;
+	inset: 1px;
+	z-index: 1;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, .48);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity .12s ease;
+}
+.ppaccess-direct-link-cell [data-ppaccess-direct-link] {
+	display: block;
+	min-width: 0;
+	width: 100%;
+	padding-right: 8px;
+	font-size: 12px;
+	line-height: 1.35;
+	min-height: 58px;
+	resize: none;
+	overflow: hidden;
+	transition: filter .12s ease, opacity .12s ease;
+}
+.ppaccess-copy-link {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: 2;
+	opacity: 0;
+	pointer-events: none;
+	transform: translate(-50%, -50%) scale(.98);
+	transition: opacity .12s ease, transform .12s ease;
+	white-space: nowrap;
+	box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
+}
+.ppaccess-direct-link-cell:hover::before,
+.ppaccess-direct-link-cell:focus-within::before {
+	opacity: 1;
+}
+.ppaccess-direct-link-cell:hover [data-ppaccess-direct-link],
+.ppaccess-direct-link-cell:focus-within [data-ppaccess-direct-link] {
+	filter: blur(1px);
+	opacity: .78;
+}
+.ppaccess-direct-link-cell:hover .ppaccess-copy-link,
+.ppaccess-direct-link-cell:focus-within .ppaccess-copy-link {
+	opacity: 1;
+	pointer-events: auto;
+	transform: translate(-50%, -50%) scale(1);
+}
+
+@media (max-width: 980px) {
+	.ppaccess-admin { grid-template-columns: 1fr; }
+	.ppaccess-nav { position: static; min-height: 0; flex-direction: row; flex-wrap: wrap; padding: 12px; }
+	.ppaccess-nav-brand { flex-basis: 100%; padding: 4px 8px 12px; margin-bottom: 4px; }
+	.ppaccess-nav-list { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+	.ppaccess-admin.has-sidebar .ppaccess-content-wrap { grid-template-columns: 1fr; }
+	.ppaccess-form-row { grid-template-columns: 1fr; }
+	.ppaccess-dashboard-grid,
+	.ppaccess-report-grid { grid-template-columns: 1fr; }
+	.ppaccess-tools-grid { grid-template-columns: 1fr; }
+	.ppaccess-event-log-header { flex-direction: column; }
+	.ppaccess-event-log-toolbar select { flex: 1 1 220px; }
+
+	/* Paywall page — collapse preview sidebar below editor */
+	.ppaccess-paywall-grid { grid-template-columns: minmax(0, 1fr) !important; }
+	.ppaccess-paywall-grid > * { min-width: 0; }
+
+	/* Emails page — collapse preview sidebar below editor */
+	.ppaccess-emails-grid { grid-template-columns: minmax(0, 1fr) !important; }
+	.ppaccess-emails-preview { position: static !important; }
+}
+
+@media (max-width: 782px) {
+	.ppaccess-header { padding: 16px; }
+	.ppaccess-admin-notice-area,
+	.ppaccess-content-wrap { padding-left: 16px; padding-right: 16px; }
+	.ppaccess-event-log-header,
+	.ppaccess-event-log-toolbar { padding-left: 16px; padding-right: 16px; }
+	.ppaccess-event-log-header form,
+	.ppaccess-event-log-header .ppaccess-button,
+	.ppaccess-event-log-toolbar,
+	.ppaccess-event-log-toolbar select,
+	.ppaccess-event-log-toolbar .ppaccess-button { width: 100%; }
+	.ppaccess-event-log-toolbar label { width: 100%; }
+
+	/* Nav — tighter on phones, hide label text to fit items in one row */
+	.ppaccess-nav { padding: 8px; gap: 2px; }
+	.ppaccess-nav-item { padding: 8px; gap: 0; font-size: 0; }
+	.ppaccess-nav-icon { width: auto; }
+
+	/* Subscriber detail — hero card */
+	.ppaccess-subscriber-hero { grid-template-columns: auto 1fr !important; }
+	.ppaccess-subscriber-hero-id { display: none !important; }
+
+	/* Subscriber detail — form + history side-by-side becomes stacked */
+	.ppaccess-detail-grid { grid-template-columns: 1fr !important; }
+
+	/* Subscriber detail — billing/shipping address columns */
+	.ppaccess-admin .ppaccess-card[style*="grid-template-columns:1fr 1fr"] { grid-template-columns: 1fr !important; }
+
+	/* Restrictions page — outer section title+body grid and inner label+field grid */
+	.ppaccess-card.ppaccess-section > div { grid-template-columns: 1fr !important; }
+	.ppaccess-section-body { grid-template-columns: 1fr !important; }
+
+	/* Restrictions — scroll the wrapper; wider min-width to fit all selects */
+	.ppaccess-restrictions { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+	.ppaccess-access-rules-table { min-width: 560px; }
+
+	/* Levels edit form — paid-delay trial nested table */
+	.ppaccess-admin .ppaccess-card table[style*="border-collapse"] { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+	/* Levels list — prevent cell wrapping so the table overflows and scrolls */
+	.ppaccess-levels-table { table-layout: auto !important; overflow-x: auto; display: block; }
+	.ppaccess-levels-table th,
+	.ppaccess-levels-table td { white-space: nowrap; }
+
+	/* Levels list — hide direct link column (5th) on small screens */
+	.ppaccess-levels-table th:nth-child(5),
+	.ppaccess-levels-table td:nth-child(5) { display: none; }
+
+	/* Paywall — preset tiles single column, constrained to grid cell width */
+	.ppaccess-preset-grid { grid-template-columns: minmax(0, 1fr) !important; }
+	.ppaccess-preset-grid > * { min-width: 0; overflow: hidden; }
+
+	/* Paywall — radio/checkbox labels inside form rows stack vertically */
+	.ppaccess-admin .ppaccess-form-row > div > label { display: block; margin-right: 0 !important; }
+
+	/* Table toolbar — stack search and action buttons */
+	.ppaccess-table-toolbar { flex-direction: column; align-items: stretch; }
+	.ppaccess-table-toolbar .search-box,
+	.ppaccess-table-toolbar input[type="search"] { width: 100%; max-width: 100%; }
+
+	/* Emails toolbar — stack template selector and buttons */
+	.ppaccess-page-toolbar[style*="justify-content:space-between"] { flex-direction: column !important; align-items: stretch !important; }
+	.ppaccess-page-toolbar[style*="justify-content:space-between"] select { width: 100%; min-width: 0 !important; }
+	.ppaccess-page-toolbar[style*="justify-content:space-between"] > div { display: flex; flex-direction: column; gap: 8px; }
+	.ppaccess-page-toolbar[style*="justify-content:space-between"] .ppaccess-button,
+	.ppaccess-page-toolbar[style*="justify-content:space-between"] .button { width: 100%; justify-content: center; }
+
+	/* Make wp-list-table horizontally scrollable rather than overflowing */
+	.ppaccess-admin .wp-list-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+	/* Inputs and selects fill available width */
+	.ppaccess-admin input[type="text"].regular-text,
+	.ppaccess-admin input[type="email"].regular-text,
+	.ppaccess-admin input[type="url"].regular-text { width: 100%; max-width: 100%; }
+}

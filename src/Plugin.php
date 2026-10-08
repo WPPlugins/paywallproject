@@ -1,0 +1,476 @@
+<?php
+/**
+ * Plugin bootstrap.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess;
+
+use PaywallProjectAccess\Admin\AdminMenu;
+use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
+use PaywallProjectAccess\ArticleGifts\ArticleGiftRepository;
+use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
+use PaywallProjectAccess\Admin\FormHandlers\FormHandlerDispatcher;
+use PaywallProjectAccess\Admin\VisibilityMetabox;
+use PaywallProjectAccess\Database\Migrator;
+use PaywallProjectAccess\Database\Schema as DbSchema;
+use PaywallProjectAccess\Emails\AdminNotifications;
+use PaywallProjectAccess\Emails\EmailService;
+use PaywallProjectAccess\Emails\WelcomeEmail;
+use PaywallProjectAccess\Frontend\GroupDashboardShortcode;
+use PaywallProjectAccess\Frontend\GiftShortcodes;
+use PaywallProjectAccess\Frontend\PasswordlessLogin;
+use PaywallProjectAccess\Frontend\Schema as FrontendSchema;
+use PaywallProjectAccess\Frontend\ShortcodeRegistry;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Insights\AnalyticsEvents;
+use PaywallProjectAccess\Insights\DashboardStats;
+use PaywallProjectAccess\Insights\ReadingHistoryPrivacy;
+use PaywallProjectAccess\Insights\ReadingHistoryRepository;
+use PaywallProjectAccess\Insights\SubscriberActivity;
+use PaywallProjectAccess\Groups\GroupRepository;
+use PaywallProjectAccess\Groups\GroupBackfill;
+use PaywallProjectAccess\Groups\GroupService;
+use PaywallProjectAccess\Migration\LeakyPaywallImporter;
+use PaywallProjectAccess\Notifications\Slack;
+use PaywallProjectAccess\Notifications\Zapier;
+use PaywallProjectAccess\Registration\RegistrationFields;
+use PaywallProjectAccess\Registration\Redirects;
+use PaywallProjectAccess\Registration\Captcha;
+use PaywallProjectAccess\Database\DatabasePruner;
+use PaywallProjectAccess\Restrictions\CommentGate;
+use PaywallProjectAccess\Restrictions\IpBlocker;
+use PaywallProjectAccess\Restrictions\IpExceptionRepository;
+use PaywallProjectAccess\Restrictions\IpLogPruner;
+use PaywallProjectAccess\Restrictions\PaywallCardDataBuilder;
+use PaywallProjectAccess\Restrictions\RestrictionEngine;
+use PaywallProjectAccess\Rest\RestRouter;
+use PaywallProjectAccess\Rss\SubscriberFeed;
+use PaywallProjectAccess\Subscriptions\CouponRepository;
+use PaywallProjectAccess\Subscriptions\GiftCheckoutService;
+use PaywallProjectAccess\Subscriptions\Gifts;
+use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\ExpirationCron;
+use PaywallProjectAccess\Subscriptions\RenewalReminder;
+use PaywallProjectAccess\Subscriptions\ShippingSurchargeService;
+use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
+use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\Cron;
+use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\Logger;
+use PaywallProjectAccess\Support\Settings;
+
+/**
+ * Main plugin class. Bootstraps services and wires WordPress hooks.
+ *
+ * @package PaywallProjectAccess
+ */
+final class Plugin {
+
+	/**
+	 * Singleton instance.
+	 *
+	 * @var self|null
+	 */
+	private static ?self $instance = null;
+
+	/**
+	 * Service container.
+	 *
+	 * @var Container
+	 */
+	private Container $container;
+
+	/**
+	 * Whether the plugin has already been booted.
+	 *
+	 * @var bool
+	 */
+	private bool $booted = false;
+
+	/**
+	 * Private constructor — use instance() to obtain the singleton.
+	 */
+	private function __construct() {
+		$this->container = new Container();
+	}
+
+	/**
+	 * Returns the singleton instance, creating it if necessary.
+	 *
+	 * @return self
+	 */
+	public static function instance(): self {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Returns the service container.
+	 *
+	 * @return Container
+	 */
+	public function container(): Container {
+		return $this->container;
+	}
+
+	/**
+	 * Boots the plugin: registers services, loads text domain, and wires hooks.
+	 *
+	 * @return void
+	 */
+	public function boot(): void {
+		if ( $this->booted ) {
+			return;
+		}
+		$this->booted = true;
+
+		$this->register_services();
+		$this->wire_hooks();
+	}
+
+	/**
+	 * Registers all plugin services into the container.
+	 *
+	 * @return void
+	 */
+	private function register_services(): void {
+		$c = $this->container;
+
+		$c->factory( Settings::class, static fn() => new Settings() );
+		$c->factory( CurrencyFormatter::class, static fn( Container $cc ) => new CurrencyFormatter( $cc->get( Settings::class ) ) );
+		$c->factory( Logger::class, static fn( Container $cc ) => new Logger( $cc->get( Settings::class ) ) );
+		$c->factory( AnalyticsEvents::class, static fn( Container $cc ) => new AnalyticsEvents( $cc->get( Logger::class ) ) );
+		$c->factory( Capabilities::class, static fn() => new Capabilities() );
+		$c->factory( Cron::class, static fn() => new Cron() );
+		$c->factory( DbSchema::class, static fn() => new DbSchema() );
+		$c->factory( Migrator::class, static fn( Container $cc ) => new Migrator( $cc->get( DbSchema::class ) ) );
+		$c->factory( LevelRepository::class, static fn() => new LevelRepository() );
+		$c->factory(
+			\PaywallProjectAccess\Setup\SetupStatus::class,
+			static fn( Container $cc ) => new \PaywallProjectAccess\Setup\SetupStatus(
+				$cc->get( Settings::class ),
+				$cc->get( LevelRepository::class )
+			)
+		);
+		$c->factory( CouponRepository::class, static fn() => new CouponRepository() );
+		$c->factory( TransactionRepository::class, static fn() => new TransactionRepository() );
+		$c->factory( IpExceptionRepository::class, static fn() => new IpExceptionRepository() );
+		$c->factory( LeakyPaywallImporter::class, static fn( Container $cc ) => new LeakyPaywallImporter( $cc->get( LevelRepository::class ), $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( GroupService::class ) ) );
+		$c->factory( StripeGateway::class, static fn( Container $cc ) => new StripeGateway( $cc->get( Settings::class ) ) );
+		$c->factory(
+			SubscriptionService::class,
+			static fn( Container $cc ) => new SubscriptionService(
+				$cc->get( LevelRepository::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( TransactionRepository::class ),
+				$cc->get( CouponRepository::class )
+			)
+		);
+		$c->factory(
+			ShippingSurchargeService::class,
+			static fn( Container $cc ) => new ShippingSurchargeService(
+				$cc->get( StripeGateway::class )
+			)
+		);
+		$c->factory(
+			SubscriptionCheckoutService::class,
+			static fn( Container $cc ) => new SubscriptionCheckoutService(
+				$cc->get( LevelRepository::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( SubscriptionService::class ),
+				$cc->get( TransactionRepository::class ),
+				$cc->get( AnalyticsEvents::class ),
+				$cc->get( Settings::class ),
+				$cc->get( ShippingSurchargeService::class )
+			)
+		);
+		$c->factory( EmailService::class, static fn( Container $cc ) => new EmailService( $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
+		$c->factory(
+			Gifts::class,
+			static fn( Container $cc ) => new Gifts(
+				$cc->get( EmailService::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( TransactionRepository::class ),
+				$cc->get( CouponRepository::class ),
+				$cc->get( Settings::class ),
+				$cc->get( CurrencyFormatter::class )
+			)
+		);
+		$c->factory(
+			GiftCheckoutService::class,
+			static fn( Container $cc ) => new GiftCheckoutService(
+				$cc->get( Gifts::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( SubscriptionService::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( CurrencyFormatter::class ),
+				$cc->get( AnalyticsEvents::class ),
+				$cc->get( Settings::class )
+			)
+		);
+		$c->factory( ReadingHistoryRepository::class, static fn() => new ReadingHistoryRepository() );
+		$c->factory( ReadingHistoryPrivacy::class, static fn( Container $cc ) => new ReadingHistoryPrivacy( $cc->get( ReadingHistoryRepository::class ) ) );
+		$c->factory( SubscriberActivity::class, static fn( Container $cc ) => new SubscriberActivity( $cc->get( ReadingHistoryRepository::class ) ) );
+		$c->factory( DashboardStats::class, static fn( Container $cc ) => new DashboardStats( $cc->get( TransactionRepository::class ), $cc->get( ArticleGiftRepository::class ) ) );
+		$c->factory( Slack::class, static fn( Container $cc ) => new Slack( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( Zapier::class, static fn( Container $cc ) => new Zapier( $cc->get( Settings::class ) ) );
+		$c->factory( PaywallCardDataBuilder::class, static fn( Container $cc ) => new PaywallCardDataBuilder( $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
+		$c->factory( ArticleGiftRepository::class, static fn() => new ArticleGiftRepository() );
+		$c->factory( ArticleGiftRedeemer::class, static fn( Container $cc ) => new ArticleGiftRedeemer( $cc->get( ArticleGiftRepository::class ) ) );
+		$c->factory(
+			ArticleGiftService::class,
+			static fn( Container $cc ) => new ArticleGiftService(
+				$cc->get( ArticleGiftRepository::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( EmailService::class ),
+				$cc->get( Logger::class )
+			)
+		);
+		$c->factory( RestrictionEngine::class, static fn( Container $cc ) => new RestrictionEngine( $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( IpBlocker::class ), $cc->get( PaywallCardDataBuilder::class ) ) );
+		$c->factory( GiftShortcodes::class, static fn( Container $cc ) => new GiftShortcodes( $cc->get( Gifts::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( StripeGateway::class ), $cc->get( CurrencyFormatter::class ) ) );
+		$c->factory( FrontendSchema::class, static fn( Container $cc ) => new FrontendSchema( $cc->get( RestrictionEngine::class ) ) );
+		$c->factory( PasswordlessLogin::class, static fn() => new PasswordlessLogin() );
+		$c->factory( IpBlocker::class, static fn( Container $cc ) => new IpBlocker( $cc->get( Settings::class ) ) );
+		$c->factory( CommentGate::class, static fn( Container $cc ) => new CommentGate( $cc->get( Settings::class ) ) );
+		$c->factory( Captcha::class, static fn( Container $cc ) => new Captcha( $cc->get( Settings::class ) ) );
+		$c->factory( Redirects::class, static fn( Container $cc ) => new Redirects( $cc->get( Settings::class ) ) );
+		$c->factory( RegistrationFields::class, static fn() => new RegistrationFields() );
+		$c->factory( ExpirationCron::class, static fn( Container $cc ) => new ExpirationCron( $cc->get( Cron::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( IpLogPruner::class, static fn( Container $cc ) => new IpLogPruner( $cc->get( Cron::class ), $cc->get( Settings::class ) ) );
+		$c->factory( DatabasePruner::class, static fn( Container $cc ) => new DatabasePruner( $cc->get( Cron::class ) ) );
+		$c->factory( RenewalReminder::class, static fn( Container $cc ) => new RenewalReminder( $cc->get( EmailService::class ), $cc->get( Cron::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
+		$c->factory( WelcomeEmail::class, static fn( Container $cc ) => new WelcomeEmail( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
+		$c->factory( AdminNotifications::class, static fn( Container $cc ) => new AdminNotifications( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( CurrencyFormatter::class ) ) );
+		$c->factory( GroupRepository::class, static fn() => new GroupRepository() );
+		$c->factory( GroupService::class, static fn( Container $cc ) => new GroupService( $cc->get( GroupRepository::class ), $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( SubscriptionService::class ) ) );
+		$c->factory( GroupBackfill::class, static fn( Container $cc ) => new GroupBackfill( $cc->get( GroupService::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( GroupDashboardShortcode::class, static fn( Container $cc ) => new GroupDashboardShortcode( $cc->get( GroupService::class ) ) );
+		$c->factory( VisibilityMetabox::class, static fn() => new VisibilityMetabox() );
+		$c->factory( SubscriberFeed::class, static fn( Container $cc ) => new SubscriberFeed( $cc->get( Settings::class ), $cc->get( RestrictionEngine::class ) ) );
+		$c->factory(
+			ShortcodeRegistry::class,
+			static fn( Container $cc ) => new ShortcodeRegistry(
+				$cc->get( RestrictionEngine::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( Settings::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( SubscriberFeed::class ),
+				$cc->get( CurrencyFormatter::class ),
+				$cc->get( ArticleGiftService::class )
+			)
+		);
+		$c->factory( RestRouter::class, static fn( Container $cc ) => new RestRouter( $cc ) );
+		$c->factory( AdminMenu::class, static fn( Container $cc ) => new AdminMenu( $cc ) );
+		$c->factory( FormHandlerDispatcher::class, static fn( Container $cc ) => new FormHandlerDispatcher( $cc ) );
+	}
+
+	/**
+	 * Wires all WordPress action and filter hooks for registered services.
+	 *
+	 * @return void
+	 */
+	private function wire_hooks(): void {
+		// WooCommerce is an optional, default-disabled integration. Keep its
+		// classes completely unloaded (and its lifecycle hooks absent) unless an
+		// administrator explicitly enables the setting.
+		if ( 1 === (int) $this->container->get( Settings::class )->get( 'woocommerce_enabled', 0 ) ) {
+			$woo_class = 'PaywallProjectAccess\\Integrations\\WooCommerce\\WooCommerceIntegration';
+			$this->container->factory(
+				$woo_class,
+				function ( Container $container ) use ( $woo_class ): object {
+					return new $woo_class(
+						$container->get( LevelRepository::class ),
+						$container->get( SubscriptionService::class ),
+						$container->get( TransactionRepository::class ),
+						$container->get( EmailService::class ),
+						$container->get( Logger::class )
+					);
+				}
+			);
+			$this->container->get( $woo_class )->register();
+		}
+
+		// Cron / Action Scheduler bootstrap.
+		$this->container->get( Cron::class )->register();
+		add_action(
+			'init',
+			static function (): void {
+				self::ensure_heartbeat_scheduled();
+			}
+		);
+
+		// Restriction engine + frontend filters.
+		$this->container->get( RestrictionEngine::class )->register();
+		$this->container->get( SubscriberFeed::class )->register();
+		$this->container->get( SubscriberActivity::class )->register();
+		$this->container->get( ReadingHistoryPrivacy::class )->register();
+		$this->container->get( ShortcodeRegistry::class )->register();
+		$this->container->get( FrontendSchema::class )->register();
+		$this->container->get( PasswordlessLogin::class )->register();
+		$this->container->get( IpBlocker::class )->register();
+		$this->container->get( CommentGate::class )->register();
+		$this->container->get( Captcha::class )->register();
+		$this->container->get( Redirects::class )->register();
+		$this->container->get( RegistrationFields::class )->register();
+
+		// Notify subscriber when their recurring subscription is cancelled
+		// because they switched to a non-recurring plan.
+		add_action(
+			'ppaccess_subscription_switched_to_non_recurring',
+			// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $old_sub_id required by callback signature but unused.
+			function ( int $user_id, int $new_level_id, string $old_sub_id ): void {
+				$user = get_user_by( 'id', $user_id );
+				if ( ! $user ) {
+					return;
+				}
+				$level = $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->find( $new_level_id );
+				$site  = get_bloginfo( 'name' );
+				/* translators: 1: site name, 2: new plan name */
+				$subject = sprintf( __( '[%1$s] Your subscription has been updated', 'paywallproject' ), $site );
+				$body    = sprintf(
+					/* translators: 1: first name, 2: site name, 3: plan name */
+					__(
+						"Hi %1\$s,\n\nYou've switched to a new plan on %2\$s.\n\nBecause you moved to a one-time access plan (%3\$s), your previous recurring subscription has been cancelled. You won't be charged again on your old plan.\n\nThank you for your support!\n\n%2\$s",
+						'paywallproject'
+					),
+					'' !== $user->display_name ? $user->display_name : $user->user_email,
+					$site,
+					$level ? $level->name : __( 'new plan', 'paywallproject' )
+				);
+				wp_mail( $user->user_email, $subject, $body );
+			},
+			10,
+			3
+		);
+
+		// Durable record of every subscriber status transition. Cancellation and
+		// churn reporting reads these rows; without this hook the event was never
+		// written and both numbers sat at zero regardless of what actually
+		// happened. Priority 5 so the record exists before notification handlers
+		// on the same action start firing outbound requests.
+		add_action(
+			'ppaccess_subscriber_status_changed',
+			function ( int $user_id, string $new_status, string $old_status, string $source ): void {
+				$this->container->get( AnalyticsEvents::class )->status_changed( $user_id, $new_status, $old_status, $source );
+			},
+			5,
+			4
+		);
+
+		// Notifications + cron tasks.
+		$this->container->get( Slack::class )->register();
+		$this->container->get( Zapier::class )->register();
+		$this->container->get( ExpirationCron::class )->register();
+		$this->container->get( RenewalReminder::class )->register();
+		$this->container->get( IpLogPruner::class )->register();
+		$this->container->get( DatabasePruner::class )->register();
+
+		// Keep the platform fee shown in settings honest. The hub applies the fee
+		// to the charge, so this figure is display only — which is why it rides
+		// the existing hourly heartbeat rather than blocking a page render. It is
+		// gated internally to one call a day and returns immediately on a site
+		// that is not connected.
+		//
+		// Registered out here rather than with the admin wiring on purpose:
+		// WP-Cron does not run in an admin context, so a listener added inside
+		// is_admin() would never fire.
+		add_action(
+			'ppaccess_cron_heartbeat',
+			function (): void {
+				$gateway = new \PaywallProjectAccess\Gateways\Stripe\StripeGateway( $this->container->get( Settings::class ) );
+				( new \PaywallProjectAccess\Gateways\Stripe\ConnectService( $gateway ) )->maybe_refresh_fee();
+			}
+		);
+		$this->container->get( WelcomeEmail::class )->register();
+		$this->container->get( AdminNotifications::class )->register();
+		$this->container->get( GroupService::class )->register();
+		$this->container->get( GroupDashboardShortcode::class )->register();
+		$this->container->get( Gifts::class )->register();
+		$this->container->get( GiftShortcodes::class )->register();
+
+		// REST: register the authentication error filter early so it is in place
+		// before WP dispatches the request (rest_api_init fires too late for this).
+		$this->container->get( RestRouter::class )->register_auth_filter();
+
+		// REST routes.
+		add_action(
+			'rest_api_init',
+			function (): void {
+				$this->container->get( RestRouter::class )->register();
+			}
+		);
+
+		// Admin: menu, form dispatcher, assets, metaboxes.
+		if ( is_admin() ) {
+			$this->container->get( AdminMenu::class )->register();
+			$this->container->get( FormHandlerDispatcher::class )->register();
+			$this->container->get( VisibilityMetabox::class )->register();
+
+			// Catches the publisher coming back from the Stripe connect service.
+			( new \PaywallProjectAccess\Gateways\Stripe\ConnectReturn( $this->container->get( Settings::class ) ) )->register();
+
+			// Says what setup is outstanding, on this plugin's screens only.
+			( new \PaywallProjectAccess\Setup\SetupNotice(
+				$this->container->get( \PaywallProjectAccess\Setup\SetupStatus::class )
+			) )->register();
+
+			// Run pending DB migrations on every admin page load. maybe_run() is
+			// a no-op once the stored version matches Migrator::VERSION, so the
+			// cost is one option lookup; the benefit is that schema bumps land
+			// without needing a plugin deactivate/reactivate.
+			add_action(
+				'admin_init',
+				function (): void {
+					$this->container->get( Migrator::class )->maybe_run();
+				}
+			);
+		}
+	}
+
+	/**
+	 * Plugin activation hook: sets up capabilities, runs migrations, and seeds defaults.
+	 *
+	 * @return void
+	 */
+	public static function activate(): void {
+		$plugin = self::instance();
+		$plugin->register_services();
+
+		( new Capabilities() )->add();
+		$plugin->container->get( Migrator::class )->run();
+		( new Settings() )->seed_defaults();
+
+		self::ensure_heartbeat_scheduled();
+
+		flush_rewrite_rules();
+	}
+
+	/**
+	 * Ensure the plugin heartbeat exists after code updates, not only activation.
+	 *
+	 * @return void
+	 */
+	private static function ensure_heartbeat_scheduled(): void {
+		if ( ! wp_next_scheduled( 'ppaccess_cron_heartbeat' ) ) {
+			wp_schedule_event( time() + 300, 'hourly', 'ppaccess_cron_heartbeat' );
+		}
+	}
+
+	/**
+	 * Plugin deactivation hook: unschedules cron events and flushes rewrite rules.
+	 *
+	 * @return void
+	 */
+	public static function deactivate(): void {
+		wp_clear_scheduled_hook( 'ppaccess_cron_heartbeat' );
+		flush_rewrite_rules();
+	}
+}

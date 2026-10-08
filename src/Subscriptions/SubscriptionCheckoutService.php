@@ -1,0 +1,1550 @@
+<?php
+/**
+ * Subscription checkout use cases shared by REST adapters.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Subscriptions;
+
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception messages are escaped at REST/admin output boundaries.
+
+use PaywallProjectAccess\Domain\Level;
+use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
+use PaywallProjectAccess\Insights\AnalyticsEvents;
+use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Rest\RestController;
+use PaywallProjectAccess\Support\Settings;
+use RuntimeException;
+
+/**
+ * Handles subscription checkout workflows for both redirect and inline payment flows.
+ *
+ * @package PaywallProjectAccess\Subscriptions
+ */
+final class SubscriptionCheckoutService {
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LevelRepository          $levels        Level repository.
+	 * @param StripeGateway            $stripe        Stripe gateway.
+	 * @param SubscriptionService      $subscriptions Subscription service.
+	 * @param TransactionRepository    $transactions  Transaction repository.
+	 * @param AnalyticsEvents          $analytics     Analytics events.
+	 * @param Settings                 $settings      Plugin settings.
+	 * @param ShippingSurchargeService $surcharge    Shipping surcharge service.
+	 */
+	public function __construct(
+		private readonly LevelRepository $levels,
+		private readonly StripeGateway $stripe,
+		private readonly SubscriptionService $subscriptions,
+		private readonly TransactionRepository $transactions,
+		private readonly AnalyticsEvents $analytics,
+		private readonly Settings $settings,
+		private readonly ShippingSurchargeService $surcharge
+	) {}
+
+	/**
+	 * User the last inline checkout created, or 0. Lets the REST layer hand
+	 * the browser a token to retry with after a declined card, since the
+	 * account now exists but the buyer is not signed in yet.
+	 *
+	 * @var int
+	 */
+	private int $created_user_id = 0;
+
+	/**
+	 * User created by the most recent create_inline_intent() call, or 0.
+	 *
+	 * @return int WordPress user ID.
+	 */
+	public function created_user_id(): int {
+		return $this->created_user_id;
+	}
+
+	/**
+	 * Create a Stripe Checkout redirect session for a subscription level.
+	 *
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,mixed> Response with redirect URL and session info.
+	 * @throws OperationException When checkout cannot be started.
+	 */
+	public function create_redirect_checkout( array $command ): array {
+		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
+		$coupon      = $this->coupon_for_level( $coupon_code, $level );
+		$this->assert_not_already_subscribed( get_current_user_id(), $level );
+		$user_id = $this->current_or_new_redirect_user( $command, $level );
+		$this->assert_checkout_allowed( $user_id );
+
+		// Donation / pay-what-you-want levels: resolve the buyer-entered amount
+		// (clamped to the level's range) so the hosted Checkout Session charges it.
+		$custom_amount       = isset( $command['custom_amount'] ) && '' !== $command['custom_amount']
+			? (float) $command['custom_amount']
+			: null;
+		$custom_amount_cents = $level->custom_amount_active() ? $level->resolve_amount_cents( $custom_amount ) : 0;
+
+		// If the user already has an active recurring subscription and the new
+		// level is also recurring, update the existing subscription in-place
+		// rather than creating a new Stripe Checkout Session. This guarantees
+		// there is never more than one active subscription per subscriber and
+		// proration is handled correctly by Stripe.
+		if ( $user_id > 0 ) {
+			$subscriber = Subscriber::for_user( $user_id );
+			if ( $subscriber && UpgradePathResolver::is_upgrade_candidate( $subscriber->subscription_id(), $subscriber->status() ) ) {
+				$stripe_sub = $this->stripe->retrieve_subscription( $subscriber->subscription_id() );
+				$path       = UpgradePathResolver::resolve( $level, $subscriber->status(), $subscriber->subscription_id(), $stripe_sub, time() );
+				if ( UpgradePathResolver::IN_PLACE_UPGRADE === $path ) {
+					// Recurring-to-recurring (healthy, no trial on either side): update in place.
+					// Pay-what-you-want targets are excluded — their amount is per-checkout, so
+					// they cancel and start fresh below (matching the inline path).
+					return $this->upgrade_existing_subscription( $user_id, $subscriber->subscription_id(), $level, $command, false, $coupon );
+				}
+				// New level has a trial, current sub is trialing, is non-recurring, or past_due:
+				// cancel immediately so the new plan starts fresh with no stale expiry.
+				try {
+					$this->subscriptions->cancel( $user_id, false );
+				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancel failure must not block checkout.
+				}
+			}
+		}
+
+		$account_id     = (int) $this->settings->get( 'page_for_account', 0 );
+		$source_post_id = (int) ( $command['source_post_id'] ?? 0 );
+
+		// Fallback: read the article post ID from the nag_loc cookie if not in the command.
+		if ( $source_post_id <= 0 && '' !== \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) ) {
+			$source_post_id = absint( \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) );
+		}
+
+		// After a paid checkout, send the subscriber back to the article they
+		// were reading when they hit the paywall — not the generic account page.
+		if ( $source_post_id > 0 ) {
+			$source_url  = (string) get_permalink( $source_post_id );
+			$success_url = '' !== $source_url
+				? add_query_arg( 'ppaccess_subscribed', 1, $source_url )
+				: add_query_arg( 'ppaccess_subscribed', 1, $account_id ? (string) get_permalink( $account_id ) : home_url( '/' ) );
+		} else {
+			$success_url = $account_id
+				? add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $account_id ) )
+				: add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) );
+		}
+
+		// Auto-login after hosted (redirect) checkout. A guest who subscribes on
+		// Stripe's hosted page has just had a WordPress account created for them
+		// (see current_or_new_redirect_user) but would land back here signed out,
+		// because the auth cookie is only ever set on our own domain. Bake a
+		// single-use login token into the success_url so that, when Stripe
+		// redirects the browser back, PasswordlessLogin::maybe_login_after_payment()
+		// consumes it and sets the auth cookie — the same mechanism the inline
+		// Payment Element flow already uses. Skip already-logged-in users: their
+		// cookie survives the round-trip to Stripe and back, so they need no token.
+		if ( ! is_user_logged_in() && $user_id > 0 ) {
+			$success_url = add_query_arg(
+				'ppaccess_login',
+				RestController::create_login_token( $user_id, RestController::REDIRECT_LOGIN_TOKEN_TTL ),
+				$success_url
+			);
+		}
+
+		$referer    = wp_get_referer();
+		$cancel_url = false !== $referer ? $referer : home_url( '/' );
+
+		$session = $this->subscriptions->start_checkout(
+			$user_id,
+			$level->id,
+			array(
+				'success_url'         => $success_url,
+				'cancel_url'          => $cancel_url,
+				'coupon'              => $coupon,
+				'coupon_code'         => $coupon_code,
+				'source_post_id'      => (int) ( $command['source_post_id'] ?? 0 ),
+				'level_form_fields'   => (array) $level->form_fields,
+				'custom_amount_cents' => $custom_amount_cents,
+			)
+		);
+
+		if ( ! empty( $session['error'] ) ) {
+			throw new OperationException( 'ppaccess_checkout_error', $this->stripe_error_message( $session, __( 'Could not start checkout.', 'paywallproject' ) ), 502 );
+		}
+		if ( empty( $session['url'] ) ) {
+			throw new OperationException( 'ppaccess_no_checkout_url', __( 'Stripe did not return a checkout URL. Check your Stripe keys in Settings -> Stripe.', 'paywallproject' ), 502 );
+		}
+
+		$this->analytics->checkout_started(
+			$user_id,
+			$level->id,
+			array(
+				'mode'           => 'redirect',
+				'session_id'     => (string) ( $session['id'] ?? '' ),
+				'source_post_id' => (int) ( $command['source_post_id'] ?? 0 ),
+			)
+		);
+
+		return array(
+			'redirect'   => (string) $session['url'],
+			'session_id' => (string) ( $session['id'] ?? '' ),
+			'level_id'   => $level->id,
+		);
+	}
+
+	/**
+	 * Update an existing recurring subscription to a new plan in-place.
+	 *
+	 * Returns a response array in the same shape as create_redirect_checkout() so
+	 * the JS can handle it uniformly — but with `upgraded: true` instead of
+	 * a Stripe `redirect` URL, and a `redirect` pointing back to the account page
+	 * (or source article) so the user sees their updated plan immediately.
+	 *
+	 * @param int                      $user_id   WordPress user ID.
+	 * @param string                   $sub_id    Stripe subscription ID.
+	 * @param Level                    $level     Target subscription level.
+	 * @param array<string,mixed>      $command   Original checkout command payload.
+	 * @param bool                     $is_inline Whether this is an inline checkout.
+	 * @param array<string,mixed>|null $coupon    Optional validated coupon.
+	 * @return array<string,mixed> Response with upgrade status and redirect URL.
+	 * @throws OperationException When the Stripe subscription update fails.
+	 */
+	private function upgrade_existing_subscription( int $user_id, string $sub_id, Level $level, array $command, bool $is_inline = false, ?array $coupon = null ): array {
+		$level = $this->ensure_stripe_price( $level );
+
+		// Same-plan: avoid always_invoice proration (which would charge the full amount again).
+		// Still update subscription items so the surcharge and coupon are kept current.
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( $subscriber && $subscriber->level_id() === $level->id ) {
+			$same_plan_postal    = sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) );
+			$same_plan_surcharge = '';
+			if ( '' !== $same_plan_postal && $this->surcharge->applies( $level, $same_plan_postal ) ) {
+				$same_plan_surcharge = $this->surcharge->surcharge_stripe_price_id( $level );
+			}
+
+			// Update the surcharge item only — never touch item[0] (base plan price).
+			// Sending item[0][price] through update_subscription_items would cause
+			// Stripe to treat even a same-price switch as a plan change and charge
+			// the full plan amount instead of just the prorated surcharge.
+			$this->stripe->update_surcharge_only( $sub_id, $same_plan_surcharge );
+
+			// Handle the coupon separately so the discount is applied correctly.
+			$same_plan_coupon_id = '';
+			if ( is_array( $coupon ) ) {
+				try {
+					$same_plan_coupon_id = $this->subscriptions->stripe_coupon_id_for( $coupon, $level );
+					$this->stripe->apply_coupon_to_subscription( $sub_id, $same_plan_coupon_id );
+				} catch ( \RuntimeException $e ) {
+					throw new OperationException( 'ppaccess_coupon_stripe_failed', $e->getMessage(), 502, array(), $e );
+				}
+			} elseif ( null === $coupon ) {
+				$this->stripe->delete_subscription_discount( $sub_id );
+			}
+			$source_post_id = (int) ( $command['source_post_id'] ?? 0 );
+			if ( $source_post_id <= 0 && '' !== \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) ) {
+				$source_post_id = absint( \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) );
+			}
+			$account_id = (int) $this->settings->get( 'page_for_account', 0 );
+			$redirect   = $source_post_id > 0
+				? add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $source_post_id ) )
+				: ( $account_id ? add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $account_id ) ) : add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) ) );
+			if ( $is_inline ) {
+				return $this->with_login_token(
+					array(
+						'status'   => 'succeeded',
+						'redirect' => $redirect,
+						'level_id' => $level->id,
+						'upgraded' => true,
+					),
+					$user_id
+				);
+			}
+			return array(
+				'upgraded' => true,
+				'redirect' => $redirect,
+				'level_id' => $level->id,
+			);
+		}
+
+		$shipping_postal_code = sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) );
+		$surcharge_price_id   = '';
+		if ( '' !== $shipping_postal_code && $this->surcharge->applies( $level, $shipping_postal_code ) ) {
+			$surcharge_price_id = $this->surcharge->surcharge_stripe_price_id( $level );
+		}
+
+		$stripe_coupon_id = '';
+		if ( is_array( $coupon ) ) {
+			try {
+				$stripe_coupon_id = $this->subscriptions->stripe_coupon_id_for( $coupon, $level );
+			} catch ( \RuntimeException $e ) {
+				throw new OperationException( 'ppaccess_coupon_stripe_failed', $e->getMessage(), 502, array(), $e );
+			}
+		}
+
+		$updated = $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $stripe_coupon_id, null === $coupon );
+		if ( empty( $updated['id'] ) ) {
+			throw new OperationException(
+				'ppaccess_upgrade_failed',
+				$this->stripe_error_message( $updated, __( 'Could not switch plans. Please contact support.', 'paywallproject' ) ),
+				502
+			);
+		}
+
+		// Update local records — same subscription, new level + period end.
+		$new_expires = SubscriptionPeriod::end( $updated );
+		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level->id );
+		if ( $new_expires > 0 ) {
+			update_user_meta( $user_id, Subscriber::META_EXPIRES, $new_expires );
+		}
+
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( $subscriber ) {
+			$subscriber->set_status( Subscriber::STATUS_ACTIVE, 'self_service' );
+		}
+
+		do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
+
+		// Determine where to send the user after the upgrade.
+		$source_post_id = (int) ( $command['source_post_id'] ?? 0 );
+		if ( $source_post_id <= 0 && '' !== \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) ) {
+			$source_post_id = absint( \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) );
+		}
+		$account_id = (int) $this->settings->get( 'page_for_account', 0 );
+		if ( $source_post_id > 0 ) {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $source_post_id ) );
+		} elseif ( $account_id ) {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $account_id ) );
+		} else {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) );
+		}
+
+		// For inline checkout, return a response that the JavaScript can handle.
+		// The inline flow expects 'status' and 'redirect' fields.
+		if ( $is_inline ) {
+			return $this->with_login_token(
+				array(
+					'status'   => 'succeeded',
+					'redirect' => $redirect,
+					'level_id' => $level->id,
+					'upgraded' => true,
+				),
+				$user_id
+			);
+		}
+
+		return array(
+			'upgraded' => true,
+			'redirect' => $redirect,
+			'level_id' => $level->id,
+		);
+	}
+
+	/**
+	 * Create an inline Stripe payment intent or subscription for checkout.
+	 *
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,mixed> Response with status and payment intent info.
+	 * @throws OperationException When payment intent cannot be created.
+	 */
+	public function create_inline_intent( array $command ): array {
+		$this->created_user_id = 0;
+		$this->assert_checkout_allowed( get_current_user_id() );
+		if ( ! $this->stripe->is_configured() ) {
+			throw new OperationException( 'ppaccess_stripe_unconfigured', __( 'Stripe is not configured.', 'paywallproject' ), 503 );
+		}
+
+		$level          = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		$coupon_code    = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
+		$coupon         = $this->coupon_for_level( $coupon_code, $level );
+		$payment_method = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
+		if ( '' === $payment_method ) {
+			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Missing payment method.', 'paywallproject' ), 400 );
+		}
+
+		$level          = $this->ensure_stripe_price( $level );
+		$profile        = $this->profile_from_command( $command );
+		$address        = $this->address_from_command( $command );
+		$form_fields    = (array) $level->form_fields;
+		$has_address    = FormFields::is_visible( $form_fields, 'address' ) && '' !== trim( implode( '', $address ) );
+		$shipping       = $this->shipping_from_command( $command, $form_fields );
+		$has_shipping   = FormFields::is_visible( $form_fields, 'shipping' ) && '' !== trim( implode( '', $shipping ) );
+		$missing_fields = $this->required_field_violations( $form_fields, $profile, $address, $shipping );
+		if ( ! empty( $missing_fields ) ) {
+			throw new OperationException(
+				'ppaccess_missing_required',
+				__( 'Please fill in all required fields.', 'paywallproject' ),
+				400,
+				array( 'fields' => $missing_fields )
+			);
+		}
+
+		$this->assert_not_already_subscribed( get_current_user_id(), $level );
+		$user_id          = $this->current_or_new_inline_user( $profile, $level );
+		$email            = $this->email_for_user( $user_id, $profile['email'] );
+		$source_post_id   = (int) ( $command['source_post_id'] ?? 0 );
+		$card_postal_code = sanitize_text_field( (string) ( $command['card_postal_code'] ?? '' ) );
+		$customer_id      = $this->sync_customer( $user_id, $email, $profile, $address, $has_address, $shipping, $has_shipping, $card_postal_code );
+		$this->attach_payment_method( $customer_id, $payment_method );
+
+		// If the user already has an active recurring subscription, either
+		// update it in-place (recurring-to-recurring, no trial on either side) or
+		// cancel immediately (trial level, current trialing, non-recurring, past_due).
+		if ( $user_id > 0 ) {
+			$subscriber = Subscriber::for_user( $user_id );
+			if ( $subscriber && UpgradePathResolver::is_upgrade_candidate( $subscriber->subscription_id(), $subscriber->status() ) ) {
+				$stripe_sub = $this->stripe->retrieve_subscription( $subscriber->subscription_id() );
+				$path       = UpgradePathResolver::resolve( $level, $subscriber->status(), $subscriber->subscription_id(), $stripe_sub, time() );
+				if ( UpgradePathResolver::IN_PLACE_UPGRADE === $path ) {
+					return $this->upgrade_existing_subscription( $user_id, $subscriber->subscription_id(), $level, $command, true, $coupon );
+				}
+				// Custom (pay-what-you-want) recurring uses an inline price_data
+				// item, so there is no fixed price to prorate against — start a
+				// fresh subscription instead of an in-place upgrade.
+				try {
+					$this->subscriptions->cancel( $user_id, false );
+				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancel failure must not block checkout.
+				}
+			}
+		}
+
+		$this->analytics->subscribe_intent(
+			$user_id,
+			$level->id,
+			array(
+				'mode'           => 'inline',
+				'recurring'      => (bool) $level->recurring,
+				'source_post_id' => $source_post_id,
+			)
+		);
+
+		$custom_amount = isset( $command['custom_amount'] ) && '' !== $command['custom_amount']
+			? (float) $command['custom_amount']
+			: null;
+
+		if ( ! $level->recurring ) {
+			return $this->create_one_time_intent( $user_id, $level, $coupon, $customer_id, $payment_method, $source_post_id, $card_postal_code, $custom_amount );
+		}
+
+		$shipping_postal_code = sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) );
+		return $this->create_recurring_subscription( $user_id, $level, $coupon, $customer_id, $payment_method, $source_post_id, $shipping_postal_code, $custom_amount );
+	}
+
+	/**
+	 * Finalize an inline subscription payment after 3DS confirmation.
+	 *
+	 * The caller must present the FinalizeToken issued when the subscription
+	 * was created. Stripe metadata says who owns the subscription; only the
+	 * token proves the caller is that browser.
+	 *
+	 * @param string $subscription_id Stripe subscription ID.
+	 * @param string $finalize_token  Token issued by create_inline_intent().
+	 * @return array<string,mixed> Response with status and subscription info.
+	 * @throws OperationException When subscription cannot be finalized.
+	 */
+	public function finalize_inline_payment( string $subscription_id, string $finalize_token ): array {
+		$subscription_id = sanitize_text_field( $subscription_id );
+		if ( '' === $subscription_id ) {
+			throw new OperationException( 'ppaccess_missing_id', __( 'Missing subscription id.', 'paywallproject' ), 400 );
+		}
+		$token_user_id = FinalizeToken::user_for( $finalize_token, $subscription_id );
+		if ( ! $token_user_id ) {
+			throw new OperationException( 'ppaccess_finalize_forbidden', __( 'This checkout session has expired. Please sign in to see your subscription.', 'paywallproject' ), 403 );
+		}
+
+		$subscription = $this->stripe->request(
+			'GET',
+			'subscriptions/' . rawurlencode( $subscription_id ),
+			array( 'expand[0]' => 'latest_invoice.payment_intent' )
+		);
+		if ( empty( $subscription['id'] ) ) {
+			throw new OperationException( 'ppaccess_subscription_not_found', __( 'Subscription not found at Stripe.', 'paywallproject' ), 404 );
+		}
+
+		$user_id = (int) ( $subscription['metadata']['user_id'] ?? 0 );
+		if ( ! $user_id ) {
+			throw new OperationException( 'ppaccess_no_user', __( 'Subscription is not linked to a user.', 'paywallproject' ), 404 );
+		}
+		if ( $user_id !== $token_user_id ) {
+			throw new OperationException( 'ppaccess_finalize_forbidden', __( 'This checkout session has expired. Please sign in to see your subscription.', 'paywallproject' ), 403 );
+		}
+		$level_id = (int) ( $subscription['metadata']['level_id'] ?? 0 );
+		$level    = $level_id ? $this->levels->find( $level_id ) : null;
+		if ( ! $level ) {
+			throw new OperationException( 'ppaccess_no_level', __( 'Could not match subscription to a level.', 'paywallproject' ), 404 );
+		}
+
+		$status = (string) ( $subscription['status'] ?? '' );
+		if ( ! in_array( $status, array( 'active', 'trialing' ), true ) ) {
+			return array( 'status' => '' !== $status ? $status : 'unknown' );
+		}
+
+		$this->finalize_subscription( $user_id, $level, $subscription, (string) ( $subscription['customer'] ?? '' ) );
+		FinalizeToken::consume( $finalize_token );
+
+		return $this->with_login_token(
+			array(
+				'status'          => 'succeeded',
+				'subscription_id' => $subscription_id,
+			),
+			$user_id
+		);
+	}
+
+	/**
+	 * Retrieve a Level by its slug, throwing on failure.
+	 *
+	 * @param string $slug Level slug.
+	 * @return Level The matching level.
+	 * @throws OperationException When no level matches the slug.
+	 */
+	private function level_from_slug( string $slug ): Level {
+		$slug  = sanitize_key( $slug );
+		$level = '' !== $slug ? $this->levels->find_by_slug( $slug ) : null;
+		if ( ! $level ) {
+			throw new OperationException( 'ppaccess_invalid_level', __( 'Subscription level not found.', 'paywallproject' ), 404 );
+		}
+
+		return $level;
+	}
+
+	/**
+	 * Validate and return a coupon for a level, or null if no code given.
+	 *
+	 * @param string $code  Coupon code.
+	 * @param Level  $level Subscription level to validate against.
+	 * @return array<string,mixed>|null Validated coupon data or null.
+	 * @throws OperationException When the coupon is invalid.
+	 */
+	private function coupon_for_level( string $code, Level $level ): ?array {
+		if ( '' === $code ) {
+			return null;
+		}
+
+		try {
+			return $this->subscriptions->validate_coupon_for_level( $code, $level );
+		} catch ( RuntimeException $e ) {
+			throw new OperationException( 'ppaccess_invalid_coupon', $e->getMessage(), 400, array(), $e );
+		}
+	}
+
+	/**
+	 * Ensure the level has a Stripe price ID, creating one if necessary.
+	 *
+	 * @param Level $level Subscription level.
+	 * @return Level Level with stripe_price_id populated.
+	 * @throws OperationException When a Stripe price cannot be created.
+	 */
+	private function ensure_stripe_price( Level $level ): Level {
+		if ( ! empty( $level->stripe_price_id ) ) {
+			return $level;
+		}
+
+		$ids = $this->stripe->ensure_product_and_price( $level );
+		if ( empty( $ids['price'] ) ) {
+			throw new OperationException( 'ppaccess_no_price', __( 'Could not create Stripe price for this level.', 'paywallproject' ), 502 );
+		}
+		$this->levels->set_stripe_ids( $level->id, $ids['product'], $ids['price'] );
+
+		$refreshed = $this->levels->find( $level->id );
+		return null !== $refreshed ? $refreshed : $level;
+	}
+
+	/**
+	 * Return the current user ID, or create a new user for redirect checkout.
+	 *
+	 * @param array<string,mixed> $command Checkout command containing email/password.
+	 * @param Level               $level  Subscription level being purchased.
+	 * @return int WordPress user ID.
+	 * @throws OperationException When the email is invalid, already exists, or user creation fails.
+	 */
+	private function current_or_new_redirect_user( array $command, Level $level ): int {
+		$user_id = get_current_user_id();
+		if ( $user_id > 0 ) {
+			return $user_id;
+		}
+
+		$email    = sanitize_email( (string) ( $command['email'] ?? '' ) );
+		$password = (string) ( $command['password'] ?? '' );
+		if ( ! is_email( $email ) ) {
+			throw new OperationException( 'ppaccess_invalid_email', __( 'Please enter a valid email address.', 'paywallproject' ), 400 );
+		}
+		if ( get_user_by( 'email', $email ) ) {
+			throw new OperationException( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), 409 );
+		}
+		if ( '' === $password ) {
+			$password = wp_generate_password( 16, true );
+		}
+
+		$new_user_id = wp_create_user( $email, $password, $email );
+		if ( is_wp_error( $new_user_id ) ) {
+			throw new OperationException( 'ppaccess_user_create_failed', $new_user_id->get_error_message(), 502 );
+		}
+
+		$user_id = (int) $new_user_id;
+		update_user_meta( $user_id, Subscriber::META_STATUS, Subscriber::STATUS_PENDING );
+		do_action(
+			'ppaccess_subscriber_created',
+			$user_id,
+			array(
+				'source'   => 'subscribe',
+				'level_id' => $level->id,
+			)
+		);
+
+		return $user_id;
+	}
+
+	/**
+	 * Extract and sanitize a profile array from a command payload.
+	 *
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,string> Sanitized profile fields.
+	 */
+	private function profile_from_command( array $command ): array {
+		return array(
+			'email'      => sanitize_email( (string) ( $command['email'] ?? '' ) ),
+			'first_name' => sanitize_text_field( (string) ( $command['first_name'] ?? '' ) ),
+			'last_name'  => sanitize_text_field( (string) ( $command['last_name'] ?? '' ) ),
+			'phone'      => sanitize_text_field( (string) ( $command['phone'] ?? '' ) ),
+			'company'    => sanitize_text_field( (string) ( $command['company'] ?? '' ) ),
+			'password'   => (string) ( $command['password'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Extract and sanitize a billing address array from a command payload.
+	 *
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,string> Sanitized address fields.
+	 */
+	private function address_from_command( array $command ): array {
+		return array(
+			'line1'       => sanitize_text_field( (string) ( $command['address_line1'] ?? '' ) ),
+			'line2'       => sanitize_text_field( (string) ( $command['address_line2'] ?? '' ) ),
+			'city'        => sanitize_text_field( (string) ( $command['address_city'] ?? '' ) ),
+			'state'       => sanitize_text_field( (string) ( $command['address_state'] ?? '' ) ),
+			'postal_code' => sanitize_text_field( (string) ( $command['address_postal_code'] ?? '' ) ),
+			'country'     => sanitize_text_field( (string) ( $command['address_country'] ?? '' ) ),
+		);
+	}
+
+	/**
+	 * Extract and sanitize a shipping address array from a command payload.
+	 *
+	 * @param array<string,mixed>  $command           Checkout command payload.
+	 * @param array<string,string> $level_form_fields Level form field configuration.
+	 * @return array<string,string> Sanitized shipping address fields.
+	 */
+	private function shipping_from_command( array $command, array $level_form_fields ): array {
+		$defaults = array(
+			'line1'       => '',
+			'line2'       => '',
+			'city'        => '',
+			'state'       => (string) ( $level_form_fields['shipping_default_state'] ?? '' ),
+			'postal_code' => '',
+			'country'     => (string) ( $level_form_fields['shipping_default_country'] ?? '' ),
+		);
+		return array(
+			'line1'       => sanitize_text_field( (string) ( $command['shipping_line1'] ?? '' ) ),
+			'line2'       => sanitize_text_field( (string) ( $command['shipping_line2'] ?? '' ) ),
+			'city'        => sanitize_text_field( (string) ( $command['shipping_city'] ?? '' ) ),
+			'state'       => sanitize_text_field( (string) ( $command['shipping_state'] ?? $defaults['state'] ) ),
+			'postal_code' => sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) ),
+			'country'     => sanitize_text_field( (string) ( $command['shipping_country'] ?? $defaults['country'] ) ),
+		);
+	}
+
+	/**
+	 * Return the list of required-field keys that are missing from the provided data.
+	 *
+	 * @param array<string,mixed>  $form_fields Level form field configuration.
+	 * @param array<string,string> $profile     User profile data.
+	 * @param array<string,string> $address     Billing address data.
+	 * @param array<string,string> $shipping    Shipping address data.
+	 * @return string[] List of missing field keys.
+	 */
+	private function required_field_violations( array $form_fields, array $profile, array $address, array $shipping = array() ): array {
+		$violations = array();
+		foreach ( array( 'first_name', 'last_name', 'phone', 'company' ) as $key ) {
+			if ( FormFields::is_required( $form_fields, $key ) && '' === trim( $profile[ $key ] ?? '' ) ) {
+				$violations[] = $key;
+			}
+		}
+		if ( FormFields::is_required( $form_fields, 'address' ) ) {
+			foreach ( array( 'line1', 'city', 'postal_code', 'country' ) as $part ) {
+				if ( '' === trim( $address[ $part ] ) ) {
+					$violations[] = 'address_' . $part;
+				}
+			}
+		}
+		if ( FormFields::is_required( $form_fields, 'shipping' ) ) {
+			foreach ( array( 'line1', 'city', 'postal_code', 'country' ) as $part ) {
+				if ( '' === trim( $shipping[ $part ] ?? '' ) ) {
+					$violations[] = 'shipping_' . $part;
+				}
+			}
+		}
+
+		// Stripe requires a customer name whenever a shipping address is sent, so
+		// first and last name become required as soon as any shipping field is
+		// filled — even when the level marks them optional. When they are hidden
+		// the form has no inputs to fill, so skip here and let sync_customer fall
+		// back to the email for shipping[name] instead of hard-failing.
+		$has_shipping_input = '' !== trim( implode( '', $shipping ) );
+		if ( $has_shipping_input ) {
+			foreach ( array( 'first_name', 'last_name' ) as $key ) {
+				if ( FormFields::is_visible( $form_fields, $key )
+					&& '' === trim( $profile[ $key ] ?? '' )
+					&& ! in_array( $key, $violations, true )
+				) {
+					$violations[] = $key;
+				}
+			}
+		}
+
+		return $violations;
+	}
+
+	/**
+	 * Return the current user ID, or create a new user for inline checkout.
+	 *
+	 * @param array<string,string> $profile User profile data.
+	 * @param Level                $level   Subscription level being purchased.
+	 * @return int WordPress user ID.
+	 * @throws OperationException When the email is invalid, already exists, or user creation fails.
+	 */
+	private function current_or_new_inline_user( array $profile, Level $level ): int {
+		$user_id = get_current_user_id();
+
+		if ( 0 === $user_id ) {
+			if ( ! is_email( $profile['email'] ) ) {
+				throw new OperationException( 'ppaccess_invalid_email', __( 'Please enter a valid email address.', 'paywallproject' ), 400 );
+			}
+
+			// An existing account is never adopted by an anonymous request, not
+			// even a pending one: paying for it would sign the payer in as its
+			// owner. A buyer retrying after a declined card arrives authenticated
+			// by the checkout token issued when their account was created.
+			if ( get_user_by( 'email', $profile['email'] ) ) {
+				throw new OperationException( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), 409 );
+			}
+
+			$password    = '' !== $profile['password'] ? $profile['password'] : wp_generate_password( 16, true );
+			$new_user_id = wp_create_user( $profile['email'], $password, $profile['email'] );
+			if ( is_wp_error( $new_user_id ) ) {
+				throw new OperationException( 'ppaccess_user_create_failed', $new_user_id->get_error_message(), 502 );
+			}
+			$user_id               = (int) $new_user_id;
+			$this->created_user_id = $user_id;
+			update_user_meta( $user_id, Subscriber::META_STATUS, Subscriber::STATUS_PENDING );
+			do_action(
+				'ppaccess_subscriber_created',
+				$user_id,
+				array(
+					'source'   => 'subscribe_inline',
+					'level_id' => $level->id,
+				)
+			);
+		}
+
+		$this->sync_profile( $user_id, $profile );
+
+		return $user_id;
+	}
+
+	/**
+	 * Sync profile data (name, phone, company) to the WordPress user account.
+	 *
+	 * @param int                  $user_id WordPress user ID.
+	 * @param array<string,string> $profile Profile data to sync.
+	 */
+	private function sync_profile( int $user_id, array $profile ): void {
+		$email = $this->email_for_user( $user_id, $profile['email'] );
+		if ( '' !== $profile['first_name'] || '' !== $profile['last_name'] ) {
+			wp_update_user(
+				array(
+					'ID'           => $user_id,
+					'first_name'   => $profile['first_name'],
+					'last_name'    => $profile['last_name'],
+					'display_name' => ( '' !== trim( $profile['first_name'] . ' ' . $profile['last_name'] ) ) ? trim( $profile['first_name'] . ' ' . $profile['last_name'] ) : $email,
+				)
+			);
+		}
+
+		if ( '' !== $profile['phone'] ) {
+			update_user_meta( $user_id, '_ppaccess_phone', $profile['phone'] );
+		}
+		if ( '' !== $profile['company'] ) {
+			update_user_meta( $user_id, '_ppaccess_company', $profile['company'] );
+		}
+	}
+
+	/**
+	 * Get the email address for a user, falling back to a provided value.
+	 *
+	 * @param int    $user_id  WordPress user ID.
+	 * @param string $fallback Fallback email if user not found.
+	 * @return string User email address.
+	 */
+	private function email_for_user( int $user_id, string $fallback = '' ): string {
+		$user = get_user_by( 'id', $user_id );
+		return $user ? (string) $user->user_email : $fallback;
+	}
+
+	/**
+	 * Reject a checkout for the level the subscriber already holds.
+	 *
+	 * Runs before anything about the buyer is written — profile, Stripe
+	 * customer, payment method — so a refused buyer is left exactly as they
+	 * were. Only a signed-in user can hold a subscription, so a guest (0)
+	 * passes straight through.
+	 *
+	 * @param int   $user_id Buyer, or 0 for a guest.
+	 * @param Level $level   Target level.
+	 * @return void
+	 * @throws OperationException When they already have it.
+	 */
+	private function assert_not_already_subscribed( int $user_id, Level $level ): void {
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( ! $subscriber || ! UpgradePathResolver::is_upgrade_candidate( $subscriber->subscription_id(), $subscriber->status() ) ) {
+			return;
+		}
+		if ( ! UpgradePathResolver::already_has_level( $subscriber->level_id(), $subscriber->status(), $level ) ) {
+			return;
+		}
+		throw new OperationException(
+			'ppaccess_already_subscribed',
+			__( 'You already have this subscription. Manage it from your account page.', 'paywallproject' ),
+			409
+		);
+	}
+
+	/**
+	 * Reject Stripe checkout for subscribers owned by WooCommerce.
+	 *
+	 * This check deliberately runs before any Stripe configuration/API call or
+	 * customer synchronization. Woo IDs and subscriptions must never enter the
+	 * Stripe checkout flow.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return void
+	 * @throws OperationException When WooCommerce owns the subscription.
+	 */
+	private function assert_checkout_allowed( int $user_id ): void {
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( ! $subscriber || 'woocommerce' !== strtolower( $subscriber->gateway() ) ) {
+			return;
+		}
+		throw new OperationException(
+			'ppaccess_external_subscription',
+			__( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 'paywallproject' ),
+			409
+		);
+	}
+
+	/**
+	 * Create or update the Stripe customer for a user.
+	 *
+	 * @param int                  $user_id      WordPress user ID.
+	 * @param string               $email        Customer email address.
+	 * @param array<string,string> $profile      User profile data.
+	 * @param array<string,string> $address      Billing address data.
+	 * @param bool                 $has_address  Whether billing address is provided.
+	 * @param array<string,string> $shipping     Shipping address data.
+	 * @param bool                 $has_shipping Whether shipping address is provided.
+	 * @param string               $tax_postal_code Card postal code used as a tax-location fallback.
+	 * @return string Stripe customer ID.
+	 * @throws OperationException When a Stripe customer cannot be created.
+	 */
+	private function sync_customer( int $user_id, string $email, array $profile, array $address, bool $has_address, array $shipping = array(), bool $has_shipping = false, string $tax_postal_code = '' ): string {
+		if ( $has_address ) {
+			update_user_meta( $user_id, '_ppaccess_address', array_filter( $address ) );
+		}
+		if ( $has_shipping ) {
+			update_user_meta( $user_id, '_ppaccess_shipping_address', array_filter( $shipping ) );
+		}
+
+		$customer_id      = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		$customer_payload = array(
+			'email'             => $email,
+			'metadata[user_id]' => $user_id,
+		);
+		$customer_name    = trim( $profile['first_name'] . ' ' . $profile['last_name'] );
+		if ( '' !== $customer_name ) {
+			$customer_payload['name'] = $customer_name;
+		}
+		if ( '' !== $profile['phone'] ) {
+			$customer_payload['phone'] = $profile['phone'];
+		}
+		if ( '' !== $profile['company'] ) {
+			$customer_payload['metadata[company]'] = $profile['company'];
+		}
+		if ( $has_address ) {
+			foreach ( array( 'line1', 'line2', 'city', 'state', 'postal_code', 'country' ) as $part ) {
+				if ( '' !== $address[ $part ] ) {
+					$customer_payload[ 'address[' . $part . ']' ] = $address[ $part ];
+				}
+			}
+		}
+		// When Stripe Tax is on but no billing ZIP was collected (e.g. a card-only
+		// level where the Payment Element gathers just the card postal code), fall
+		// back to the card's ZIP so Stripe can resolve a tax location. Without it the
+		// subscription/payment is rejected outright. Country is assumed US, matching
+		// the Stripe Card Element's US-centric ZIP field. Shipping, when present, is a
+		// sufficient location on its own, so only fill this when neither is available.
+		if ( (bool) $this->settings->get( 'stripe_tax_enabled' )
+			&& '' !== $tax_postal_code
+			&& ! $has_shipping
+			&& empty( $customer_payload['address[postal_code]'] )
+		) {
+			$customer_payload['address[postal_code]'] = $tax_postal_code;
+			if ( empty( $customer_payload['address[country]'] ) ) {
+				$customer_payload['address[country]'] = 'US';
+			}
+		}
+		if ( $has_shipping ) {
+			// Stripe rejects a shipping address that has no shipping[name], so when
+			// the customer name is empty (e.g. name fields hidden for this level)
+			// fall back to the email address rather than omitting the name.
+			$customer_name_for_shipping         = trim( $profile['first_name'] . ' ' . $profile['last_name'] );
+			$customer_payload['shipping[name]'] = '' !== $customer_name_for_shipping ? $customer_name_for_shipping : $email;
+			foreach ( array( 'line1', 'line2', 'city', 'state', 'postal_code', 'country' ) as $part ) {
+				if ( '' !== ( $shipping[ $part ] ?? '' ) ) {
+					$customer_payload[ 'shipping[address][' . $part . ']' ] = $shipping[ $part ];
+				}
+			}
+		}
+
+		if ( '' !== $customer_id ) {
+			$updated = $this->stripe->request( 'POST', 'customers/' . rawurlencode( $customer_id ), $customer_payload );
+
+			// The update result used to be discarded. When the stored customer had
+			// been deleted in Stripe the 400 went unnoticed, the dead id was
+			// returned anyway, and checkout failed several calls later with a
+			// generic "Could not start subscription" the reader could do nothing
+			// about — only an admin clearing the field by hand got them moving.
+			//
+			// A missing customer is recoverable: forget the stale id and fall
+			// through to creating a new one. Any other error aborts checkout while
+			// preserving the stored id, since a real API or validation problem must
+			// not silently orphan a live customer record.
+			if ( $this->customer_is_missing( $updated ) ) {
+				delete_user_meta( $user_id, Subscriber::META_CUSTOMER_ID );
+				// The subscription belonged to that customer, so it is gone too.
+				delete_user_meta( $user_id, Subscriber::META_SUBSCRIPTION );
+				$customer_id = '';
+			} elseif ( ! empty( $updated['error'] ) || empty( $updated['id'] ) ) {
+				// Preserve the known customer for every non-missing failure, but do
+				// not continue checkout with profile/address data Stripe rejected or
+				// never acknowledged.
+				throw new OperationException(
+					'ppaccess_customer_update_failed',
+					$this->stripe_error_message( $updated, __( 'Could not update Stripe customer.', 'paywallproject' ) ),
+					502
+				);
+			}
+		}
+
+		if ( '' === $customer_id ) {
+			$customer    = $this->stripe->request( 'POST', 'customers', $customer_payload );
+			$customer_id = (string) ( $customer['id'] ?? '' );
+			if ( ! empty( $customer['error'] ) || '' === $customer_id ) {
+				throw new OperationException( 'ppaccess_customer_failed', $this->stripe_error_message( $customer, __( 'Could not create Stripe customer.', 'paywallproject' ) ), 502 );
+			}
+			update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $customer_id );
+		}
+
+		return $customer_id;
+	}
+
+	/**
+	 * Whether a Stripe response says the customer no longer exists.
+	 *
+	 * Stripe answers a deleted or unknown customer with resource_missing. The
+	 * message check is a fallback for responses that carry the text without the
+	 * code, and is deliberately narrow: it must not match an unrelated
+	 * resource_missing for a price, coupon or payment method, or checkout would
+	 * discard a perfectly good customer record.
+	 *
+	 * @param array<string,mixed> $response Stripe API response.
+	 * @return bool
+	 */
+	private function customer_is_missing( array $response ): bool {
+		$error = $response['error'] ?? null;
+		if ( ! is_array( $error ) ) {
+			return false;
+		}
+		$code    = isset( $error['code'] ) ? (string) $error['code'] : '';
+		$param   = isset( $error['param'] ) ? (string) $error['param'] : '';
+		$message = isset( $error['message'] ) ? strtolower( (string) $error['message'] ) : '';
+
+		if ( 'resource_missing' !== $code ) {
+			return false;
+		}
+		// Confirm the missing resource is the customer itself.
+		return 'customer' === $param
+			|| ( false !== strpos( $message, 'no such customer' ) )
+			|| ( false !== strpos( $message, 'customer' ) && false !== strpos( $message, 'deleted' ) );
+	}
+
+	/**
+	 * Attach a payment method to a Stripe customer and set it as the default.
+	 *
+	 * @param string $customer_id     Stripe customer ID.
+	 * @param string $payment_method  Stripe payment method ID.
+	 * @throws OperationException When the payment method cannot be attached.
+	 */
+	private function attach_payment_method( string $customer_id, string $payment_method ): void {
+		$attached = $this->stripe->request(
+			'POST',
+			'payment_methods/' . rawurlencode( $payment_method ) . '/attach',
+			array( 'customer' => $customer_id )
+		);
+		if ( ! empty( $attached['error'] ) ) {
+			throw new OperationException( 'ppaccess_attach_failed', $this->stripe_error_message( $attached, __( 'Could not attach payment method.', 'paywallproject' ) ), 502 );
+		}
+		$this->stripe->request(
+			'POST',
+			'customers/' . rawurlencode( $customer_id ),
+			array( 'invoice_settings[default_payment_method]' => $payment_method )
+		);
+	}
+
+	/**
+	 * Create a one-time Stripe PaymentIntent and finalize it if it succeeds immediately.
+	 *
+	 * @param int                      $user_id        WordPress user ID.
+	 * @param Level                    $level          Subscription level.
+	 * @param array<string,mixed>|null $coupon         Optional validated coupon data.
+	 * @param string                   $customer_id    Stripe customer ID.
+	 * @param string                   $payment_method Stripe payment method ID.
+	 * @param int                      $source_post_id Source article post ID.
+	 * @param string                   $card_postal_code Card billing postal code.
+	 * @param float|null               $custom_amount  Buyer-entered amount (donation levels).
+	 * @return array<string,mixed> Response with status and intent details.
+	 * @throws OperationException When payment cannot be created or processed.
+	 */
+	private function create_one_time_intent( int $user_id, Level $level, ?array $coupon, string $customer_id, string $payment_method, int $source_post_id, string $card_postal_code = '', ?float $custom_amount = null ): array {
+		try {
+			$base_amount = $level->resolve_amount_cents( $custom_amount );
+			$amount      = $this->subscriptions->discounted_amount_cents( $coupon, $base_amount, (string) $level->currency );
+		} catch ( RuntimeException $e ) {
+			throw new OperationException( 'ppaccess_invalid_coupon', $e->getMessage(), 400, array(), $e );
+		}
+
+		$currency = strtolower( (string) $level->currency );
+		$metadata = array(
+			'user_id'  => $user_id,
+			'level_id' => $level->id,
+			'type'     => 'one_time',
+		);
+		if ( $source_post_id > 0 ) {
+			$metadata['source_post_id'] = $source_post_id;
+		}
+		if ( is_array( $coupon ) ) {
+			$metadata['coupon_id']   = (int) $coupon['id'];
+			$metadata['coupon_code'] = (string) $coupon['code'];
+		}
+
+		if ( $amount <= 0 ) {
+			$this->finalize_one_time(
+				$user_id,
+				$level,
+				array(
+					'id'       => '',
+					'amount'   => 0,
+					'currency' => $currency,
+					'metadata' => $metadata,
+				),
+				$customer_id
+			);
+
+			return $this->with_login_token(
+				array(
+					'status'            => 'succeeded',
+					'payment_intent_id' => '',
+				),
+				$user_id
+			);
+		}
+
+		$body = array(
+			'amount'                                     => $amount,
+			'currency'                                   => $currency,
+			'customer'                                   => $customer_id,
+			'payment_method'                             => $payment_method,
+			'confirm'                                    => 'true',
+			'off_session'                                => 'false',
+			'description'                                => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+			'metadata[user_id]'                          => $metadata['user_id'],
+			'metadata[level_id]'                         => $metadata['level_id'],
+			'metadata[type]'                             => $metadata['type'],
+			'automatic_payment_methods[enabled]'         => 'true',
+			'automatic_payment_methods[allow_redirects]' => 'never',
+		);
+		if ( $source_post_id > 0 ) {
+			$body['metadata[source_post_id]'] = $source_post_id;
+		}
+		if ( is_array( $coupon ) ) {
+			$body['metadata[coupon_id]']   = $metadata['coupon_id'];
+			$body['metadata[coupon_code]'] = $metadata['coupon_code'];
+		}
+
+		if ( $this->level_is_taxable( $level ) && '' !== $card_postal_code ) {
+			$body['automatic_tax[enabled]']         = 'true';
+			$body['shipping[name]']                 = 'Customer';
+			$body['shipping[address][postal_code]'] = $card_postal_code;
+			$body['shipping[address][country]']     = 'US';
+		}
+
+		$payment_intent = $this->stripe->request( 'POST', 'payment_intents', $body );
+		if ( ! empty( $payment_intent['error'] ) ) {
+			$this->throw_if_tax_location_error( $payment_intent );
+			throw new OperationException( 'ppaccess_payment_failed', $this->stripe_error_message( $payment_intent, __( 'Could not charge card.', 'paywallproject' ) ), 502 );
+		}
+
+		$status = (string) ( $payment_intent['status'] ?? '' );
+		if ( 'succeeded' === $status ) {
+			$this->finalize_one_time( $user_id, $level, $payment_intent, $customer_id );
+			return $this->with_login_token(
+				array(
+					'status'            => 'succeeded',
+					'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ),
+				),
+				$user_id
+			);
+		}
+		if ( in_array( $status, array( 'requires_action', 'requires_confirmation' ), true ) && ! empty( $payment_intent['client_secret'] ) ) {
+			return array(
+				'status'            => 'requires_action',
+				'client_secret'     => (string) $payment_intent['client_secret'],
+				'intent_type'       => 'payment_intent',
+				'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ),
+			);
+		}
+
+		throw new OperationException( 'ppaccess_payment_failed', __( 'Payment did not complete.', 'paywallproject' ), 502 );
+	}
+
+	/**
+	 * Create a recurring Stripe Subscription and finalize it if immediately active.
+	 *
+	 * @param int                      $user_id              WordPress user ID.
+	 * @param Level                    $level                Subscription level.
+	 * @param array<string,mixed>|null $coupon               Optional validated coupon data.
+	 * @param string                   $customer_id          Stripe customer ID.
+	 * @param string                   $payment_method       Stripe payment method ID.
+	 * @param int                      $source_post_id       Source article post ID.
+	 * @param string                   $shipping_postal_code Shipping postal code for surcharge check.
+	 * @param float|null               $custom_amount        Buyer-entered amount for pay-what-you-want levels.
+	 * @return array<string,mixed> Response with status and subscription details.
+	 * @throws OperationException When the Stripe subscription cannot be created.
+	 */
+	private function create_recurring_subscription( int $user_id, Level $level, ?array $coupon, string $customer_id, string $payment_method, int $source_post_id, string $shipping_postal_code = '', ?float $custom_amount = null ): array {
+		$surcharge_price_id = '';
+		if ( '' !== $shipping_postal_code && $this->surcharge->applies( $level, $shipping_postal_code ) ) {
+			$surcharge_price_id = $this->surcharge->surcharge_stripe_price_id( $level );
+		}
+
+		$body = array(
+			'customer'               => $customer_id,
+			'default_payment_method' => $payment_method,
+			'payment_behavior'       => 'default_incomplete',
+			'payment_settings[save_default_payment_method]' => 'on_subscription',
+			'expand[0]'              => 'latest_invoice.payment_intent',
+			'expand[1]'              => 'pending_setup_intent',
+			'metadata[user_id]'      => $user_id,
+			'metadata[level_id]'     => $level->id,
+		);
+
+		// Pay-what-you-want recurring levels have no fixed Stripe price — bill the
+		// buyer's chosen amount via an inline recurring price_data item.
+		if ( $level->custom_amount_active() ) {
+			$body['items[0][price_data][currency]']                  = strtolower( $level->currency );
+			$body['items[0][price_data][unit_amount]']               = $level->resolve_amount_cents( $custom_amount );
+			$body['items[0][price_data][recurring][interval]']       = $level->interval;
+			$body['items[0][price_data][recurring][interval_count]'] = max( 1, $level->interval_count );
+			if ( ! empty( $level->stripe_product_id ) ) {
+				$body['items[0][price_data][product]'] = $level->stripe_product_id;
+			} else {
+				$body['items[0][price_data][product_data][name]'] = $level->name;
+			}
+		} else {
+			$body['items[0][price]'] = $level->stripe_price_id;
+		}
+		if ( $source_post_id > 0 ) {
+			$body['metadata[source_post_id]'] = $source_post_id;
+		}
+		if ( 'paid_delay' === $level->trial_type && $level->trial_period_count > 0 ) {
+			$trial_end = strtotime( '+' . $level->trial_period_count . ' ' . $level->trial_period_unit );
+			if ( $trial_end ) {
+				$body['trial_end'] = $trial_end;
+			}
+			// With trial_end Stripe creates the sub as trialing and auto-charges
+			// the upfront fee invoice using the default_payment_method.
+			// default_incomplete doesn't work here — switch to allow_incomplete
+			// so Stripe handles collection and returns status=trialing immediately.
+			$body['payment_behavior'] = 'allow_incomplete';
+			if ( $level->trial_amount > 0 ) {
+				$body['add_invoice_items[0][price_data][currency]']    = strtolower( $level->currency );
+				$body['add_invoice_items[0][price_data][unit_amount]'] = (int) round( $level->trial_amount * 100 );
+				if ( ! empty( $level->stripe_product_id ) ) {
+					$body['add_invoice_items[0][price_data][product]'] = $level->stripe_product_id;
+				}
+				$body['add_invoice_items[0][quantity]'] = 1;
+			}
+		} elseif ( $level->trial_days > 0 ) {
+			$body['trial_period_days'] = $level->trial_days;
+		}
+		if ( '' !== $surcharge_price_id ) {
+			$body['items[1][price]'] = $surcharge_price_id;
+		}
+
+		if ( is_array( $coupon ) ) {
+			try {
+				$body['discounts[0][coupon]'] = $this->subscriptions->stripe_coupon_id_for( $coupon, $level );
+			} catch ( RuntimeException $e ) {
+				throw new OperationException( 'ppaccess_coupon_stripe_failed', $e->getMessage(), 502, array(), $e );
+			}
+			$body['metadata[coupon_id]']   = (int) $coupon['id'];
+			$body['metadata[coupon_code]'] = (string) $coupon['code'];
+		}
+
+		if ( $this->level_is_taxable( $level ) ) {
+			$body['automatic_tax[enabled]'] = 'true';
+		}
+
+		$subscription = $this->stripe->request( 'POST', 'subscriptions', $body );
+		if ( ! empty( $subscription['error'] ) ) {
+			$this->throw_if_tax_location_error( $subscription );
+			throw new OperationException( 'ppaccess_subscription_failed', $this->stripe_error_message( $subscription, __( 'Could not create subscription.', 'paywallproject' ) ), 502 );
+		}
+
+		update_user_meta( $user_id, Subscriber::META_SUBSCRIPTION, (string) ( $subscription['id'] ?? '' ) );
+		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level->id );
+
+		$status              = (string) ( $subscription['status'] ?? '' );
+		$payment             = $subscription['latest_invoice']['payment_intent'] ?? null;
+		$setup_intent        = $subscription['pending_setup_intent'] ?? null;
+		$payment_status      = is_array( $payment ) ? (string) ( $payment['status'] ?? '' ) : '';
+		$setup_intent_status = is_array( $setup_intent ) ? (string) ( $setup_intent['status'] ?? '' ) : '';
+
+		if ( in_array( $status, array( 'active', 'trialing' ), true ) && ( '' === $payment_status || 'succeeded' === $payment_status ) ) {
+			$this->finalize_subscription( $user_id, $level, $subscription, $customer_id );
+			return $this->with_login_token(
+				array(
+					'status'          => 'succeeded',
+					'subscription_id' => (string) ( $subscription['id'] ?? '' ),
+				),
+				$user_id
+			);
+		}
+
+		// If the pending_setup_intent already succeeded (e.g. Payment Element confirmed it
+		// client-side before we created the subscription), treat this as complete rather than
+		// returning its client_secret for a second confirmation which would 400.
+		if ( 'succeeded' === $setup_intent_status && in_array( $status, array( 'active', 'trialing' ), true ) ) {
+			$this->finalize_subscription( $user_id, $level, $subscription, $customer_id );
+			return $this->with_login_token(
+				array(
+					'status'          => 'succeeded',
+					'subscription_id' => (string) ( $subscription['id'] ?? '' ),
+				),
+				$user_id
+			);
+		}
+
+		$client_secret = '';
+		$intent_type   = 'payment_intent';
+		if ( is_array( $payment ) && ! empty( $payment['client_secret'] ) ) {
+			$client_secret = (string) $payment['client_secret'];
+		} elseif ( is_array( $setup_intent ) && ! empty( $setup_intent['client_secret'] ) ) {
+			$client_secret = (string) $setup_intent['client_secret'];
+			$intent_type   = 'setup_intent';
+		}
+
+		if ( '' === $client_secret ) {
+			throw new OperationException( 'ppaccess_no_client_secret', __( 'Stripe did not return a client secret.', 'paywallproject' ), 502 );
+		}
+
+		$subscription_id = (string) ( $subscription['id'] ?? '' );
+		return array(
+			'status'          => 'requires_action',
+			'client_secret'   => $client_secret,
+			'intent_type'     => $intent_type,
+			'subscription_id' => $subscription_id,
+			'finalize_token'  => FinalizeToken::issue( $subscription_id, $user_id ),
+		);
+	}
+
+	/**
+	 * Activate an inline subscription locally and record the transaction.
+	 *
+	 * @param int                 $user_id      WordPress user ID.
+	 * @param Level               $level        Subscription level.
+	 * @param array<string,mixed> $subscription Stripe subscription object.
+	 * @param string              $customer_id  Stripe customer ID.
+	 */
+	private function finalize_subscription( int $user_id, Level $level, array $subscription, string $customer_id ): void {
+		$period_end    = SubscriptionPeriod::end( $subscription );
+		$expires       = $period_end > 0 ? $period_end : null;
+		$stripe_status = (string) ( $subscription['status'] ?? '' );
+		$this->subscriptions->activate(
+			$user_id,
+			$level->id,
+			$expires,
+			(string) ( $subscription['id'] ?? '' ),
+			$customer_id
+		);
+		if ( 'trialing' === $stripe_status ) {
+			$sub_obj = Subscriber::for_user( $user_id );
+			if ( $sub_obj ) {
+				$sub_obj->set_status( Subscriber::STATUS_TRIALING, 'gateway' );
+			}
+		}
+
+		$invoice = $subscription['latest_invoice'] ?? array();
+		$amount  = 0.0;
+		if ( is_array( $invoice ) ) {
+			if ( isset( $invoice['amount_paid'] ) ) {
+				$amount = (float) $invoice['amount_paid'] / 100;
+			} elseif ( isset( $invoice['total'] ) ) {
+				$amount = (float) $invoice['total'] / 100;
+			}
+		}
+		if ( 0.0 === $amount ) {
+			$amount = (float) $level->price;
+		}
+
+		$transaction_id = $this->transaction_id_from_subscription( $subscription, $invoice );
+		$recorded       = false;
+		if ( '' === $transaction_id || null === $this->transactions->find_by_gateway_txn( 'stripe', $transaction_id ) ) {
+			$metadata       = array(
+				'source'          => 'subscription',
+				'subscription_id' => (string) ( $subscription['id'] ?? '' ),
+			);
+			$source_post_id = (int) ( $subscription['metadata']['source_post_id'] ?? 0 );
+			if ( $source_post_id > 0 ) {
+				$metadata['source_post_id'] = $source_post_id;
+			}
+			$this->transactions->record(
+				array(
+					'user_id'        => $user_id,
+					'level_id'       => $level->id,
+					'gateway'        => 'stripe',
+					'gateway_txn_id' => '' !== $transaction_id ? $transaction_id : null,
+					'amount'         => $amount,
+					'currency'       => strtoupper( (string) ( is_array( $invoice ) ? ( $invoice['currency'] ?? $level->currency ) : $level->currency ) ),
+					'status'         => 'succeeded',
+					'metadata'       => $metadata,
+				)
+			);
+			$recorded = true;
+		}
+
+		if ( $recorded ) {
+			$this->subscriptions->increment_coupon_redemption_from_metadata( (array) ( $subscription['metadata'] ?? array() ) );
+		}
+
+		do_action( 'ppaccess_subscription_activated', $user_id, $level->id, $subscription );
+		$this->analytics->subscription_activated(
+			$user_id,
+			$level->id,
+			array(
+				'source'               => 'inline_subscription',
+				'subscription_id'      => (string) ( $subscription['id'] ?? '' ),
+				'transaction_recorded' => $recorded,
+				'source_post_id'       => (int) ( $subscription['metadata']['source_post_id'] ?? 0 ),
+			)
+		);
+	}
+
+	/**
+	 * Activate a one-time payment subscription locally and record the transaction.
+	 *
+	 * @param int                 $user_id        WordPress user ID.
+	 * @param Level               $level          Subscription level.
+	 * @param array<string,mixed> $payment_intent Stripe PaymentIntent object.
+	 * @param string              $customer_id    Stripe customer ID.
+	 */
+	private function finalize_one_time( int $user_id, Level $level, array $payment_intent, string $customer_id ): void {
+		$expires = null;
+		if ( (int) $level->interval_count > 0 ) {
+			$map  = array(
+				'day'   => 'day',
+				'week'  => 'week',
+				'month' => 'month',
+				'year'  => 'year',
+			);
+			$unit = $map[ $level->interval ] ?? 'month';
+			// Extend from the subscriber's existing expiry when renewing so time
+			// is added on top rather than reset from now.
+			$subscriber       = Subscriber::for_user( $user_id );
+			$base             = ( $subscriber && $subscriber->expires_at() > time() ) ? $subscriber->expires_at() : time();
+			$strtotime_result = strtotime( '+' . max( 1, (int) $level->interval_count ) . ' ' . $unit, $base );
+			$expires          = false !== $strtotime_result ? $strtotime_result : null;
+		}
+
+		$this->subscriptions->activate( $user_id, $level->id, is_int( $expires ) ? $expires : null, null, $customer_id );
+		update_user_meta( $user_id, '_ppaccess_payment_type', 'one_time' );
+
+		$amount         = isset( $payment_intent['amount'] ) ? (float) $payment_intent['amount'] / 100 : (float) $level->price;
+		$transaction_id = (string) ( $payment_intent['id'] ?? '' );
+		$recorded       = false;
+		if ( '' === $transaction_id || null === $this->transactions->find_by_gateway_txn( 'stripe', $transaction_id ) ) {
+			$metadata       = array(
+				'source'         => 'one_time',
+				'payment_intent' => $transaction_id,
+			);
+			$source_post_id = (int) ( $payment_intent['metadata']['source_post_id'] ?? 0 );
+			if ( $source_post_id > 0 ) {
+				$metadata['source_post_id'] = $source_post_id;
+			}
+			$this->transactions->record(
+				array(
+					'user_id'        => $user_id,
+					'level_id'       => $level->id,
+					'gateway'        => 'stripe',
+					'gateway_txn_id' => '' !== $transaction_id ? $transaction_id : null,
+					'amount'         => $amount,
+					'currency'       => strtoupper( (string) ( $payment_intent['currency'] ?? $level->currency ) ),
+					'status'         => 'succeeded',
+					'metadata'       => $metadata,
+				)
+			);
+			$recorded = true;
+		}
+
+		if ( $recorded ) {
+			$this->subscriptions->increment_coupon_redemption_from_metadata( (array) ( $payment_intent['metadata'] ?? array() ) );
+		}
+
+		do_action( 'ppaccess_payment_one_time_completed', $user_id, $level->id, $payment_intent );
+		$this->analytics->subscription_activated(
+			$user_id,
+			$level->id,
+			array(
+				'source'               => 'one_time',
+				'payment_intent_id'    => $transaction_id,
+				'transaction_recorded' => $recorded,
+				'source_post_id'       => (int) ( $payment_intent['metadata']['source_post_id'] ?? 0 ),
+			)
+		);
+	}
+
+	/**
+	 * Extract the transaction ID from a subscription's latest invoice.
+	 *
+	 * @param array<string,mixed> $subscription Stripe subscription object.
+	 * @param mixed               $invoice      Latest invoice (array or string).
+	 * @return string Transaction ID string.
+	 */
+	private function transaction_id_from_subscription( array $subscription, mixed $invoice ): string {
+		if ( is_array( $invoice ) && ! empty( $invoice['payment_intent'] ) ) {
+			return is_array( $invoice['payment_intent'] )
+				? (string) ( $invoice['payment_intent']['id'] ?? '' )
+				: (string) $invoice['payment_intent'];
+		}
+		if ( is_array( $invoice ) && ! empty( $invoice['id'] ) ) {
+			return (string) $invoice['id'];
+		}
+
+		return (string) ( $subscription['id'] ?? '' );
+	}
+
+	/**
+	 * Append a single-use login token to a succeeded response so the JS
+	 * redirect URL can log the user in automatically on the destination page.
+	 *
+	 * @param array<string,mixed> $response Response array to augment.
+	 * @param int                 $user_id  WordPress user ID.
+	 * @return array<string,mixed> Response with login_token added.
+	 */
+	private function with_login_token( array $response, int $user_id ): array {
+		if ( $user_id > 0 ) {
+			$token                   = RestController::create_login_token( $user_id );
+			$response['login_token'] = $token;
+		}
+		return $response;
+	}
+
+	/**
+	 * Extract a human-readable error message from a Stripe API error response.
+	 *
+	 * @param array<string,mixed> $response Stripe API response.
+	 * @param string              $fallback Fallback message if none found.
+	 * @return string Error message.
+	 */
+	private function stripe_error_message( array $response, string $fallback ): string {
+		$error = $response['error'] ?? null;
+		if ( is_array( $error ) && ! empty( $error['message'] ) ) {
+			return (string) $error['message'];
+		}
+		if ( is_string( $error ) && '' !== $error ) {
+			return $error;
+		}
+
+		return $fallback;
+	}
+
+	/**
+	 * Whether Stripe Tax should be applied to a checkout for this level.
+	 *
+	 * Requires Stripe Tax to be enabled, and excludes pay-what-you-want
+	 * (donation) levels by default: a donation has no fixed product price and is
+	 * typically a contribution rather than a taxable sale, so requiring a
+	 * tax-resolvable address would needlessly block checkout. Publishers can
+	 * override per level via the `ppaccess_level_taxable` filter.
+	 *
+	 * @param Level $level Subscription level.
+	 * @return bool
+	 */
+	private function level_is_taxable( Level $level ): bool {
+		$taxable = (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active();
+		return (bool) apply_filters( 'ppaccess_level_taxable', $taxable, $level );
+	}
+
+	/**
+	 * Translate a Stripe automatic-tax location failure into an actionable
+	 * validation error pointing at the postal-code field.
+	 *
+	 * When Stripe Tax is enabled and the customer's address cannot be resolved
+	 * to a tax jurisdiction (e.g. a nonexistent US ZIP code), Stripe rejects the
+	 * subscription/payment request outright. The generic failure message ("Could
+	 * not start subscription.") gives the customer no way to recover, so surface a
+	 * clear message asking them to correct the ZIP code instead.
+	 *
+	 * @param array<string,mixed> $response Stripe API response.
+	 * @throws OperationException When the error is a tax-location failure.
+	 */
+	private function throw_if_tax_location_error( array $response ): void {
+		$error = $response['error'] ?? null;
+		if ( ! is_array( $error ) ) {
+			return;
+		}
+
+		$code                  = isset( $error['code'] ) ? (string) $error['code'] : '';
+		$message               = isset( $error['message'] ) ? strtolower( (string) $error['message'] ) : '';
+		$is_tax_location_error = ( 'customer_tax_location_invalid' === $code )
+			|| ( false !== strpos( $message, 'tax location' ) )
+			|| ( false !== strpos( $message, 'postal code' ) && false !== strpos( $message, 'tax' ) );
+
+		if ( ! $is_tax_location_error ) {
+			return;
+		}
+
+		throw new OperationException(
+			'ppaccess_tax_location_invalid',
+			__( 'We couldn\'t calculate tax for that address. Please double-check your ZIP / postal code and country, then try again.', 'paywallproject' ),
+			400,
+			array( 'fields' => array( 'address_postal_code', 'shipping_postal_code' ) )
+		);
+	}
+}

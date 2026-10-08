@@ -1,0 +1,220 @@
+<?php
+/**
+ * Subscriber model (lightweight wrapper around WP_User + user meta).
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Domain;
+
+use WP_User;
+
+/**
+ * Subscriber model (lightweight wrapper around WP_User + user meta).
+ *
+ * @package PaywallProjectAccess
+ */
+final class Subscriber {
+
+	public const META_CUSTOMER_ID          = '_ppaccess_subscriber_id';
+	public const META_SUBSCRIPTION         = '_ppaccess_subscription_id';
+	public const META_LEVEL_ID             = '_ppaccess_level_id';
+	public const META_STATUS               = '_ppaccess_status';
+	public const META_EXPIRES              = '_ppaccess_expires';
+	public const META_PAYMENT_GATEWAY      = '_ppaccess_payment_gateway';
+	public const META_STATUS_HISTORY       = '_ppaccess_status_history';
+	public const META_METER_VIEWS          = '_ppaccess_meter_views';
+	public const META_PASSWORDLESS_TOKEN   = '_ppaccess_passwordless_token';
+	public const META_PASSWORDLESS_EXPIRES = '_ppaccess_passwordless_expires';
+	public const META_DOUBLE_OPT_IN        = '_ppaccess_double_opt_in_token';
+	public const META_RSS_TOKEN            = '_ppaccess_rss_token';
+
+	public const STATUS_ACTIVE         = 'active';
+	public const STATUS_TRIALING       = 'trialing';
+	public const STATUS_PENDING_CANCEL = 'pending_cancel';
+	public const STATUS_PAST_DUE       = 'past_due';
+	public const STATUS_CANCELED       = 'canceled';
+	public const STATUS_EXPIRED        = 'expired';
+	public const STATUS_PENDING        = 'pending_confirmation';
+
+	/**
+	 * Constructor.
+	 *
+	 * @param WP_User $user WordPress user.
+	 */
+	public function __construct( public readonly WP_User $user ) {}
+
+	/**
+	 * Get user ID.
+	 *
+	 * @return int
+	 */
+	public function id(): int {
+		return $this->user->ID;
+	}
+
+	/**
+	 * Get status.
+	 *
+	 * @return string
+	 */
+	public function status(): string {
+		$val = (string) get_user_meta( $this->id(), self::META_STATUS, true );
+		return '' !== $val ? $val : '';
+	}
+
+	/**
+	 * Get level ID.
+	 *
+	 * @return int
+	 */
+	public function level_id(): int {
+		return (int) get_user_meta( $this->id(), self::META_LEVEL_ID, true );
+	}
+
+	/**
+	 * Get expiration timestamp.
+	 *
+	 * @return int
+	 */
+	public function expires_at(): int {
+		return (int) get_user_meta( $this->id(), self::META_EXPIRES, true );
+	}
+
+	/**
+	 * Get customer ID.
+	 *
+	 * @return string
+	 */
+	public function customer_id(): string {
+		return (string) get_user_meta( $this->id(), self::META_CUSTOMER_ID, true );
+	}
+
+	/**
+	 * Get subscription ID.
+	 *
+	 * @return string
+	 */
+	public function subscription_id(): string {
+		return (string) get_user_meta( $this->id(), self::META_SUBSCRIPTION, true );
+	}
+
+	/**
+	 * Get payment gateway.
+	 *
+	 * @return string
+	 */
+	public function gateway(): string {
+		return (string) get_user_meta( $this->id(), self::META_PAYMENT_GATEWAY, true );
+	}
+
+	/**
+	 * Check if subscriber is active.
+	 *
+	 * @return bool
+	 */
+	public function is_active(): bool {
+		$status = $this->status();
+		if ( '' === $status ) {
+			return false;
+		}
+		if ( in_array( $status, array( self::STATUS_ACTIVE, self::STATUS_TRIALING, self::STATUS_PENDING_CANCEL ), true ) ) {
+			$expires = $this->expires_at();
+			if ( 0 === $expires ) {
+				return true;
+			}
+			return $expires > time();
+		}
+		// Canceled accounts with a future expiration date (e.g., manual imports)
+		// retain access until the expiration date passes.
+		if ( self::STATUS_CANCELED === $status ) {
+			$expires = $this->expires_at();
+			return $expires > time();
+		}
+		return false;
+	}
+
+	/**
+	 * Set status.
+	 *
+	 * @param string $new_status New status.
+	 * @param string $source Source of change.
+	 */
+	public function set_status( string $new_status, string $source = 'system' ): void {
+		$old = $this->status();
+
+		// A transition to the status already held is not a transition. Stripe
+		// sends customer.subscription.updated for all sorts of reasons and the
+		// webhook handler re-asserts "active" every time, so without this the
+		// status history grows an "active -> active" entry per webhook, forever,
+		// in a single user-meta row that is read and rewritten each time. Every
+		// listener on the action below already discards these; now they are not
+		// generated in the first place.
+		if ( $new_status === $old ) {
+			return;
+		}
+
+		update_user_meta( $this->id(), self::META_STATUS, $new_status );
+		$history = get_user_meta( $this->id(), self::META_STATUS_HISTORY, true );
+		if ( ! is_array( $history ) ) {
+			$history = array();
+		}
+		$history[] = array(
+			'ts'     => time(),
+			'from'   => $old,
+			'to'     => $new_status,
+			'source' => $source,
+		);
+		update_user_meta( $this->id(), self::META_STATUS_HISTORY, $history );
+
+		do_action( 'ppaccess_subscriber_status_changed', $this->id(), $new_status, $old, $source );
+	}
+
+	/**
+	 * Get status history.
+	 *
+	 * @return array
+	 */
+	public function status_history(): array {
+		$h = get_user_meta( $this->id(), self::META_STATUS_HISTORY, true );
+		return is_array( $h ) ? $h : array();
+	}
+
+	/**
+	 * Record a paid renewal in the status history.
+	 *
+	 * A renewal is not a status change, so ppaccess_subscriber_status_changed
+	 * does not fire and its Zapier, analytics and email listeners stay quiet.
+	 * Stripe retries and reorders webhook deliveries, so one entry per invoice.
+	 *
+	 * @param string $invoice_id Stripe invoice id.
+	 */
+	public function record_renewal( string $invoice_id ): void {
+		$history = $this->status_history();
+		if ( in_array( $invoice_id, array_column( $history, 'invoice' ), true ) ) {
+			return;
+		}
+		$status    = $this->status();
+		$history[] = array(
+			'ts'      => time(),
+			'from'    => $status,
+			'to'      => $status,
+			'source'  => 'renewal',
+			'invoice' => $invoice_id,
+		);
+		update_user_meta( $this->id(), self::META_STATUS_HISTORY, $history );
+	}
+
+	/**
+	 * Get subscriber for user ID.
+	 *
+	 * @param int $user_id User ID.
+	 * @return self|null
+	 */
+	public static function for_user( int $user_id ): ?self {
+		$user = get_user_by( 'id', $user_id );
+		return $user instanceof WP_User ? new self( $user ) : null;
+	}
+}

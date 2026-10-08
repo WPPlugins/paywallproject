@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 32" fill="none">
+  <!-- Icon: two squares forming P -->
+  <rect x="0" y="0" width="14" height="14" fill="white"/>
+  <rect x="14" y="14" width="14" height="14" fill="white"/>
+  <!-- Text: paywallproject -->
+  <text x="38" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif" font-size="18" font-weight="500" fill="white">paywallproject</text>
+</svg>

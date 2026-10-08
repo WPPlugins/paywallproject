@@ -1,0 +1,1384 @@
+<?php
+/**
+ * Checkout markup renderer for subscription shortcodes.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Frontend;
+
+use PaywallProjectAccess\Subscriptions\FormFields;
+use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\Settings;
+
+/**
+ * Renders checkout markup for subscription shortcodes.
+ *
+ * @package PaywallProjectAccess\Frontend
+ */
+final class CheckoutRenderer {
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Settings               $settings          Plugin settings.
+	 * @param CurrencyFormatter|null $currency_formatter Optional currency formatter.
+	 */
+	private string $prefill_coupon = '';
+
+	public function __construct(
+		private readonly Settings $settings,
+		private readonly ?CurrencyFormatter $currency_formatter = null
+	) {}
+
+	/**
+	 * Render the full-page checkout layout as a string.
+	 *
+	 * @param object $level          Subscription level object.
+	 * @param string $mode           Checkout mode ('inline' or 'redirect').
+	 * @param string $layout         Form layout ('default' or 'stepped').
+	 * @param bool   $logged_in      Whether the visitor is logged in.
+	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 * @param string $template       Checkout template name.
+	 * @return string Rendered HTML.
+	 */
+	public function render_full_page_checkout( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template = 'full_page', string $prefill_coupon = '' ): string {
+		$template_class = 'ppaccess-subscribe--template-full_page';
+		ob_start();
+		try {
+			?>
+		<section class="ppaccess-subscribe ppaccess-subscribe--layout-<?php echo esc_attr( $layout ); ?> <?php echo esc_attr( $template_class ); ?>" data-level="<?php echo esc_attr( $level->slug ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-layout="<?php echo esc_attr( $layout ); ?>" data-template="<?php echo esc_attr( $template ); ?>">
+			<div class="ppaccess-checkout-fullpage">
+				<div class="ppaccess-checkout-main">
+					<div class="ppaccess-checkout-form-wrap">
+						<h1 class="ppaccess-checkout-title"><?php echo esc_html( in_array( $template, array( 'standalone', 'standalone_full' ), true ) ? __( 'Checkout', 'paywallproject' ) : $level->name ); ?></h1>
+						<?php $this->render_subscribe_form( $level, $mode, $layout, $logged_in, $source_post_id, $prefill_coupon ); ?>
+					</div>
+				</div>
+				<aside class="ppaccess-checkout-summary" aria-label="<?php esc_attr_e( 'Order summary', 'paywallproject' ); ?>">
+					<?php $this->render_checkout_order_summary( $level ); ?>
+				</aside>
+			</div>
+		</section>
+			<?php
+		} finally {
+			$html = (string) ob_get_clean();
+		}
+		return $html;
+	}
+
+	/**
+	 * Output a complete standalone HTML document for the checkout page.
+	 *
+	 * @param object $level          Subscription level object.
+	 * @param string $mode           Checkout mode.
+	 * @param string $layout         Form layout.
+	 * @param bool   $logged_in      Whether the visitor is logged in.
+	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 * @param string $template       Checkout template name.
+	 */
+	public function render_standalone_checkout_document( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template, string $prefill_coupon = '' ): void {
+		$is_full_width = 'standalone_full' === $template;
+		$page_class    = 'ppaccess-standalone-page';
+		$body_class    = 'ppaccess-checkout-standalone-body';
+		if ( $is_full_width ) {
+			$page_class .= ' ppaccess-standalone-page--full';
+			$body_class .= ' ppaccess-checkout-standalone-full-body';
+		}
+		status_header( 200 );
+		?>
+		<!doctype html>
+		<html <?php language_attributes(); ?>>
+		<head>
+			<meta charset="<?php bloginfo( 'charset' ); ?>">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+		<?php wp_head(); ?>
+		</head>
+		<body <?php body_class( $body_class ); ?>>
+		<?php if ( function_exists( 'wp_body_open' ) ) : ?>
+				<?php wp_body_open(); ?>
+			<?php endif; ?>
+			<div class="<?php echo esc_attr( $page_class ); ?>">
+				<div class="ppaccess-standalone-left">
+					<header class="ppaccess-standalone-header">
+					<?php $this->render_standalone_brand(); ?>
+					</header>
+					<main class="ppaccess-standalone-main">
+					<?php if ( $is_full_width ) : ?>
+							<div class="ppaccess-standalone-single-column">
+								<div class="ppaccess-standalone-inline-summary">
+									<?php $this->render_checkout_order_summary( $level ); ?>
+								</div>
+								<?php $this->render_standalone_checkout_section( $level, $mode, $layout, $logged_in, $source_post_id, $template, $prefill_coupon ); ?>
+							</div>
+						<?php else : ?>
+							<?php $this->render_standalone_checkout_section( $level, $mode, $layout, $logged_in, $source_post_id, $template, $prefill_coupon ); ?>
+						<?php endif; ?>
+					</main>
+					<footer class="ppaccess-standalone-footer">
+						<span>&copy; <?php echo esc_html( trim( wp_date( 'Y' ) . ' ' . get_bloginfo( 'name' ) ) ); ?></span>
+					</footer>
+				</div>
+			<?php if ( ! $is_full_width ) : ?>
+					<aside class="ppaccess-standalone-summary" aria-label="<?php esc_attr_e( 'Order summary', 'paywallproject' ); ?>">
+						<?php $this->render_checkout_order_summary( $level ); ?>
+					</aside>
+				<?php endif; ?>
+			</div>
+		<?php wp_footer(); ?>
+		</body>
+		</html>
+		<?php
+	}
+
+	/**
+	 * Render the site logo / brand link inside the standalone checkout header.
+	 */
+	private function render_standalone_brand(): void {
+		$site_name      = trim( (string) get_bloginfo( 'name' ) );
+		$home_url       = home_url( '/' );
+		$custom_logo_id = (int) get_theme_mod( 'custom_logo' );
+		$brand_text     = '' !== $site_name ? $site_name : __( 'Home', 'paywallproject' );
+		$label          = sprintf(
+		/* translators: %s: site name */
+			__( 'Go to %s home', 'paywallproject' ),
+			$brand_text
+		);
+		?>
+		<div class="ppaccess-standalone-brand">
+			<a class="ppaccess-standalone-brand-link" href="<?php echo esc_url( $home_url ); ?>" aria-label="<?php echo esc_attr( $label ); ?>">
+			<?php if ( $custom_logo_id > 0 ) : ?>
+					<span class="ppaccess-standalone-logo">
+						<?php echo wp_get_attachment_image( $custom_logo_id, 'full', false, array( 'class' => 'ppaccess-standalone-logo-img' ) ); ?>
+					</span>
+				<?php else : ?>
+					<span class="ppaccess-standalone-site-title"><?php echo esc_html( $brand_text ); ?></span>
+				<?php endif; ?>
+			</a>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the inner checkout section used inside the standalone document.
+	 *
+	 * @param object $level          Subscription level object.
+	 * @param string $mode           Checkout mode.
+	 * @param string $layout         Form layout.
+	 * @param bool   $logged_in      Whether the visitor is logged in.
+	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 * @param string $template       Checkout template name.
+	 */
+	private function render_standalone_checkout_section( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template, string $prefill_coupon = '' ): void {
+		$template_class = 'ppaccess-subscribe--template-standalone';
+		if ( 'standalone_full' === $template ) {
+			$template_class .= ' ppaccess-subscribe--template-standalone_full';
+		}
+		?>
+		<section class="ppaccess-subscribe ppaccess-subscribe--layout-<?php echo esc_attr( $layout ); ?> <?php echo esc_attr( $template_class ); ?>" data-level="<?php echo esc_attr( $level->slug ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-layout="<?php echo esc_attr( $layout ); ?>" data-template="<?php echo esc_attr( $template ); ?>">
+			<div class="ppaccess-standalone-form-wrap">
+				<h1 class="ppaccess-checkout-title"><?php esc_html_e( 'Checkout', 'paywallproject' ); ?></h1>
+			<?php $this->render_subscribe_form( $level, $mode, $layout, $logged_in, $source_post_id, $prefill_coupon ); ?>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Render the sign-up form for a level that costs nothing.
+	 *
+	 * The same fields the level's Subscribe form is configured with, minus
+	 * everything to do with paying. It lives here rather than beside the
+	 * shortcode so that the full-page and standalone chrome can render it too:
+	 * a free plan is still a checkout as far as the reader is concerned, and
+	 * dropping them onto a bare form when every paid plan opens a designed
+	 * checkout page looks like a different site.
+	 *
+	 * @param object $level          Subscription level object.
+	 * @param bool   $logged_in      Whether the visitor is logged in.
+	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 * @return void
+	 */
+	public function render_free_signup_form( $level, bool $logged_in, int $source_post_id ): void {
+		$current_user = $logged_in ? wp_get_current_user() : null;
+
+		$ff            = (array) $level->form_fields;
+		$show_first    = FormFields::is_visible( $ff, 'first_name' );
+		$req_first     = FormFields::is_required( $ff, 'first_name' );
+		$show_last     = FormFields::is_visible( $ff, 'last_name' );
+		$req_last      = FormFields::is_required( $ff, 'last_name' );
+		$show_phone    = FormFields::is_visible( $ff, 'phone' );
+		$req_phone     = FormFields::is_required( $ff, 'phone' );
+		$show_company  = FormFields::is_visible( $ff, 'company' );
+		$req_company   = FormFields::is_required( $ff, 'company' );
+		$show_address  = FormFields::is_visible( $ff, 'address' );
+		$req_address   = FormFields::is_required( $ff, 'address' );
+		$show_shipping = FormFields::is_visible( $ff, 'shipping' );
+		$req_shipping  = FormFields::is_required( $ff, 'shipping' );
+		$has_profile   = $show_first || $show_last || $show_phone || $show_company || $show_address || $show_shipping;
+
+		// A level that names email domains is open only to those addresses, and
+		// the reader has to confirm the one they typed before it is granted.
+		$domain_required = \PaywallProjectAccess\Registration\LevelDomainPolicy::restricts( $level );
+		?>
+		<?php if ( $domain_required && ! $logged_in ) : ?>
+			<p class="ppaccess-free-intro">
+				<?php echo esc_html( \PaywallProjectAccess\Registration\LevelDomainPolicy::notice_for( $level ) ); ?>
+			</p>
+		<?php endif; ?>
+		<form id="ppaccess-claim-free" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_required ? ' data-domain-required="1"' : ''; ?>>
+			<?php if ( $source_post_id > 0 ) : ?>
+				<input type="hidden" name="source_post_id" value="<?php echo esc_attr( (string) $source_post_id ); ?>">
+			<?php endif; ?>
+		<?php if ( $logged_in && ! $has_profile ) : ?>
+				<p><?php esc_html_e( 'Click below to add this free plan to your account.', 'paywallproject' ); ?></p>
+			<?php else : ?>
+				<div class="ppaccess-form-grid">
+				<?php if ( $show_first ) : ?>
+						<div class="ppaccess-form-field">
+							<label for="ppaccess-free-first"><?php esc_html_e( 'First name', 'paywallproject' ); ?> <?php echo $req_first ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+							<input id="ppaccess-free-first" type="text" name="first_name" autocomplete="given-name" value="<?php echo esc_attr( $current_user ? $current_user->first_name : '' ); ?>" <?php echo $req_first ? 'required' : ''; ?>>
+						</div>
+					<?php endif; ?>
+				<?php if ( $show_last ) : ?>
+						<div class="ppaccess-form-field">
+							<label for="ppaccess-free-last"><?php esc_html_e( 'Last name', 'paywallproject' ); ?> <?php echo $req_last ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+							<input id="ppaccess-free-last" type="text" name="last_name" autocomplete="family-name" value="<?php echo esc_attr( $current_user ? $current_user->last_name : '' ); ?>" <?php echo $req_last ? 'required' : ''; ?>>
+						</div>
+					<?php endif; ?>
+				<?php if ( ! $logged_in ) : ?>
+						<div class="ppaccess-form-field ppaccess-full">
+							<label for="ppaccess-free-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+							<input id="ppaccess-free-email" type="email" name="email" required autocomplete="email">
+						</div>
+					<?php endif; ?>
+				<?php if ( $show_phone ) : ?>
+						<div class="ppaccess-form-field">
+							<label for="ppaccess-free-phone"><?php esc_html_e( 'Phone number', 'paywallproject' ); ?> <?php echo $req_phone ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+							<input id="ppaccess-free-phone" type="tel" name="phone" autocomplete="tel" <?php echo $req_phone ? 'required' : ''; ?>>
+						</div>
+					<?php endif; ?>
+				<?php if ( $show_company ) : ?>
+						<div class="ppaccess-form-field ppaccess-full">
+							<label for="ppaccess-free-company"><?php esc_html_e( 'Company name', 'paywallproject' ); ?> <?php echo $req_company ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+							<input id="ppaccess-free-company" type="text" name="company" autocomplete="organization" <?php echo $req_company ? 'required' : ''; ?>>
+						</div>
+					<?php endif; ?>
+				</div>
+				<?php if ( $show_address ) : ?>
+					<?php $this->render_address_fields( $req_address ); ?>
+				<?php endif; ?>
+				<?php if ( $show_shipping ) : ?>
+					<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
+				<?php endif; ?>
+			<?php endif; ?>
+			<?php do_action( 'ppaccess_captcha_fields', 'claim_free' ); ?>
+			<button type="submit" class="ppaccess-button"><?php echo $logged_in ? esc_html__( 'Activate free access', 'paywallproject' ) : esc_html__( 'Create free account', 'paywallproject' ); ?></button>
+			<?php if ( ! $logged_in ) : ?>
+				<p class="ppaccess-muted"><?php esc_html_e( 'A password will be emailed to you. You can change it after signing in.', 'paywallproject' ); ?></p>
+			<?php endif; ?>
+			<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Render the subscription form markup.
+	 *
+	 * @param object $level          Subscription level object.
+	 * @param string $mode           Checkout mode.
+	 * @param string $layout         Form layout.
+	 * @param bool   $logged_in      Whether the visitor is logged in.
+	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 */
+	public function render_subscribe_form( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $prefill_coupon = '' ): void {
+		// Nothing below this point applies to a level that costs nothing: no
+		// amount, no card, no coupon, no tax. Branching here rather than at
+		// each caller means the inline, full-page and standalone chrome all
+		// render a free plan the same way, through their own templates.
+		// Deliberately the same test the subscribe shortcode uses to decide a
+		// level is free, rather than Level::is_free(), which also requires the
+		// level to be non-recurring. A recurring level priced at zero still has
+		// nothing to charge, and the two must not disagree about which form to
+		// draw.
+		if ( $level->price <= 0 && ! $level->custom_amount_active() ) {
+			$this->render_free_signup_form( $level, $logged_in, $source_post_id );
+			return;
+		}
+
+		$this->prefill_coupon = $prefill_coupon;
+		// Donation / pay-what-you-want levels start the running total at the
+		// suggested default so coupon/tax/surcharge math has a sane base before
+		// the buyer types their own amount.
+		$initial_amount_cents = $level->custom_amount_active()
+			? $level->resolve_amount_cents( null )
+			: (int) round( $level->price * 100 );
+
+		// Marks a level that is free to some email domains, so the checkout
+		// only asks about eligibility when there is something to ask about.
+		// Without this every checkout on every site would make the call.
+		$domain_offer = ! empty( \PaywallProjectAccess\Registration\LevelDomainPolicy::domains_for( $level ) );
+		?>
+		<form id="ppaccess-subscribe-form" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_offer ? ' data-domain-offer="1"' : ''; ?>
+		<?php
+		if ( '' !== $prefill_coupon ) :
+			?>
+			data-prefill-coupon="<?php echo esc_attr( $prefill_coupon ); ?>"<?php endif; ?> data-level-id="<?php echo esc_attr( (string) $level->id ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-layout="<?php echo esc_attr( $layout ); ?>" data-element-type="<?php echo esc_attr( (string) $this->settings->get( 'stripe_element_type', 'card' ) ); ?>" data-logged-in="<?php echo $logged_in ? '1' : '0'; ?>" data-account-complete="<?php echo $logged_in ? '1' : '0'; ?>" data-amount="<?php echo esc_attr( (string) $initial_amount_cents ); ?>" data-currency="<?php echo esc_attr( strtolower( $level->currency ) ); ?>" data-recurring="<?php echo $level->recurring ? '1' : '0'; ?>" data-has-trial="<?php echo ( ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) || (int) $level->trial_days > 0 ) ? '1' : '0'; ?>" data-tax-enabled="<?php echo (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level ) ? '1' : '0'; ?>"
+			<?php
+			if ( $level->surcharge_enabled && $level->surcharge_amount_cents > 0 ) :
+				?>
+			data-surcharge-amount="<?php echo esc_attr( (string) $level->surcharge_amount_cents ); ?>" data-surcharge-postal-codes="<?php echo esc_attr( implode( ',', $level->surcharge_postal_codes ) ); ?>"<?php endif; ?> novalidate>
+		<?php if ( $source_post_id > 0 ) : ?>
+				<input type="hidden" name="source_post_id" value="<?php echo esc_attr( (string) $source_post_id ); ?>">
+			<?php endif; ?>
+
+		<?php
+		// Show a renewal notice when a logged-in non-recurring subscriber is
+		// purchasing the same (or a new) non-recurring level — time will be
+		// added on top of their existing expiry, not reset from today.
+		if ( ! $level->recurring && $logged_in ) {
+			$_subscriber = \PaywallProjectAccess\Domain\Subscriber::for_user( get_current_user_id() );
+			if ( $_subscriber && $_subscriber->is_active() && '' === $_subscriber->subscription_id() && $_subscriber->expires_at() ) {
+				$_new_base   = max( $_subscriber->expires_at(), time() );
+				$_map        = array(
+					'day'   => 'day',
+					'week'  => 'week',
+					'month' => 'month',
+					'year'  => 'year',
+				);
+				$_unit       = $_map[ $level->interval ] ?? 'month';
+				$_new_expiry = strtotime( '+' . max( 1, (int) $level->interval_count ) . ' ' . $_unit, $_new_base );
+				?>
+					<div class="ppaccess-renew-notice" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:14px;line-height:1.5">
+						<strong><?php esc_html_e( 'Renewing your subscription', 'paywallproject' ); ?></strong><br>
+					<?php
+					printf(
+						/* translators: 1: current expiry date, 2: new expiry date after renewal. */
+						esc_html__( 'Your current access expires %1$s. Completing this purchase will extend it to %2$s.', 'paywallproject' ),
+						esc_html( wp_date( get_option( 'date_format' ), $_subscriber->expires_at() ) ),
+						esc_html( wp_date( get_option( 'date_format' ), ( $_new_expiry ? $_new_expiry : $_new_base ) ) )
+					);
+					?>
+					</div>
+					<?php
+			}
+		}
+		?>
+
+		<?php $this->render_custom_amount_field( $level ); ?>
+
+			<?php if ( 'inline' === $mode ) : ?>
+				<?php if ( 'stepped' === $layout ) : ?>
+					<?php $this->render_stepped_inline_checkout( $level, $logged_in ); ?>
+				<?php else : ?>
+					<?php $this->render_default_inline_checkout( $level, $logged_in ); ?>
+				<?php endif; ?>
+			<?php else : ?>
+				<?php
+				$ff           = (array) $level->form_fields;
+				$show_address = FormFields::is_visible( $ff, 'address' );
+				$req_address  = FormFields::is_required( $ff, 'address' );
+				$show_coupon  = FormFields::is_visible( $ff, 'coupon' );
+				?>
+				<?php if ( ! $logged_in ) : ?>
+					<div class="ppaccess-form-row">
+						<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?></label>
+						<input type="email" id="ppaccess-email" name="email" required autocomplete="email">
+					</div>
+					<div class="ppaccess-form-row">
+						<label for="ppaccess-password"><?php esc_html_e( 'Password', 'paywallproject' ); ?></label>
+						<input type="password" id="ppaccess-password" name="password" required autocomplete="new-password">
+					</div>
+				<?php endif; ?>
+				<?php if ( $show_address ) : ?>
+					<?php $this->render_address_fields( $req_address ); ?>
+				<?php endif; ?>
+				<?php if ( $show_coupon ) : ?>
+					<div class="ppaccess-form-row">
+						<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
+						<input type="text" id="ppaccess-coupon" name="coupon" value="<?php echo esc_attr( $prefill_coupon ); ?>">
+					</div>
+				<?php endif; ?>
+			<?php endif; ?>
+
+			<?php if ( 'stepped' !== $layout ) : ?>
+				<?php $this->render_tos_banner( $level ); ?>
+				<?php do_action( 'ppaccess_captcha_fields', 'subscribe' ); ?>
+
+				<button type="submit" class="ppaccess-button ppaccess-subscribe-button">
+					<?php echo esc_html( $this->checkout_button_label( $level, $mode ) ); ?>
+				</button>
+			<?php endif; ?>
+			<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Resolve the effective form layout for a checkout shortcode.
+	 *
+	 * @param string $shortcode_layout Layout requested by the shortcode attribute.
+	 * @param string $level_layout     Layout set on the subscription level.
+	 * @param string $mode             Checkout mode ('inline' or 'redirect').
+	 * @return string Resolved layout slug ('default' or 'stepped').
+	 */
+	public function checkout_form_layout( string $shortcode_layout, string $level_layout, string $mode ): string {
+		if ( in_array( $shortcode_layout, array( 'default', 'stepped' ), true ) ) {
+			$layout = $shortcode_layout;
+		} elseif ( in_array( $level_layout, array( 'default', 'stepped' ), true ) ) {
+			$layout = $level_layout;
+		} else {
+			$layout = (string) $this->settings->get( 'checkout_form_layout', 'default' );
+		}
+
+		return 'inline' === $mode && 'stepped' === $layout ? 'stepped' : 'default';
+	}
+
+	/**
+	 * Resolve the effective page template for a checkout shortcode.
+	 *
+	 * @param string $shortcode_template Template requested by the shortcode attribute.
+	 * @param string $level_template     Template set on the subscription level.
+	 * @param string $mode               Checkout mode.
+	 * @return string Resolved template slug.
+	 */
+	public function checkout_page_template( string $shortcode_template, string $level_template, string $mode ): string {
+		if ( 'inline' !== $mode ) {
+			return 'default';
+		}
+		if ( in_array( $shortcode_template, array( 'default', 'full_page', 'standalone', 'standalone_full' ), true ) ) {
+			return $shortcode_template;
+		}
+		if ( in_array( $level_template, array( 'default', 'full_page', 'standalone', 'standalone_full' ), true ) ) {
+			return $level_template;
+		}
+		$template = (string) $this->settings->get( 'checkout_page_template', 'default' );
+		return in_array( $template, array( 'full_page', 'standalone', 'standalone_full' ), true ) ? $template : 'default';
+	}
+
+	/**
+	 * Get the submit-button label for the checkout form.
+	 *
+	 * @param object $level Subscription level object.
+	 * @param string $mode  Checkout mode.
+	 * @return string Translated button label.
+	 */
+	private function checkout_button_label( $level, string $mode ): string {
+		if ( 'inline' !== $mode ) {
+			return __( 'Continue to checkout', 'paywallproject' );
+		}
+
+		// Custom-amount levels have no fixed price to print on the button;
+		// recurring ones read as "Subscribe", one-time ones as "Pay".
+		if ( $level->custom_amount_active() ) {
+			return $level->recurring
+				? __( 'Subscribe', 'paywallproject' )
+				: __( 'Pay', 'paywallproject' );
+		}
+
+		return $level->recurring
+		? __( 'Subscribe', 'paywallproject' )
+		: sprintf( /* translators: %s: formatted price. */ __( 'Pay %s', 'paywallproject' ), $this->format_money( $level->price, $level->currency ) );
+	}
+
+	/**
+	 * Render the buyer-entered amount field for donation / pay-what-you-want levels.
+	 *
+	 * @param object $level Subscription level object.
+	 * @return void
+	 */
+	private function render_custom_amount_field( $level ): void {
+		if ( ! $level->custom_amount_active() ) {
+			return;
+		}
+		$min     = (float) $level->custom_amount_min;
+		$max     = (float) $level->custom_amount_max;
+		$default = (float) $level->custom_amount_default;
+		if ( $default <= 0 && $min > 0 ) {
+			$default = $min;
+		}
+
+		$hint = '';
+		if ( $min > 0 && $max > 0 ) {
+			/* translators: 1: minimum amount, 2: maximum amount. */
+			$hint = sprintf( __( 'Enter an amount between %1$s and %2$s.', 'paywallproject' ), $this->format_money( $min, $level->currency ), $this->format_money( $max, $level->currency ) );
+		} elseif ( $min > 0 ) {
+			/* translators: %s: minimum amount. */
+			$hint = sprintf( __( 'Minimum %s.', 'paywallproject' ), $this->format_money( $min, $level->currency ) );
+		} elseif ( $max > 0 ) {
+			/* translators: %s: maximum amount. */
+			$hint = sprintf( __( 'Maximum %s.', 'paywallproject' ), $this->format_money( $max, $level->currency ) );
+		}
+		?>
+		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Amount', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-grid">
+			<div class="ppaccess-form-field ppaccess-full ppaccess-custom-amount-field">
+				<label for="ppaccess-custom-amount"><?php esc_html_e( 'Choose your amount', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+				<input
+					type="number"
+					id="ppaccess-custom-amount"
+					name="custom_amount"
+					inputmode="decimal"
+					step="0.01"
+					<?php
+					if ( $min > 0 ) :
+						?>
+						min="<?php echo esc_attr( (string) $min ); ?>"<?php endif; ?>
+					<?php
+					if ( $max > 0 ) :
+						?>
+						max="<?php echo esc_attr( (string) $max ); ?>"<?php endif; ?>
+					value="<?php echo esc_attr( $default > 0 ? (string) $default : '' ); ?>"
+					required
+				>
+				<?php if ( '' !== $hint ) : ?>
+					<p class="ppaccess-field-hint"><?php echo esc_html( $hint ); ?></p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the default (single-step) inline checkout fields.
+	 *
+	 * @param object $level     Subscription level object.
+	 * @param bool   $logged_in Whether the visitor is logged in.
+	 */
+	private function render_default_inline_checkout( $level, bool $logged_in ): void {
+		$ff            = (array) $level->form_fields;
+		$show_first    = FormFields::is_visible( $ff, 'first_name' );
+		$req_first     = FormFields::is_required( $ff, 'first_name' );
+		$show_last     = FormFields::is_visible( $ff, 'last_name' );
+		$req_last      = FormFields::is_required( $ff, 'last_name' );
+		$show_phone    = FormFields::is_visible( $ff, 'phone' );
+		$req_phone     = FormFields::is_required( $ff, 'phone' );
+		$show_company  = FormFields::is_visible( $ff, 'company' );
+		$req_company   = FormFields::is_required( $ff, 'company' );
+		$show_address  = FormFields::is_visible( $ff, 'address' );
+		$req_address   = FormFields::is_required( $ff, 'address' );
+		$show_shipping = FormFields::is_visible( $ff, 'shipping' ) || ( $level->surcharge_enabled && $level->surcharge_amount_cents > 0 );
+		$req_shipping  = FormFields::is_required( $ff, 'shipping' );
+		$show_coupon   = FormFields::is_visible( $ff, 'coupon' );
+		$has_contact   = $show_first || $show_last || $show_phone || $show_company;
+		?>
+		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Contact info', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-grid">
+		<?php if ( $show_first ) : ?>
+				<div class="ppaccess-form-field">
+					<label for="ppaccess-first-name"><?php esc_html_e( 'First Name', 'paywallproject' ); ?> <?php echo $req_first ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+					<input type="text" id="ppaccess-first-name" name="first_name" autocomplete="given-name" <?php echo $req_first ? 'required' : ''; ?>>
+				</div>
+			<?php endif; ?>
+		<?php if ( $show_last ) : ?>
+				<div class="ppaccess-form-field">
+					<label for="ppaccess-last-name"><?php esc_html_e( 'Last Name', 'paywallproject' ); ?> <?php echo $req_last ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+					<input type="text" id="ppaccess-last-name" name="last_name" autocomplete="family-name" <?php echo $req_last ? 'required' : ''; ?>>
+				</div>
+			<?php endif; ?>
+			<div class="ppaccess-form-field <?php echo $has_contact ? '' : 'ppaccess-full'; ?>">
+				<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+				<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $logged_in ? 'value="' . esc_attr( wp_get_current_user()->user_email ) . '" readonly' : ''; ?>>
+			</div>
+		<?php if ( $show_phone ) : ?>
+				<div class="ppaccess-form-field">
+					<label for="ppaccess-phone"><?php esc_html_e( 'Phone Number', 'paywallproject' ); ?> <?php echo $req_phone ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+					<input type="tel" id="ppaccess-phone" name="phone" autocomplete="tel" <?php echo $req_phone ? 'required' : ''; ?>>
+				</div>
+			<?php endif; ?>
+		<?php if ( $show_company ) : ?>
+				<div class="ppaccess-form-field ppaccess-full">
+					<label for="ppaccess-company"><?php esc_html_e( 'Company Name', 'paywallproject' ); ?> <?php echo $req_company ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+					<input type="text" id="ppaccess-company" name="company" autocomplete="organization" <?php echo $req_company ? 'required' : ''; ?>>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<?php if ( $show_address ) : ?>
+			<?php $this->render_address_fields( $req_address ); ?>
+		<?php endif; ?>
+
+		<?php if ( $show_shipping ) : ?>
+			<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
+		<?php endif; ?>
+
+		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Payment info', 'paywallproject' ); ?></h3>
+		<?php $this->render_card_element(); ?>
+
+		<?php if ( $show_coupon ) : ?>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-coupon" name="coupon" value="<?php echo esc_attr( $this->prefill_coupon ); ?>">
+			</div>
+		<?php endif; ?>
+
+		<?php $this->render_order_total( $level ); ?>
+		<?php
+	}
+
+	/**
+	 * Render the stepped (multi-step) inline checkout fields.
+	 *
+	 * @param object $level     Subscription level object.
+	 * @param bool   $logged_in Whether the visitor is logged in.
+	 */
+	private function render_stepped_inline_checkout( $level, bool $logged_in ): void {
+		$current_email = $logged_in ? (string) wp_get_current_user()->user_email : '';
+		?>
+		<div class="ppaccess-checkout-steps" data-ppaccess-checkout-steps>
+			<section class="ppaccess-checkout-step <?php echo $logged_in ? 'is-complete' : 'is-active'; ?>" data-ppaccess-step="account">
+				<header class="ppaccess-checkout-step-header">
+					<span class="ppaccess-step-marker" aria-hidden="true"><?php echo $logged_in ? '✓' : '1'; ?></span>
+					<div>
+						<h3><?php esc_html_e( 'Account', 'paywallproject' ); ?></h3>
+						<p data-ppaccess-account-summary><?php echo $current_email ? esc_html( $current_email ) : esc_html__( 'Enter your email to continue.', 'paywallproject' ); ?></p>
+					</div>
+					<button type="button" class="ppaccess-step-edit" data-ppaccess-edit-step="account" hidden><?php esc_html_e( 'Edit', 'paywallproject' ); ?></button>
+				</header>
+				<div class="ppaccess-checkout-step-body">
+					<div class="ppaccess-form-grid">
+						<div class="ppaccess-form-field ppaccess-full">
+							<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+							<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $current_email ? 'value="' . esc_attr( $current_email ) . '" readonly' : ''; ?>>
+							</div>
+						<?php if ( ! $logged_in ) : ?>
+								<div class="ppaccess-form-field ppaccess-full" data-ppaccess-password-field hidden>
+									<label for="ppaccess-password"><?php esc_html_e( 'Password', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+									<input type="password" id="ppaccess-password" name="password" required autocomplete="current-password" disabled>
+									<p class="ppaccess-account-forgot" data-ppaccess-forgot hidden>
+										<button type="button" class="ppaccess-link-button" data-ppaccess-passwordless><?php esc_html_e( 'Forgot your password? Email me a sign-in link', 'paywallproject' ); ?></button>
+									</p>
+								</div>
+							<?php endif; ?>
+					</div>
+					<p class="ppaccess-account-hint" data-ppaccess-account-hint><?php esc_html_e( 'We will check whether this email already has an account.', 'paywallproject' ); ?></p>
+				<?php if ( ! $logged_in ) : ?>
+						<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-account-continue><?php esc_html_e( 'Continue', 'paywallproject' ); ?></button>
+					<?php endif; ?>
+				</div>
+			</section>
+
+			<section class="ppaccess-checkout-step <?php echo $logged_in ? 'is-active' : 'is-locked'; ?>" data-ppaccess-step="payment">
+				<header class="ppaccess-checkout-step-header">
+					<span class="ppaccess-step-marker" aria-hidden="true">2</span>
+					<div>
+						<h3><?php esc_html_e( 'Payment', 'paywallproject' ); ?></h3>
+						<p><?php esc_html_e( 'Choose a payment method.', 'paywallproject' ); ?></p>
+					</div>
+				</header>
+				<div class="ppaccess-checkout-step-body">
+					<div class="ppaccess-payment-choice">
+						<div class="ppaccess-payment-choice-top">
+							<span class="ppaccess-payment-radio" aria-hidden="true"></span>
+							<strong><?php esc_html_e( 'Credit / Debit Card', 'paywallproject' ); ?></strong>
+							<span class="ppaccess-card-badges" aria-hidden="true">
+								<span>Amex</span><span>Visa</span><span>MC</span>
+							</span>
+						</div>
+					<?php $this->render_card_element(); ?>
+					</div>
+					<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-next-step="billing"><?php esc_html_e( 'Continue', 'paywallproject' ); ?></button>
+				</div>
+			</section>
+
+			<section class="ppaccess-checkout-step is-locked" data-ppaccess-step="billing">
+				<header class="ppaccess-checkout-step-header">
+					<span class="ppaccess-step-marker" aria-hidden="true">3</span>
+					<div>
+						<h3><?php esc_html_e( 'Billing', 'paywallproject' ); ?></h3>
+						<p><?php esc_html_e( 'Add the details required for this plan.', 'paywallproject' ); ?></p>
+					</div>
+				</header>
+				<div class="ppaccess-checkout-step-body">
+				<?php $this->render_billing_fields( $level ); ?>
+					<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-next-step="review"><?php esc_html_e( 'Continue', 'paywallproject' ); ?></button>
+				</div>
+			</section>
+
+			<section class="ppaccess-checkout-step is-locked" data-ppaccess-step="review">
+				<header class="ppaccess-checkout-step-header">
+					<span class="ppaccess-step-marker" aria-hidden="true">4</span>
+					<div>
+						<h3><?php esc_html_e( 'Review', 'paywallproject' ); ?></h3>
+						<p><?php esc_html_e( 'Confirm your subscription.', 'paywallproject' ); ?></p>
+					</div>
+				</header>
+				<div class="ppaccess-checkout-step-body">
+					<div class="ppaccess-review-panel">
+						<div>
+							<span><?php esc_html_e( 'Plan', 'paywallproject' ); ?></span>
+							<strong><?php echo esc_html( $level->name ); ?></strong>
+						</div>
+						<div>
+							<span><?php esc_html_e( 'Billing', 'paywallproject' ); ?></span>
+							<strong><?php echo esc_html( $level->recurring ? sprintf( /* translators: %s: billing interval. */ __( 'Every %s', 'paywallproject' ), $level->interval ) : __( 'One time', 'paywallproject' ) ); ?></strong>
+						</div>
+					<?php if ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) : ?>
+							<div>
+								<span><?php esc_html_e( 'Due today', 'paywallproject' ); ?></span>
+								<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->trial_amount, $level->currency ) ); ?></strong>
+							</div>
+							<div>
+								<span><?php esc_html_e( 'Billing starts', 'paywallproject' ); ?></span>
+								<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s(s)', 'paywallproject' ), (int) $level->trial_period_count, esc_html( $level->trial_period_unit ) ); ?></strong>
+							</div>
+							<div style="grid-column:1/-1">
+								<div style="padding:10px 12px;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;font-size:13px;line-height:1.5">
+									<?php
+									printf(
+										/* translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit. */
+										esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s(s).', 'paywallproject' ),
+										'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
+										'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) ) . '</strong>',
+										esc_html( $level->interval ),
+										(int) $level->trial_period_count,
+										esc_html( $level->trial_period_unit )
+									);
+									?>
+								</div>
+							</div>
+						<?php else : ?>
+							<div>
+								<span><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
+								<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
+							</div>
+						<?php endif; ?>
+					</div>
+					<?php $this->render_tos_banner( $level ); ?>
+					<?php do_action( 'ppaccess_captcha_fields', 'subscribe' ); ?>
+					<button type="submit" class="ppaccess-button ppaccess-subscribe-button">
+						<?php echo esc_html( $this->checkout_button_label( $level, 'inline' ) ); ?>
+					</button>
+				</div>
+			</section>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render optional billing / contact fields inside the stepped checkout.
+	 *
+	 * @param object $level Subscription level object.
+	 */
+	private function render_billing_fields( $level ): void {
+		$ff            = (array) $level->form_fields;
+		$show_first    = FormFields::is_visible( $ff, 'first_name' );
+		$req_first     = FormFields::is_required( $ff, 'first_name' );
+		$show_last     = FormFields::is_visible( $ff, 'last_name' );
+		$req_last      = FormFields::is_required( $ff, 'last_name' );
+		$show_phone    = FormFields::is_visible( $ff, 'phone' );
+		$req_phone     = FormFields::is_required( $ff, 'phone' );
+		$show_company  = FormFields::is_visible( $ff, 'company' );
+		$req_company   = FormFields::is_required( $ff, 'company' );
+		$show_address  = FormFields::is_visible( $ff, 'address' );
+		$req_address   = FormFields::is_required( $ff, 'address' );
+		$show_shipping = FormFields::is_visible( $ff, 'shipping' ) || ( $level->surcharge_enabled && $level->surcharge_amount_cents > 0 );
+		$req_shipping  = FormFields::is_required( $ff, 'shipping' );
+		$show_coupon   = FormFields::is_visible( $ff, 'coupon' );
+		// Show minimal country + postal code when using the Payment Element with
+		// tax enabled but no other address source (billing or shipping) is collected.
+		// Shipping address is already a usable fallback for the tax estimate, so
+		// we only add this when shipping is also absent.
+		$use_payment_element = 'payment' === (string) $this->settings->get( 'stripe_element_type', 'card' );
+		// Donations / pay-what-you-want levels are non-taxable by default, so the
+		// tax address field isn't required for them (see ppaccess_level_taxable).
+		$tax_enabled         = (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level );
+		$show_tax_address    = $use_payment_element && $tax_enabled && ! $show_address && ! $show_shipping;
+		$has_fields          = $show_first || $show_last || $show_phone || $show_company || $show_address || $show_shipping || $show_coupon || $show_tax_address;
+		?>
+		<?php if ( $show_first || $show_last || $show_phone || $show_company ) : ?>
+			<div class="ppaccess-form-grid">
+				<?php if ( $show_first ) : ?>
+					<div class="ppaccess-form-field">
+						<label for="ppaccess-first-name"><?php esc_html_e( 'First Name', 'paywallproject' ); ?> <?php echo $req_first ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+						<input type="text" id="ppaccess-first-name" name="first_name" autocomplete="given-name" <?php echo $req_first ? 'required' : ''; ?>>
+					</div>
+				<?php endif; ?>
+				<?php if ( $show_last ) : ?>
+					<div class="ppaccess-form-field">
+						<label for="ppaccess-last-name"><?php esc_html_e( 'Last Name', 'paywallproject' ); ?> <?php echo $req_last ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+						<input type="text" id="ppaccess-last-name" name="last_name" autocomplete="family-name" <?php echo $req_last ? 'required' : ''; ?>>
+					</div>
+				<?php endif; ?>
+				<?php if ( $show_phone ) : ?>
+					<div class="ppaccess-form-field">
+						<label for="ppaccess-phone"><?php esc_html_e( 'Phone Number', 'paywallproject' ); ?> <?php echo $req_phone ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+						<input type="tel" id="ppaccess-phone" name="phone" autocomplete="tel" <?php echo $req_phone ? 'required' : ''; ?>>
+					</div>
+				<?php endif; ?>
+				<?php if ( $show_company ) : ?>
+					<div class="ppaccess-form-field ppaccess-full">
+						<label for="ppaccess-company"><?php esc_html_e( 'Company Name', 'paywallproject' ); ?> <?php echo $req_company ? '<span aria-hidden="true">*</span>' : ''; ?></label>
+						<input type="text" id="ppaccess-company" name="company" autocomplete="organization" <?php echo $req_company ? 'required' : ''; ?>>
+					</div>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+
+		<?php if ( $show_address ) : ?>
+			<?php $this->render_address_fields( $req_address ); ?>
+		<?php elseif ( $show_tax_address ) : ?>
+			<div class="ppaccess-form-grid">
+				<div class="ppaccess-form-field">
+					<label for="ppaccess-address-country"><?php esc_html_e( 'Country', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+					<select id="ppaccess-address-country" name="address_country" autocomplete="country" required>
+						<option value=""><?php esc_html_e( '— Select —', 'paywallproject' ); ?></option>
+						<?php foreach ( self::country_options() as $code => $label ) : ?>
+							<option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="ppaccess-form-field">
+					<label for="ppaccess-address-postal"><?php esc_html_e( 'Postal code', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+					<input type="text" id="ppaccess-address-postal" name="address_postal_code" autocomplete="postal-code" required>
+				</div>
+			</div>
+		<?php endif; ?>
+
+		<?php if ( $show_shipping ) : ?>
+			<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
+		<?php endif; ?>
+
+		<?php if ( $show_coupon ) : ?>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-coupon" name="coupon" value="<?php echo esc_attr( $this->prefill_coupon ); ?>">
+			</div>
+		<?php endif; ?>
+
+		<?php if ( ! $has_fields ) : ?>
+			<p class="ppaccess-muted"><?php esc_html_e( 'No extra billing details are required for this plan.', 'paywallproject' ); ?></p>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Render the Stripe card-element container and error placeholder.
+	 */
+	private function render_card_element(): void {
+		$element_type = (string) $this->settings->get( 'stripe_element_type', 'card' );
+		?>
+		<div class="ppaccess-form-field">
+			<?php if ( 'payment' === $element_type ) : ?>
+				<div id="ppaccess-payment-element" class="ppaccess-payment-element"></div>
+				<div id="ppaccess-card-errors" class="ppaccess-card-errors" role="alert"></div>
+			<?php else : ?>
+				<label><?php esc_html_e( 'Card details', 'paywallproject' ); ?></label>
+				<div id="ppaccess-card-element" class="ppaccess-card-element"></div>
+				<?php if ( (bool) $this->settings->get( 'stripe_tax_enabled' ) ) : ?>
+				<input type="hidden" name="card_postal_code">
+				<?php endif; ?>
+				<div id="ppaccess-card-errors" class="ppaccess-card-errors" role="alert"></div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the order-total row (or paid-delay breakdown) in the inline form.
+	 *
+	 * @param object $level Subscription level object.
+	 */
+	private function render_order_total( $level ): void {
+		?>
+		<?php if ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) : ?>
+		<div class="ppaccess-order-total">
+			<span><?php esc_html_e( 'Due today', 'paywallproject' ); ?></span>
+			<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->trial_amount, $level->currency ) ); ?></strong>
+		</div>
+		<div style="margin-top:10px;padding:10px 12px;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;font-size:13px;line-height:1.5">
+			<?php
+			printf(
+				/* translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit. */
+				esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s(s).', 'paywallproject' ),
+				'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
+				'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) ) . '</strong>',
+				esc_html( $level->interval ),
+				(int) $level->trial_period_count,
+				esc_html( $level->trial_period_unit )
+			);
+			?>
+		</div>
+		<?php else : ?>
+		<div class="ppaccess-order-total">
+			<span><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
+			<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
+		</div>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Render the TOS banner and required checkbox when the level has TOS enabled.
+	 *
+	 * @param object $level Subscription level object.
+	 */
+	private function render_tos_banner( $level ): void {
+		if ( empty( $level->tos_enabled ) || '' === trim( (string) $level->tos_text ) ) {
+			return;
+		}
+		?>
+		<div class="ppaccess-tos-banner">
+			<?php echo wp_kses_post( $level->tos_text ); ?>
+		</div>
+		<label class="ppaccess-tos-label">
+			<input type="checkbox" name="tos_accepted" class="ppaccess-tos-checkbox" required>
+			<span><?php esc_html_e( 'I agree to the terms above', 'paywallproject' ); ?></span>
+		</label>
+		<?php
+	}
+
+	/**
+	 * Render the order-summary side panel shown in full-page and standalone layouts.
+	 *
+	 * @param object $level Subscription level object.
+	 */
+	private function render_checkout_order_summary( $level ): void {
+		$items       = $this->checkout_summary_items( $level );
+		$plain_lines = $this->checkout_summary_plain( $level );
+		?>
+		<?php $summary_is_free = $level->price <= 0 && ! $level->custom_amount_active(); ?>
+		<div class="ppaccess-order-summary-panel">
+			<p class="ppaccess-order-summary-kicker"><?php esc_html_e( 'Your subscription', 'paywallproject' ); ?></p>
+			<h2><?php echo esc_html( $level->name ); ?></h2>
+			<div class="ppaccess-order-summary-line">
+				<span><?php esc_html_e( 'Due today:', 'paywallproject' ); ?></span>
+				<strong data-ppaccess-amount-due>
+					<?php
+					if ( $summary_is_free ) {
+						esc_html_e( 'Free', 'paywallproject' );
+					} else {
+						echo esc_html( ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) ? $this->format_money( $level->trial_amount, $level->currency ) : $this->format_money( $level->price, $level->currency ) );
+					}
+					?>
+				</strong>
+			</div>
+			<?php if ( ! $summary_is_free ) : ?>
+				<div class="ppaccess-order-summary-line">
+					<span><?php esc_html_e( 'Billing', 'paywallproject' ); ?></span>
+					<strong><?php echo esc_html( $this->checkout_billing_label( $level ) ); ?></strong>
+				</div>
+			<?php endif; ?>
+		<?php if ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) : ?>
+				<div class="ppaccess-order-summary-line">
+					<span><?php esc_html_e( 'Billing starts', 'paywallproject' ); ?></span>
+					<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s(s)', 'paywallproject' ), (int) $level->trial_period_count, esc_html( $level->trial_period_unit ) ); ?></strong>
+				</div>
+				<div class="ppaccess-order-summary-notice" style="margin-top:10px;padding:10px 12px;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;font-size:13px;line-height:1.5">
+					<?php
+					printf(
+						/* translators: 1: trial amount, 2: level name, 3: trial period count, 4: trial period unit, 5: subscription price and interval. */
+						esc_html__( 'You\'ll be charged %1$s today. Your %2$s subscription begins in %3$d %4$s(s) at %5$s.', 'paywallproject' ),
+						'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
+						esc_html( $level->name ),
+						(int) $level->trial_period_count,
+						esc_html( $level->trial_period_unit ),
+						'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) . '/' . $level->interval ) . '</strong>'
+					);
+					?>
+				</div>
+			<?php elseif ( (int) $level->trial_days > 0 ) : ?>
+				<div class="ppaccess-order-summary-line">
+					<span><?php esc_html_e( 'Trial', 'paywallproject' ); ?></span>
+					<strong>
+						<?php
+						printf(
+							/* translators: %d: number of trial days */
+							esc_html__( '%d days free', 'paywallproject' ),
+							(int) $level->trial_days
+						);
+						?>
+					</strong>
+				</div>
+			<?php endif; ?>
+			<?php if ( ! empty( $plain_lines ) || ! empty( $items ) ) : ?>
+				<div class="ppaccess-order-summary-includes">
+					<p><?php esc_html_e( "What's included:", 'paywallproject' ); ?></p>
+					<?php foreach ( $plain_lines as $line ) : ?>
+						<p class="ppaccess-order-summary-plain"><?php echo esc_html( $line ); ?></p>
+					<?php endforeach; ?>
+					<?php if ( ! empty( $items ) ) : ?>
+						<ul>
+							<?php foreach ( $items as $item ) : ?>
+								<li><?php echo esc_html( $item ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Build a human-readable billing-frequency label for the order summary.
+	 *
+	 * @param object $level Subscription level object.
+	 * @return string Billing label (e.g. 'Every month', 'Lifetime access').
+	 */
+	private function checkout_billing_label( $level ): string {
+		$interval = (string) ( $level->interval ? $level->interval : 'month' );
+		$count    = max( 1, (int) $level->interval_count );
+		$unit     = $interval . ( $count > 1 ? 's' : '' );
+
+		if ( $level->recurring ) {
+			return 1 === $count
+				? sprintf( /* translators: %s: billing interval. */ __( 'Every %s', 'paywallproject' ), $interval )
+				: sprintf( /* translators: 1: interval count, 2: interval unit. */ __( 'Every %1$d %2$s', 'paywallproject' ), $count, $unit );
+		}
+
+		if ( (int) $level->interval_count <= 0 ) {
+			return __( 'Lifetime access', 'paywallproject' );
+		}
+
+		return 1 === $count
+		? sprintf( /* translators: %s: access interval. */ __( 'Access for 1 %s', 'paywallproject' ), $interval )
+		: sprintf( /* translators: 1: interval count, 2: interval unit. */ __( 'Access for %1$d %2$s', 'paywallproject' ), $count, $unit );
+	}
+
+	/**
+	 * Build the list of bullet-point items shown in the order summary.
+	 *
+	 * @param object $level Subscription level object.
+	 * @return string[] Up to 5 summary items.
+	 */
+	private function checkout_summary_items( $level ): array {
+		$description = trim( wp_strip_all_tags( (string) $level->description ) );
+		if ( '' !== $description ) {
+			$lines_raw = preg_split( '/\r\n|\r|\n/', $description );
+			$lines     = ( false !== $lines_raw ) ? $lines_raw : array();
+			$all_lines = array_values( array_filter( array_map( 'trim', $lines ) ) );
+			$items     = array();
+			foreach ( $all_lines as $line ) {
+				if ( preg_match( '/^[-*]\s+(.+)/', $line, $m ) ) {
+					$items[] = $m[1];
+				}
+			}
+			return array_slice( $items, 0, 5 );
+		}
+
+		$items = array( __( 'Access to protected content included in this level.', 'paywallproject' ) );
+		if ( $level->recurring ) {
+			$items[] = __( 'Renews automatically until canceled.', 'paywallproject' );
+		} else {
+			$items[] = __( 'Access starts after checkout is complete.', 'paywallproject' );
+		}
+		return $items;
+	}
+
+	private function checkout_summary_plain( $level ): array {
+		$description = trim( wp_strip_all_tags( (string) $level->description ) );
+		if ( '' === $description ) {
+			return array();
+		}
+		$lines_raw = preg_split( '/\r\n|\r|\n/', $description );
+		$lines     = ( false !== $lines_raw ) ? $lines_raw : array();
+		$plain     = array();
+		foreach ( array_map( 'trim', $lines ) as $line ) {
+			if ( '' !== $line && ! preg_match( '/^[-*]\s+/', $line ) ) {
+				$plain[] = $line;
+			}
+		}
+		return $plain;
+	}
+
+	/**
+	 * Render billing address fields.
+	 *
+	 * @param bool $required Whether address fields are required.
+	 */
+	public function render_address_fields( bool $required = true ): void {
+		$req_attr = $required ? 'required' : '';
+		$req_mark = $required ? ' <span aria-hidden="true">*</span>' : '';
+		$uid      = 'addr';
+		?>
+		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Billing address', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-grid">
+			<div class="ppaccess-form-field ppaccess-full">
+				<label for="ppaccess-address-line1"><?php esc_html_e( 'Street address', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-address-line1" name="address_line1" autocomplete="address-line1" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+			<div class="ppaccess-form-field ppaccess-full">
+				<label for="ppaccess-address-line2"><?php esc_html_e( 'Apt, suite, unit (optional)', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-address-line2" name="address_line2" autocomplete="address-line2">
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-address-city"><?php esc_html_e( 'City', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-address-city" name="address_city" autocomplete="address-level2" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-address-country"><?php esc_html_e( 'Country', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<select id="ppaccess-address-country" name="address_country" autocomplete="country" <?php echo esc_attr( $req_attr ); ?> data-ppaccess-country="<?php echo esc_attr( $uid ); ?>">
+					<option value=""><?php esc_html_e( '— Select country —', 'paywallproject' ); ?></option>
+				<?php foreach ( self::country_options() as $code => $label ) : ?>
+						<option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="ppaccess-form-field" id="ppaccess-<?php echo esc_attr( $uid ); ?>-state-us" style="display:none">
+				<label for="ppaccess-address-state-us"><?php esc_html_e( 'State', 'paywallproject' ); ?></label>
+				<select id="ppaccess-address-state-us" name="address_state" autocomplete="address-level1" disabled>
+					<option value=""><?php esc_html_e( '— Select state —', 'paywallproject' ); ?></option>
+				<?php foreach ( self::us_state_options() as $abbr => $name ) : ?>
+						<option value="<?php echo esc_attr( $abbr ); ?>"><?php echo esc_html( $name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="ppaccess-form-field" id="ppaccess-<?php echo esc_attr( $uid ); ?>-state-other">
+				<label for="ppaccess-address-state-other"><?php esc_html_e( 'State / Province', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-address-state-other" name="address_state" autocomplete="address-level1" placeholder="<?php esc_attr_e( 'Optional', 'paywallproject' ); ?>">
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-address-postal"><?php esc_html_e( 'Postal code', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-address-postal" name="address_postal_code" autocomplete="postal-code" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+		</div>
+		<?php
+		$this->render_country_state_script( $uid );
+	}
+
+	/**
+	 * Render shipping address fields.
+	 *
+	 * @param bool   $required        Whether shipping fields are required.
+	 * @param string $default_state   Default state value.
+	 * @param string $default_country Default country code.
+	 */
+	public function render_shipping_fields( bool $required = true, string $default_state = '', string $default_country = '' ): void {
+		$req_attr       = $required ? 'required' : '';
+		$req_mark       = $required ? ' <span aria-hidden="true">*</span>' : '';
+		$uid            = 'ship';
+		$preset_country = strtoupper( $default_country );
+		$preset_state   = strtoupper( $default_state );
+		$is_us_preset   = 'US' === $preset_country;
+		?>
+		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Shipping address', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-grid">
+			<div class="ppaccess-form-field ppaccess-full">
+				<label for="ppaccess-shipping-line1"><?php esc_html_e( 'Street address', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-shipping-line1" name="shipping_line1" autocomplete="shipping address-line1" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+			<div class="ppaccess-form-field ppaccess-full">
+				<label for="ppaccess-shipping-line2"><?php esc_html_e( 'Apt, suite, unit (optional)', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-shipping-line2" name="shipping_line2" autocomplete="shipping address-line2">
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-shipping-city"><?php esc_html_e( 'City', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-shipping-city" name="shipping_city" autocomplete="shipping address-level2" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-shipping-country"><?php esc_html_e( 'Country', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<select id="ppaccess-shipping-country" name="shipping_country" autocomplete="shipping country" <?php echo esc_attr( $req_attr ); ?> data-ppaccess-country="<?php echo esc_attr( $uid ); ?>">
+					<option value=""><?php esc_html_e( '— Select country —', 'paywallproject' ); ?></option>
+				<?php foreach ( self::country_options() as $code => $label ) : ?>
+						<option value="<?php echo esc_attr( $code ); ?>"<?php selected( $code, $preset_country ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="ppaccess-form-field" id="ppaccess-<?php echo esc_attr( $uid ); ?>-state-us"<?php echo $is_us_preset ? '' : ' style="display:none"'; ?>>
+				<label for="ppaccess-shipping-state-us"><?php esc_html_e( 'State', 'paywallproject' ); ?></label>
+				<select id="ppaccess-shipping-state-us" name="shipping_state" autocomplete="shipping address-level1"<?php echo $is_us_preset ? '' : ' disabled'; ?>>
+					<option value=""><?php esc_html_e( '— Select state —', 'paywallproject' ); ?></option>
+				<?php foreach ( self::us_state_options() as $abbr => $name ) : ?>
+						<option value="<?php echo esc_attr( $abbr ); ?>"<?php selected( $abbr, $is_us_preset ? $preset_state : '' ); ?>><?php echo esc_html( $name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<div class="ppaccess-form-field" id="ppaccess-<?php echo esc_attr( $uid ); ?>-state-other"<?php echo $is_us_preset ? ' style="display:none"' : ''; ?>>
+				<label for="ppaccess-shipping-state-other"><?php esc_html_e( 'State / Province', 'paywallproject' ); ?></label>
+				<input type="text" id="ppaccess-shipping-state-other" name="shipping_state" autocomplete="shipping address-level1" placeholder="<?php esc_attr_e( 'Optional', 'paywallproject' ); ?>" value="<?php echo $is_us_preset ? '' : esc_attr( $default_state ); ?>"<?php echo $is_us_preset ? ' disabled' : ''; ?>>
+			</div>
+			<div class="ppaccess-form-field">
+				<label for="ppaccess-shipping-postal"><?php esc_html_e( 'Postal code', 'paywallproject' ); ?><?php echo wp_kses( $req_mark, array( 'span' => array( 'aria-hidden' => true ) ) ); ?></label>
+				<input type="text" id="ppaccess-shipping-postal" name="shipping_postal_code" autocomplete="shipping postal-code" <?php echo esc_attr( $req_attr ); ?>>
+			</div>
+		</div>
+		<?php
+		$this->render_country_state_script( $uid );
+	}
+
+	/**
+	 * Output inline JS that toggles the state field based on the selected country.
+	 *
+	 * @param string $uid Unique prefix used to target the correct DOM elements.
+	 */
+	private function render_country_state_script( string $uid ): void {
+		?>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+	(function () {
+		var uid = __PPACCESS_UID__;
+		var countryEl = document.querySelector('[data-ppaccess-country="' + uid + '"]');
+		if (!countryEl) { return; }
+		function toggleState() {
+			var isUs = countryEl.value === 'US';
+			var usEl    = document.getElementById('ppaccess-' + uid + '-state-us');
+			var otherEl = document.getElementById('ppaccess-' + uid + '-state-other');
+			if (!usEl || !otherEl) { return; }
+			usEl.style.display    = isUs ? '' : 'none';
+			otherEl.style.display = isUs ? 'none' : '';
+			var usSelect    = usEl.querySelector('select');
+			var otherInput  = otherEl.querySelector('input');
+			if (usSelect)   { usSelect.disabled   = !isUs; }
+			if (otherInput) { otherInput.disabled  = isUs; }
+		}
+		toggleState();
+		countryEl.addEventListener('change', toggleState);
+	}());
+	PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_UID__' => $uid,
+			)
+		);
+		?>
+		<?php
+	}
+
+	/**
+	 * Return an associative array of supported country codes and display names.
+	 *
+	 * @return array<string,string> Country-code => country-name map.
+	 */
+	public static function country_options(): array {
+		return array(
+			'US' => 'United States',
+			'CA' => 'Canada',
+			'GB' => 'United Kingdom',
+			'AU' => 'Australia',
+			'AT' => 'Austria',
+			'BE' => 'Belgium',
+			'BR' => 'Brazil',
+			'BG' => 'Bulgaria',
+			'HR' => 'Croatia',
+			'CY' => 'Cyprus',
+			'CZ' => 'Czech Republic',
+			'DK' => 'Denmark',
+			'EE' => 'Estonia',
+			'FI' => 'Finland',
+			'FR' => 'France',
+			'DE' => 'Germany',
+			'GR' => 'Greece',
+			'HK' => 'Hong Kong',
+			'HU' => 'Hungary',
+			'IN' => 'India',
+			'ID' => 'Indonesia',
+			'IE' => 'Ireland',
+			'IL' => 'Israel',
+			'IT' => 'Italy',
+			'JP' => 'Japan',
+			'LV' => 'Latvia',
+			'LT' => 'Lithuania',
+			'LU' => 'Luxembourg',
+			'MY' => 'Malaysia',
+			'MT' => 'Malta',
+			'MX' => 'Mexico',
+			'NL' => 'Netherlands',
+			'NZ' => 'New Zealand',
+			'NO' => 'Norway',
+			'PL' => 'Poland',
+			'PT' => 'Portugal',
+			'RO' => 'Romania',
+			'SG' => 'Singapore',
+			'SK' => 'Slovakia',
+			'SI' => 'Slovenia',
+			'ZA' => 'South Africa',
+			'KR' => 'South Korea',
+			'ES' => 'Spain',
+			'SE' => 'Sweden',
+			'CH' => 'Switzerland',
+			'TW' => 'Taiwan',
+			'TH' => 'Thailand',
+			'TR' => 'Turkey',
+			'AE' => 'United Arab Emirates',
+			'VN' => 'Vietnam',
+		);
+	}
+
+	/**
+	 * Return an associative array of US state abbreviations and full names.
+	 *
+	 * @return array<string,string> State-abbreviation => state-name map.
+	 */
+	public static function us_state_options(): array {
+		return array(
+			'AL' => 'Alabama',
+			'AK' => 'Alaska',
+			'AZ' => 'Arizona',
+			'AR' => 'Arkansas',
+			'CA' => 'California',
+			'CO' => 'Colorado',
+			'CT' => 'Connecticut',
+			'DE' => 'Delaware',
+			'FL' => 'Florida',
+			'GA' => 'Georgia',
+			'HI' => 'Hawaii',
+			'ID' => 'Idaho',
+			'IL' => 'Illinois',
+			'IN' => 'Indiana',
+			'IA' => 'Iowa',
+			'KS' => 'Kansas',
+			'KY' => 'Kentucky',
+			'LA' => 'Louisiana',
+			'ME' => 'Maine',
+			'MD' => 'Maryland',
+			'MA' => 'Massachusetts',
+			'MI' => 'Michigan',
+			'MN' => 'Minnesota',
+			'MS' => 'Mississippi',
+			'MO' => 'Missouri',
+			'MT' => 'Montana',
+			'NE' => 'Nebraska',
+			'NV' => 'Nevada',
+			'NH' => 'New Hampshire',
+			'NJ' => 'New Jersey',
+			'NM' => 'New Mexico',
+			'NY' => 'New York',
+			'NC' => 'North Carolina',
+			'ND' => 'North Dakota',
+			'OH' => 'Ohio',
+			'OK' => 'Oklahoma',
+			'OR' => 'Oregon',
+			'PA' => 'Pennsylvania',
+			'RI' => 'Rhode Island',
+			'SC' => 'South Carolina',
+			'SD' => 'South Dakota',
+			'TN' => 'Tennessee',
+			'TX' => 'Texas',
+			'UT' => 'Utah',
+			'VT' => 'Vermont',
+			'VA' => 'Virginia',
+			'WA' => 'Washington',
+			'WV' => 'West Virginia',
+			'WI' => 'Wisconsin',
+			'WY' => 'Wyoming',
+			'DC' => 'District of Columbia',
+			'PR' => 'Puerto Rico',
+			'GU' => 'Guam',
+			'VI' => 'U.S. Virgin Islands',
+		);
+	}
+
+	/**
+	 * Format a monetary amount using the site's currency formatter.
+	 *
+	 * @param float  $amount   Amount to format.
+	 * @param string $currency ISO currency code.
+	 * @return string Formatted money string.
+	 */
+	private function format_money( float $amount, string $currency ): string {
+		return $this->formatter()->format( $amount, $currency );
+	}
+
+	/**
+	 * Get (or lazily create) the CurrencyFormatter instance.
+	 *
+	 * @return CurrencyFormatter Currency formatter.
+	 */
+	private function formatter(): CurrencyFormatter {
+		return $this->currency_formatter ?? new CurrencyFormatter( $this->settings );
+	}
+}

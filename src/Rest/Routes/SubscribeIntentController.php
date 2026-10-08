@@ -1,0 +1,310 @@
+<?php
+/**
+ * Inline Stripe Payment Element subscribe flow.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\Rest\Routes;
+
+use PaywallProjectAccess\Rest\RestController;
+use PaywallProjectAccess\Subscriptions\FinalizeToken;
+use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
+use PaywallProjectAccess\Support\OperationException;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
+
+/**
+ * Inline Stripe Payment Element subscribe flow.
+ *
+ * @package PaywallProjectAccess
+ */
+final class SubscribeIntentController extends RestController {
+
+	/**
+	 * Register routes.
+	 *
+	 * @return void
+	 */
+	public function register_routes(): void {
+		register_rest_route(
+			$this->namespace,
+			'/public/create-subscription-intent',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create' ),
+				// Guests may start a checkout; a signed-in buyer must send a valid
+				// REST nonce so a cross-site request cannot act on their account.
+				// A checkout token from the stepped checkout is consumed in create().
+				'permission_callback' => array( $this, 'check_guest_or_nonce' ),
+				'args'                => array(
+					'level'                => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'email'                => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'first_name'           => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'last_name'            => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'phone'                => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'company'              => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_line1'        => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_line2'        => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_city'         => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_state'        => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_postal_code'  => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'address_country'      => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_line1'       => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_line2'       => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_city'        => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_state'       => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_postal_code' => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'shipping_country'     => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'card_postal_code'     => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'payment_method'       => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+					'coupon'               => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'password'             => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'source_post_id'       => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'sanitize_callback' => 'absint',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/public/finalize-subscription',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'finalize' ),
+				// Guests reach this before they have a session, so the proof of
+				// ownership is the single-use finalize token handed to the browser
+				// that created the subscription.
+				'permission_callback' => array( $this, 'can_finalize' ),
+				'args'                => array(
+					'subscription_id' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'finalize_token'  => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Allow finalizing only with the token issued for this subscription.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error True when the token matches the subscription.
+	 */
+	public function can_finalize( WP_REST_Request $request ) {
+		$user_id = FinalizeToken::user_for(
+			(string) $request->get_param( 'finalize_token' ),
+			(string) $request->get_param( 'subscription_id' )
+		);
+		if ( $user_id > 0 ) {
+			return true;
+		}
+		return new WP_Error(
+			'ppaccess_finalize_forbidden',
+			__( 'This checkout session has expired. Please sign in to see your subscription.', 'paywallproject' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
+	 * Finalize subscription.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response Response.
+	 */
+	public function finalize( WP_REST_Request $request ) {
+		/** @var SubscriptionCheckoutService $checkout */
+		$checkout = $this->container->get( SubscriptionCheckoutService::class );
+
+		try {
+			return new WP_REST_Response(
+				$checkout->finalize_inline_payment(
+					(string) $request->get_param( 'subscription_id' ),
+					(string) $request->get_param( 'finalize_token' )
+				)
+			);
+		} catch ( OperationException $e ) {
+			return $this->operation_error( $e );
+		}
+	}
+
+	/**
+	 * Create subscription intent.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response Response.
+	 */
+	public function create( WP_REST_Request $request ) {
+		// Authenticate via checkout_token if present (issued by /public/checkout-account
+		// for existing accounts going through the stepped checkout). Guests have no token
+		// and remain unauthenticated — that is fine, the checkout service handles both.
+		$token         = $request->get_header( 'X-PPAccess-Checkout-Token' );
+		$token_user_id = 0;
+		if ( $token ) {
+			$token_user_id = self::consume_checkout_token( $token );
+			if ( $token_user_id > 0 ) {
+				wp_set_current_user( $token_user_id );
+			}
+		}
+
+		/** @var SubscriptionCheckoutService $checkout */
+		$checkout = $this->container->get( SubscriptionCheckoutService::class );
+
+		try {
+			$result = $checkout->create_inline_intent(
+				array(
+					'level'                => $request->get_param( 'level' ),
+					'email'                => $request->get_param( 'email' ),
+					'first_name'           => $request->get_param( 'first_name' ),
+					'last_name'            => $request->get_param( 'last_name' ),
+					'phone'                => $request->get_param( 'phone' ),
+					'company'              => $request->get_param( 'company' ),
+					'address_line1'        => $request->get_param( 'address_line1' ),
+					'address_line2'        => $request->get_param( 'address_line2' ),
+					'address_city'         => $request->get_param( 'address_city' ),
+					'address_state'        => $request->get_param( 'address_state' ),
+					'address_postal_code'  => $request->get_param( 'address_postal_code' ),
+					'address_country'      => $request->get_param( 'address_country' ),
+					'shipping_line1'       => $request->get_param( 'shipping_line1' ),
+					'shipping_line2'       => $request->get_param( 'shipping_line2' ),
+					'shipping_city'        => $request->get_param( 'shipping_city' ),
+					'shipping_state'       => $request->get_param( 'shipping_state' ),
+					'shipping_postal_code' => $request->get_param( 'shipping_postal_code' ),
+					'shipping_country'     => $request->get_param( 'shipping_country' ),
+					'card_postal_code'     => $request->get_param( 'card_postal_code' ),
+					'payment_method'       => $request->get_param( 'payment_method' ),
+					'coupon'               => $request->get_param( 'coupon' ),
+					'custom_amount'        => $request->get_param( 'custom_amount' ),
+					'password'             => $request->get_param( 'password' ),
+					'source_post_id'       => $this->source_post_id_from_request( $request ),
+				)
+			);
+		} catch ( OperationException $e ) {
+			$result = $e;
+		}
+
+		// A card can still be declined after this request created the buyer's
+		// account (or spent their checkout token). They are not signed in yet,
+		// so hand back a fresh token to retry as that account.
+		$created_user  = $checkout->created_user_id();
+		$retry_user_id = $created_user > 0 ? $created_user : $token_user_id;
+		$retry         = array();
+		if ( $retry_user_id > 0 && ! ( is_array( $result ) && 'succeeded' === ( $result['status'] ?? '' ) ) ) {
+			$retry = array( 'retry_token' => self::create_checkout_token( $retry_user_id ) );
+		}
+
+		if ( $result instanceof OperationException ) {
+			return $this->operation_error( $result, $retry );
+		}
+		return new WP_REST_Response( array_merge( $result, $retry ) );
+	}
+
+	/**
+	 * Get source post ID from request.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return int Post ID.
+	 */
+	private function source_post_id_from_request( WP_REST_Request $request ): int {
+		$post_id = absint( $request->get_param( 'source_post_id' ) );
+		if ( $post_id <= 0 || ! get_post( $post_id ) ) {
+			return 0;
+		}
+		return $post_id;
+	}
+
+	/**
+	 * Convert operation exception to WP_Error.
+	 *
+	 * @param OperationException  $e     Exception.
+	 * @param array<string,mixed> $extra Extra error data.
+	 * @return WP_Error Error.
+	 */
+	private function operation_error( OperationException $e, array $extra = array() ): WP_Error {
+		return new WP_Error(
+			$e->operation_code(),
+			$e->getMessage(),
+			array_merge( array( 'status' => $e->status() ), $e->data(), $extra )
+		);
+	}
+}

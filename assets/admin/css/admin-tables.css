@@ -1,0 +1,94 @@
+.ppaccess-admin .wp-list-table { border: 1px solid var(--ppaccess-border); border-radius: var(--ppaccess-radius); overflow: hidden; box-shadow: var(--ppaccess-shadow); }
+.ppaccess-admin .wp-list-table thead th { background: #f9fafb; font-weight: 600; }
+.ppaccess-admin .wp-list-table tbody tr:hover { background: #f9fafb; }
+.ppaccess-admin .tablenav { padding: 8px 0; background: transparent; }
+.ppaccess-admin .subsubsub { margin: 0 0 12px; }
+.ppaccess-admin .ppaccess-status-badge {
+	display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+	font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+.ppaccess-admin .ppaccess-status-active { background: #dcfce7; color: #166534; }
+.ppaccess-admin .ppaccess-status-pending_cancel { background: #fef3c7; color: #92400e; }
+.ppaccess-admin .ppaccess-status-past_due { background: #fee2e2; color: #991b1b; }
+.ppaccess-admin .ppaccess-status-canceled, .ppaccess-admin .ppaccess-status-expired { background: #f3f4f6; color: #4b5563; }
+.ppaccess-admin .ppaccess-status-pending_confirmation { background: #e0e7ff; color: #3730a3; }
+.ppaccess-admin .ppaccess-status-succeeded { background: #dcfce7; color: #166534; }
+.ppaccess-admin .ppaccess-status-paid { background: #dcfce7; color: #166534; }
+.ppaccess-admin .ppaccess-status-free { background: #e0e7ff; color: #3730a3; }
+.ppaccess-admin .ppaccess-status-pending { background: #fef3c7; color: #92400e; }
+.ppaccess-admin .ppaccess-status-failed { background: #fee2e2; color: #991b1b; }
+.ppaccess-admin .ppaccess-status-refunded { background: #f3f4f6; color: #4b5563; }
+
+/* Transaction detail page */
+.ppaccess-admin .ppaccess-txn-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.ppaccess-admin .ppaccess-txn-hero-icon {
+	width: 52px; height: 52px; border-radius: 12px; background: #eef2ff; color: #1e2747;
+	display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+}
+.ppaccess-admin .ppaccess-txn-hero-main { flex: 1 1 240px; min-width: 0; }
+.ppaccess-admin .ppaccess-txn-hero-sub { font-size: 13px; color: var(--ppaccess-muted); margin-top: 8px; }
+.ppaccess-admin .ppaccess-txn-hero-stat { border-left: 1px solid var(--ppaccess-border); padding-left: 20px; flex: 0 0 auto; }
+.ppaccess-admin .ppaccess-txn-amount { font-size: 22px; font-weight: 700; color: var(--ppaccess-primary); }
+.ppaccess-admin .ppaccess-eyebrow {
+	font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+	color: var(--ppaccess-muted); margin-bottom: 5px;
+}
+.ppaccess-admin .ppaccess-card-title {
+	font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+	color: var(--ppaccess-muted); margin: 0 0 14px; padding-bottom: 12px;
+	border-bottom: 1px solid var(--ppaccess-border);
+}
+.ppaccess-admin .ppaccess-code-chip {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+	background: #f3f4f6; border: 1px solid var(--ppaccess-border); border-radius: 6px;
+	padding: 3px 8px; color: #374151; display: inline-block; word-break: break-all;
+}
+.ppaccess-admin .ppaccess-code-chip--lg { font-size: 13px; padding: 5px 10px; }
+.ppaccess-admin .ppaccess-spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 36px; }
+.ppaccess-admin .ppaccess-spec--full { grid-column: 1 / -1; }
+.ppaccess-admin .ppaccess-spec-label {
+	font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+	color: var(--ppaccess-muted); margin-bottom: 5px;
+}
+.ppaccess-admin .ppaccess-spec-value { font-size: 14px; color: var(--ppaccess-text); line-height: 1.5; word-break: break-word; }
+.ppaccess-admin .ppaccess-spec-value a { color: var(--ppaccess-primary-hover); text-decoration: none; }
+.ppaccess-admin .ppaccess-spec-value a:hover { text-decoration: underline; }
+.ppaccess-admin .ppaccess-addr-title {
+	font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+	color: var(--ppaccess-muted); margin: 0 0 8px;
+}
+.ppaccess-admin .ppaccess-addr { font-style: normal; font-size: 14px; line-height: 1.7; color: var(--ppaccess-text); }
+@media (max-width: 782px) {
+	.ppaccess-admin .ppaccess-txn-hero-stat { border-left: 0; padding-left: 0; }
+	.ppaccess-admin .ppaccess-spec-grid { grid-template-columns: 1fr; }
+}
+
+.ppaccess-admin .ppaccess-link-delete,
+.ppaccess-admin .button-link-delete {
+	background: transparent; border: 0; padding: 0; cursor: pointer;
+	color: #b91c1c; text-decoration: underline; font-size: inherit;
+}
+
+.ppaccess-admin .ppaccess-access-rules-table {
+	width: 100%; border-collapse: collapse; margin: 8px 0;
+	background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;
+}
+.ppaccess-admin .ppaccess-access-rules-table th,
+.ppaccess-admin .ppaccess-access-rules-table td {
+	padding: 10px 12px; text-align: left; border-bottom: 1px solid #f1f5f9;
+}
+.ppaccess-admin .ppaccess-access-rules-table th {
+	font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+	color: var(--ppaccess-muted, #64748b); background: #f8fafc;
+}
+.ppaccess-admin .ppaccess-access-rules-table tr:last-child td { border-bottom: 0; }
+.ppaccess-admin .ppaccess-access-rules-table select { width: 100%; max-width: 320px; }
+.ppaccess-admin .ppaccess-access-rules-table [data-rules-remove] {
+	font-size: 18px; line-height: 1; padding: 4px 8px;
+}
+.ppaccess-admin .ppaccess-link-delete:hover,
+.ppaccess-admin .button-link-delete:hover { color: #7f1d1d; background: transparent; }
+.ppaccess-admin .ppaccess-link-delete:focus,
+.ppaccess-admin .button-link-delete:focus { outline: 2px solid #b91c1c; outline-offset: 2px; }
+.ppaccess-admin .row-actions a, .ppaccess-admin td a { color: var(--ppaccess-primary); }
+.ppaccess-admin .ppaccess-muted { color: var(--ppaccess-muted); font-size: 12px; }

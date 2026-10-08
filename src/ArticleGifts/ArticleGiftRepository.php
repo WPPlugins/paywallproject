@@ -1,0 +1,355 @@
+<?php
+/**
+ * ArticleGiftRepository — CRUD for ppaccess_article_gifts.
+ *
+ * @package PaywallProjectAccess
+ */
+
+declare( strict_types=1 );
+
+namespace PaywallProjectAccess\ArticleGifts;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table queried through wpdb with prepared, sanitized values.
+
+use PaywallProjectAccess\Database\TableRegistry;
+
+/**
+ * Repository for single-article gift links.
+ *
+ * @package PaywallProjectAccess\ArticleGifts
+ */
+final class ArticleGiftRepository {
+
+	/** Link is created and has not been opened yet. */
+	public const STATUS_ACTIVE = 'active';
+
+	/** Link has been opened; it is spent and bound to the claiming browser. */
+	public const STATUS_REDEEMED = 'redeemed';
+
+	/** Sender or an admin invalidated the link before it was opened. */
+	public const STATUS_REVOKED = 'revoked';
+
+	/**
+	 * Get the database table name.
+	 *
+	 * @return string Table name.
+	 */
+	private function table(): string {
+		global $wpdb;
+		return $wpdb->prefix . TableRegistry::ARTICLE_GIFTS;
+	}
+
+	/**
+	 * Insert a gift link.
+	 *
+	 * @param int    $sender_user_id  Subscriber creating the gift.
+	 * @param int    $post_id         Post being gifted.
+	 * @param string $token           Opaque link token.
+	 * @param string $recipient_email Optional recipient address.
+	 * @param string $expires_at      GMT expiry datetime (Y-m-d H:i:s).
+	 * @return int Inserted row id, or 0 on failure.
+	 */
+	public function create( int $sender_user_id, int $post_id, string $token, string $recipient_email, string $expires_at ): int {
+		global $wpdb;
+		$ok = $wpdb->insert(
+			$this->table(),
+			array(
+				'sender_user_id'  => $sender_user_id,
+				'post_id'         => $post_id,
+				'token'           => $token,
+				'recipient_email' => $recipient_email,
+				'status'          => self::STATUS_ACTIVE,
+				'expires_at'      => $expires_at,
+				'created_at'      => current_time( 'mysql', true ),
+			)
+		);
+		return $ok ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Find a gift by its link token.
+	 *
+	 * @param string $token Link token.
+	 * @return array<string,mixed>|null Row or null.
+	 */
+	public function find_by_token( string $token ): ?array {
+		global $wpdb;
+		if ( '' === $token ) {
+			return null;
+		}
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE token = %s', $this->table(), $token ), ARRAY_A );
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Find a gift by id.
+	 *
+	 * @param int $id Gift id.
+	 * @return array<string,mixed>|null Row or null.
+	 */
+	public function find( int $id ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $this->table(), $id ), ARRAY_A );
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Claim an unopened gift for the browser identified by $claim_hash.
+	 *
+	 * Guarded on status = active so two simultaneous first-opens cannot both
+	 * claim the same link — the second UPDATE matches no rows and the caller
+	 * treats the gift as already spent.
+	 *
+	 * @param int    $id         Gift id.
+	 * @param string $claim_hash Hash of the claiming browser's cookie secret.
+	 * @return bool True when this call is the one that claimed the gift.
+	 */
+	public function claim( int $id, string $claim_hash ): bool {
+		global $wpdb;
+		$updated = $wpdb->update(
+			$this->table(),
+			array(
+				'status'      => self::STATUS_REDEEMED,
+				'claim_hash'  => $claim_hash,
+				'redeemed_at' => current_time( 'mysql', true ),
+			),
+			array(
+				'id'     => $id,
+				'status' => self::STATUS_ACTIVE,
+			)
+		);
+		return is_int( $updated ) && $updated > 0;
+	}
+
+	/**
+	 * Revoke an unopened gift belonging to a sender.
+	 *
+	 * Scoped to the owner and to status = active, so a subscriber can only
+	 * invalidate their own links and an already-read gift cannot be "unread".
+	 *
+	 * @param int $id             Gift id.
+	 * @param int $sender_user_id Owner user id.
+	 * @return bool True when a row was revoked.
+	 */
+	public function revoke( int $id, int $sender_user_id ): bool {
+		global $wpdb;
+		$updated = $wpdb->update(
+			$this->table(),
+			array( 'status' => self::STATUS_REVOKED ),
+			array(
+				'id'             => $id,
+				'sender_user_id' => $sender_user_id,
+				'status'         => self::STATUS_ACTIVE,
+			)
+		);
+		return is_int( $updated ) && $updated > 0;
+	}
+
+	/**
+	 * Count gifts a sender created on or after a GMT datetime.
+	 *
+	 * Revoked gifts still count: the quota limits how many links a subscriber
+	 * mints per month, otherwise create/revoke in a loop is an unlimited supply.
+	 *
+	 * @param int    $sender_user_id Owner user id.
+	 * @param string $since_gmt      Inclusive lower bound (Y-m-d H:i:s, GMT).
+	 * @return int Number of gifts created.
+	 */
+	public function count_since( int $sender_user_id, string $since_gmt ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE sender_user_id = %d AND created_at >= %s',
+				$this->table(),
+				$sender_user_id,
+				$since_gmt
+			)
+		);
+	}
+
+	/**
+	 * Aggregate gift activity for a period, as a cohort of links *created* in it.
+	 *
+	 * Anchoring on created_at rather than redeemed_at means "opened" is the share
+	 * of that period's gifts that found a reader, which is the number a publisher
+	 * actually wants — an open-rate mixing this month's opens with last month's
+	 * sends would be meaningless.
+	 *
+	 * @param string $from_gmt Inclusive start (Y-m-d H:i:s, GMT).
+	 * @param string $to_gmt   Inclusive end (Y-m-d H:i:s, GMT).
+	 * @return array{sent:int,opened:int,revoked:int,senders:int,posts:int}
+	 */
+	public function stats_between( string $from_gmt, string $to_gmt ): array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT
+					COUNT(*) AS sent,
+					SUM( CASE WHEN redeemed_at IS NOT NULL THEN 1 ELSE 0 END ) AS opened,
+					SUM( CASE WHEN status = %s THEN 1 ELSE 0 END ) AS revoked,
+					COUNT( DISTINCT sender_user_id ) AS senders,
+					COUNT( DISTINCT post_id ) AS posts
+				FROM %i
+				WHERE created_at BETWEEN %s AND %s',
+				self::STATUS_REVOKED,
+				$this->table(),
+				$from_gmt,
+				$to_gmt
+			),
+			ARRAY_A
+		);
+		return array(
+			'sent'    => (int) ( $row['sent'] ?? 0 ),
+			'opened'  => (int) ( $row['opened'] ?? 0 ),
+			'revoked' => (int) ( $row['revoked'] ?? 0 ),
+			'senders' => (int) ( $row['senders'] ?? 0 ),
+			'posts'   => (int) ( $row['posts'] ?? 0 ),
+		);
+	}
+
+	/**
+	 * The most-gifted posts in a period, with how many of those gifts were read.
+	 *
+	 * @param string $from_gmt Inclusive start (Y-m-d H:i:s, GMT).
+	 * @param string $to_gmt   Inclusive end (Y-m-d H:i:s, GMT).
+	 * @param int    $limit    Maximum rows.
+	 * @return array<int,array{post_id:int,sent:int,opened:int}>
+	 */
+	public function top_posts_between( string $from_gmt, string $to_gmt, int $limit = 10 ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT
+					post_id,
+					COUNT(*) AS sent,
+					SUM( CASE WHEN redeemed_at IS NOT NULL THEN 1 ELSE 0 END ) AS opened
+				FROM %i
+				WHERE created_at BETWEEN %s AND %s
+				GROUP BY post_id
+				ORDER BY sent DESC, opened DESC, post_id ASC
+				LIMIT %d',
+				$this->table(),
+				$from_gmt,
+				$to_gmt,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return array_map(
+			static fn( array $row ): array => array(
+				'post_id' => (int) $row['post_id'],
+				'sent'    => (int) $row['sent'],
+				'opened'  => (int) $row['opened'],
+			),
+			is_array( $rows ) ? $rows : array()
+		);
+	}
+
+	/**
+	 * Gifts a sender created on or after a GMT datetime, newest first.
+	 *
+	 * Callers pass the same lower bound the quota counts from, so the list a
+	 * subscriber sees always accounts for exactly the allowance shown above it.
+	 *
+	 * @param int    $sender_user_id Owner user id.
+	 * @param string $since_gmt      Inclusive lower bound (Y-m-d H:i:s, GMT).
+	 * @param int    $limit          Maximum rows.
+	 * @return array<int,array<string,mixed>> Gift rows.
+	 */
+	public function recent_for_sender( int $sender_user_id, string $since_gmt, int $limit = 20 ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE sender_user_id = %d AND created_at >= %s ORDER BY created_at DESC, id DESC LIMIT %d',
+				$this->table(),
+				$sender_user_id,
+				$since_gmt,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Who is sending gifts, ranked by how many they sent.
+	 *
+	 * Ranked by sends rather than opens because this answers "who is promoting
+	 * us" — whether the recipient followed through is the recipient's decision,
+	 * not a measure of the sender. Opens ride along so a sender whose links
+	 * nobody ever opens is still visible as such.
+	 *
+	 * @param string $from_gmt Inclusive lower bound (Y-m-d H:i:s, GMT).
+	 * @param string $to_gmt   Inclusive upper bound (Y-m-d H:i:s, GMT).
+	 * @param int    $limit    Maximum rows.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function top_senders_between( string $from_gmt, string $to_gmt, int $limit = 10 ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT
+					g.sender_user_id,
+					u.user_email,
+					COUNT(*) AS sent,
+					SUM( CASE WHEN g.redeemed_at IS NOT NULL THEN 1 ELSE 0 END ) AS opened,
+					SUM( CASE WHEN g.recipient_email <> '' THEN 1 ELSE 0 END ) AS addressed,
+					COUNT( DISTINCT g.post_id ) AS posts
+				FROM %i g
+				INNER JOIN %i u ON u.ID = g.sender_user_id
+				WHERE g.created_at BETWEEN %s AND %s
+				GROUP BY g.sender_user_id, u.user_email
+				ORDER BY sent DESC, opened DESC, g.sender_user_id ASC
+				LIMIT %d",
+				$this->table(),
+				$wpdb->users,
+				$from_gmt,
+				$to_gmt,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Every gift in a range, one row each, for export.
+	 *
+	 * Joined to the sender rather than returning a bare user id, because the
+	 * file is meant to be opened in a spreadsheet by someone who has no way to
+	 * look an id up.
+	 *
+	 * @param string $from_gmt Inclusive lower bound (Y-m-d H:i:s, GMT).
+	 * @param string $to_gmt   Inclusive upper bound (Y-m-d H:i:s, GMT).
+	 * @param int    $limit    Safety ceiling on rows.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function details_between( string $from_gmt, string $to_gmt, int $limit = 5000 ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT
+					g.created_at,
+					g.sender_user_id,
+					u.user_email AS sender_email,
+					u.display_name AS sender_name,
+					g.recipient_email,
+					g.post_id,
+					g.status,
+					g.redeemed_at
+				FROM %i g
+				LEFT JOIN %i u ON u.ID = g.sender_user_id
+				WHERE g.created_at BETWEEN %s AND %s
+				ORDER BY g.created_at DESC, g.id DESC
+				LIMIT %d',
+				$this->table(),
+				$wpdb->users,
+				$from_gmt,
+				$to_gmt,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+}

@@ -1,0 +1,6747 @@
+# Copyright (C) 2026 PaywallProject
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: PaywallProject 3.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paywallproject\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-09-22T10:57:18+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: paywallproject\n"
+
+#. Plugin Name of the plugin
+#. Author of the plugin
+#: paywall-project.php
+#: src/Admin/AdminMenu.php:131
+#: src/Admin/AdminMenu.php:132
+#: src/Admin/AdminShell.php:63
+#: src/Admin/AdminShell.php:78
+msgid "PaywallProject"
+msgstr ""
+
+#. Description of the plugin
+#: paywall-project.php
+msgid "All-in-one paywall and subscription plugin for news publishers and magazines."
+msgstr ""
+
+#. Author URI of the plugin
+#: paywall-project.php
+msgid "https://paywallproject.com"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:160
+#: src/Admin/AdminMenu.php:161
+msgid "Subscriber Detail"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:173
+#: src/Admin/AdminMenu.php:174
+msgid "Transaction"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:188
+#: src/Admin/AdminMenu.php:189
+msgid "Setup"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:44
+msgid "Dashboard"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:50
+msgid "Subscribers"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:56
+#: src/Groups/GroupRepository.php:31
+msgid "Group Accounts"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:62
+#: src/Admin/Pages/ToolsPage.php:85
+msgid "Levels"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:68
+#: src/Admin/CheckoutPreviewRenderer.php:128
+#: src/Admin/Pages/LevelsPage.php:449
+#: src/Admin/Pages/OnboardingPage.php:93
+#: src/Admin/Pages/OnboardingPage.php:356
+#: src/Admin/Pages/SettingsPage.php:699
+#: src/Frontend/CheckoutRenderer.php:55
+#: src/Frontend/CheckoutRenderer.php:178
+msgid "Checkout"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:74
+msgid "Restrictions"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:80
+msgid "IP Protection"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:86
+msgid "Paywall"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:92
+#: src/Admin/Pages/SubscriberDetailPage.php:328
+msgid "Transactions"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:98
+msgid "Gifts"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:104
+msgid "Coupons"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:110
+msgid "Analytics"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:116
+#: src/Admin/Pages/LevelsPage.php:748
+msgid "Emails"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:122
+msgid "Tools"
+msgstr ""
+
+#: src/Admin/AdminPageRegistry.php:128
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/AdminShell.php:59
+msgid "PaywallProject navigation"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:53
+msgid "Your Site"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:71
+msgid "Premium Membership"
+msgstr ""
+
+#. translators: 1: formatted price, 2: billing interval (e.g. month)
+#: src/Admin/CheckoutPreviewRenderer.php:80
+#, php-format
+msgid "%1$s / %2$s"
+msgstr ""
+
+#. translators: %s: billing interval (e.g. month)
+#. translators: %s: billing interval.
+#: src/Admin/CheckoutPreviewRenderer.php:87
+#: src/Frontend/CheckoutRenderer.php:600
+#: src/Frontend/CheckoutRenderer.php:902
+#, php-format
+msgid "Every %s"
+msgstr ""
+
+#. translators: 1: interval count, 2: interval unit (e.g. months)
+#. translators: 1: interval count, 2: interval unit.
+#: src/Admin/CheckoutPreviewRenderer.php:89
+#: src/Frontend/CheckoutRenderer.php:903
+#, php-format
+msgid "Every %1$d %2$s"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:91
+#: src/Frontend/CheckoutRenderer.php:907
+#: src/Frontend/GiftShortcodes.php:573
+msgid "Lifetime access"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:95
+#: src/Frontend/CheckoutRenderer.php:936
+msgid "Access to protected content included in this level."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:97
+#: src/Frontend/CheckoutRenderer.php:938
+msgid "Renews automatically until canceled."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:98
+#: src/Frontend/CheckoutRenderer.php:940
+msgid "Access starts after checkout is complete."
+msgstr ""
+
+#. translators: %s: formatted price
+#: src/Admin/CheckoutPreviewRenderer.php:119
+#: src/Admin/Pages/LevelsPage.php:258
+#: src/Admin/Pages/PaywallPage.php:180
+#: src/Frontend/CheckoutRenderer.php:361
+#: src/Frontend/CheckoutRenderer.php:366
+#: src/Frontend/SubscribeShortcode.php:121
+#: src/Setup/PageInstaller.php:47
+msgid "Subscribe"
+msgstr ""
+
+#. translators: %s: formatted price
+#. translators: %s: formatted price.
+#: src/Admin/CheckoutPreviewRenderer.php:119
+#: src/Frontend/CheckoutRenderer.php:367
+#, php-format
+msgid "Pay %s"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:147
+#: src/Admin/Pages/PaywallPage.php:466
+msgid "Live preview"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:148
+msgid "This is an approximate preview that updates as you change the options below — it may not be 100% accurate. Card fields are mocked (the real form mounts Stripe) and heading fonts come from your theme. View the checkout on your site to see exactly how it will look."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:175
+msgid "Clicking the button sends the visitor to checkout.stripe.com to complete payment, then returns them to your site."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:176
+#: src/Frontend/CheckoutRenderer.php:354
+msgid "Continue to checkout"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:181
+#: src/Frontend/CheckoutRenderer.php:451
+msgid "Contact info"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:184
+#: src/Frontend/CheckoutRenderer.php:455
+#: src/Frontend/CheckoutRenderer.php:679
+#: src/Frontend/GiftShortcodes.php:267
+#: src/Frontend/GiftShortcodes.php:283
+msgid "First Name"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:188
+#: src/Frontend/CheckoutRenderer.php:461
+#: src/Frontend/CheckoutRenderer.php:685
+#: src/Frontend/GiftShortcodes.php:271
+#: src/Frontend/GiftShortcodes.php:287
+msgid "Last Name"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:192
+#: src/Admin/ListTables/SubscribersListTable.php:51
+#: src/Admin/Pages/AnalyticsPage.php:880
+#: src/Admin/Pages/DashboardPage.php:408
+#: src/Admin/Pages/GroupAccountsPage.php:380
+#: src/Admin/Pages/LevelsPage.php:1166
+#: src/Admin/Pages/SubscriberDetailPage.php:146
+#: src/Admin/Pages/SubscribersPage.php:159
+#: src/Admin/Pages/ToolsPage.php:346
+#: src/Frontend/AccountShortcode.php:872
+#: src/Frontend/AuthShortcodes.php:33
+#: src/Frontend/CheckoutRenderer.php:271
+#: src/Frontend/CheckoutRenderer.php:466
+#: src/Frontend/CheckoutRenderer.php:527
+#: src/Frontend/GiftShortcodes.php:464
+#: src/Frontend/GroupDashboardShortcode.php:107
+#: src/Frontend/SubscribeShortcode.php:251
+msgid "Email"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:196
+#: src/Frontend/CheckoutRenderer.php:491
+#: src/Frontend/GiftShortcodes.php:321
+msgid "Payment info"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:198
+#: src/Frontend/CheckoutRenderer.php:752
+msgid "Card details"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:202
+#: src/Frontend/CheckoutRenderer.php:628
+#: src/Frontend/CheckoutRenderer.php:790
+msgid "Amount due"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:215
+#: src/Admin/Pages/SettingsPage.php:1382
+#: src/Frontend/CheckoutRenderer.php:519
+msgid "Account"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:218
+#: src/Admin/ListTables/CouponsListTable.php:185
+#: src/Admin/Pages/LevelsPage.php:178
+#: src/Frontend/CheckoutRenderer.php:522
+msgid "Edit"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:225
+#: src/Frontend/CheckoutRenderer.php:551
+msgid "Payment"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:226
+#: src/Frontend/CheckoutRenderer.php:552
+msgid "Choose a payment method."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:233
+#: src/Frontend/CheckoutRenderer.php:559
+msgid "Credit / Debit Card"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:242
+#: src/Admin/ListTables/SubscribersListTable.php:138
+#: src/Admin/Pages/OnboardingPage.php:481
+#: src/Admin/Pages/PaywallPage.php:143
+#: src/Admin/Pages/PaywallPage.php:548
+#: src/Frontend/CheckoutRenderer.php:542
+#: src/Frontend/CheckoutRenderer.php:566
+#: src/Frontend/CheckoutRenderer.php:580
+#: src/Restrictions/PaywallCardDataBuilder.php:158
+msgid "Continue"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:249
+#: src/Admin/CheckoutPreviewRenderer.php:559
+#: src/Admin/Pages/LevelsPage.php:349
+#: src/Frontend/CheckoutRenderer.php:574
+#: src/Frontend/CheckoutRenderer.php:599
+#: src/Frontend/CheckoutRenderer.php:834
+msgid "Billing"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:250
+#: src/Frontend/CheckoutRenderer.php:575
+msgid "Add the details required for this plan."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:258
+#: src/Frontend/CheckoutRenderer.php:588
+msgid "Review"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:259
+#: src/Frontend/CheckoutRenderer.php:589
+msgid "Confirm your subscription."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:479
+msgid "Card"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:480
+msgid "Apple Pay"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:481
+msgid "Cash App Pay"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:482
+msgid "Pix"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:487
+#: src/Admin/CheckoutPreviewRenderer.php:504
+msgid "Card number"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:513
+msgid "Expiration date"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:517
+msgid "Security code"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:523
+#: src/Admin/Pages/SubscriberDetailPage.php:239
+#: src/Admin/Pages/SubscriberDetailPage.php:265
+#: src/Frontend/CheckoutRenderer.php:709
+#: src/Frontend/CheckoutRenderer.php:986
+#: src/Frontend/CheckoutRenderer.php:1046
+#: src/Frontend/GiftShortcodes.php:533
+msgid "Country"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:524
+#: src/Admin/Pages/LevelsPage.php:829
+msgid "United States"
+msgstr ""
+
+#. translators: %s: site / brand name
+#: src/Admin/CheckoutPreviewRenderer.php:531
+#, php-format
+msgid "By providing your card information, you allow %s to charge your card for future payments in accordance with their terms."
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:552
+#: src/Frontend/CheckoutRenderer.php:827
+msgid "Your subscription"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:555
+#: src/Frontend/CheckoutRenderer.php:830
+msgid "Due today:"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:564
+#: src/Frontend/CheckoutRenderer.php:871
+msgid "What's included:"
+msgstr ""
+
+#: src/Admin/CheckoutPreviewRenderer.php:577
+#: src/Frontend/CheckoutRenderer.php:884
+#: src/Frontend/GiftShortcodes.php:360
+msgid "Secure checkout powered by Stripe."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdjustArticleGiftsHandler.php:48
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:28
+#: src/Admin/FormHandlers/ExportReadingHistoryHandler.php:50
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:44
+#: src/Admin/Pages/SubscriberDetailPage.php:53
+msgid "Subscriber not found."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdjustArticleGiftsHandler.php:58
+msgid "Gift usage reset. Links already sent still work."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdjustArticleGiftsHandler.php:68
+msgid "Extra gifts removed."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdjustArticleGiftsHandler.php:77
+msgid "Enter how many extra gifts to grant."
+msgstr ""
+
+#. translators: %d: number of extra gift articles granted.
+#: src/Admin/FormHandlers/AdjustArticleGiftsHandler.php:88
+#, php-format
+msgid "Granted %d extra gift for this month."
+msgid_plural "Granted %d extra gifts for this month."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/FormHandlers/AdminAddGroupMemberHandler.php:34
+#: src/Admin/FormHandlers/AdminRemoveGroupMemberHandler.php:28
+#: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:28
+#: src/Admin/FormHandlers/UpdateGroupSeatsHandler.php:31
+#: src/Admin/Pages/GroupAccountsPage.php:318
+msgid "Group not found."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdminAddGroupMemberHandler.php:44
+#: src/Frontend/GroupDashboardShortcode.php:216
+msgid "Member added successfully."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdminRemoveGroupMemberHandler.php:38
+#: src/Frontend/GroupDashboardShortcode.php:243
+msgid "Member removed."
+msgstr ""
+
+#: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:38
+#: src/Frontend/GroupDashboardShortcode.php:269
+msgid "Invitation resent."
+msgstr ""
+
+#: src/Admin/FormHandlers/BackfillGroupsHandler.php:48
+msgid "Choose a level to backfill."
+msgstr ""
+
+#. translators: 1: number of groups created, 2: number that could not be created.
+#: src/Admin/FormHandlers/BackfillGroupsHandler.php:75
+#, php-format
+msgid "Created %1$d group(s). %2$d could not be created — check the group list for gaps."
+msgstr ""
+
+#. translators: %d: number of groups created.
+#: src/Admin/FormHandlers/BackfillGroupsHandler.php:87
+#, php-format
+msgid "Created %d group."
+msgid_plural "Created %d groups."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/FormHandlers/ClearEventLogHandler.php:35
+msgid "Event log cleared."
+msgstr ""
+
+#: src/Admin/FormHandlers/ClearIpLogHandler.php:39
+msgid "IP view log cleared."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateGroupManualHandler.php:30
+msgid "Invalid owner email."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateGroupManualHandler.php:35
+msgid "No WordPress user found with that email address."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateGroupManualHandler.php:58
+msgid "Group created successfully."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:48
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:69
+#: src/ArticleGifts/ArticleGiftService.php:336
+#: src/Registration/OtpService.php:64
+#: src/Rest/Routes/PublicAuthController.php:263
+#: src/Rest/Routes/PublicAuthController.php:314
+#: src/Rest/Routes/PublicAuthController.php:358
+#: src/Subscriptions/SubscriptionCheckoutService.php:536
+#: src/Subscriptions/SubscriptionCheckoutService.php:688
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:55
+msgid "Please select a valid subscription level."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:70
+msgid "A subscriber with this email already exists. Please edit that subscriber instead."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:137
+msgid "Existing WordPress user found — the subscription was added to their account."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:138
+msgid "Subscriber created successfully."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberHandler.php:165
+msgid "Your subscription account has been created"
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:33
+msgid "No Stripe customer ID on this subscriber."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:47
+msgid "The selected level has no Stripe price ID configured."
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:53
+#: src/Subscriptions/GiftCheckoutService.php:96
+#: src/Subscriptions/SubscriptionCheckoutService.php:334
+msgid "Stripe is not configured."
+msgstr ""
+
+#. translators: %s: Stripe error message.
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:61
+#, php-format
+msgid "Failed to create Stripe subscription: %s"
+msgstr ""
+
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:66
+msgid "Stripe subscription created but no ID was returned. Please check Stripe dashboard."
+msgstr ""
+
+#. translators: %s: Stripe subscription ID.
+#: src/Admin/FormHandlers/CreateSubscriberSubscriptionHandler.php:78
+#, php-format
+msgid "New Stripe subscription created successfully (%s). Subscriber is now active."
+msgstr ""
+
+#: src/Admin/FormHandlers/DeleteCouponHandler.php:41
+msgid "Coupon deleted."
+msgstr ""
+
+#: src/Admin/FormHandlers/DeleteIpExceptionHandler.php:44
+msgid "IP exception deleted."
+msgstr ""
+
+#: src/Admin/FormHandlers/DeleteLevelHandler.php:44
+msgid "Level deleted."
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:69
+#: src/Admin/Pages/AnalyticsPage.php:779
+msgid "Sent"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:70
+msgid "Sender"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:71
+msgid "Sender name"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:72
+#: src/Frontend/GiftShortcodes.php:275
+msgid "Recipient email"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:73
+#: src/Admin/Pages/AnalyticsPage.php:404
+#: src/Admin/Pages/DashboardPage.php:382
+#: src/Admin/Pages/SubscriberDetailPage.php:437
+#: src/Admin/Pages/SubscriberDetailPage.php:535
+#: src/Insights/ReadingHistoryPrivacy.php:107
+msgid "Article"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:74
+msgid "Article URL"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:75
+#: src/Admin/ListTables/CouponsListTable.php:63
+#: src/Admin/ListTables/SubscribersListTable.php:54
+#: src/Admin/ListTables/TransactionsListTable.php:62
+#: src/Admin/Pages/GiftsPage.php:64
+#: src/Admin/Pages/GiftsPage.php:85
+#: src/Admin/Pages/GroupAccountsPage.php:383
+#: src/Admin/Pages/SubscriberDetailPage.php:118
+#: src/Admin/Pages/SubscriberDetailPage.php:161
+#: src/Admin/Pages/SubscriberDetailPage.php:338
+#: src/Admin/Pages/SubscriberDetailPage.php:537
+#: src/Admin/Pages/SubscribersPage.php:185
+#: src/Admin/Pages/ToolsPage.php:93
+#: src/Admin/Pages/TransactionDetailPage.php:114
+#: src/Frontend/AccountShortcode.php:873
+#: src/Frontend/GroupDashboardShortcode.php:108
+msgid "Status"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:76
+#: src/Admin/Pages/AnalyticsPage.php:730
+#: src/Admin/Pages/AnalyticsPage.php:780
+#: src/Admin/Pages/DashboardPage.php:249
+msgid "Opened"
+msgstr ""
+
+#: src/Admin/FormHandlers/ExportSubscribersHandler.php:51
+msgid "The selected filter preset no longer exists. Reload the Tools page and try again."
+msgstr ""
+
+#: src/Admin/FormHandlers/FormHandler.php:49
+msgid "You do not have permission to perform this action."
+msgstr ""
+
+#: src/Admin/FormHandlers/ImportSubscribersHandler.php:41
+msgid "No file uploaded."
+msgstr ""
+
+#. translators: %d = count
+#: src/Admin/FormHandlers/ImportSubscribersHandler.php:129
+#, php-format
+msgid "Imported %d rows."
+msgstr ""
+
+#: src/Admin/FormHandlers/LevelPresetsHandler.php:64
+msgid "Could not save the preset. Check the name, select at least one level, and note the preset limit."
+msgstr ""
+
+#: src/Admin/FormHandlers/MigrationBatchHandler.php:52
+#: src/Admin/FormHandlers/MigrationImportHandler.php:44
+msgid "The Leaky Paywall migrator is disabled. Enable it under Settings → Advanced."
+msgstr ""
+
+#: src/Admin/FormHandlers/MigrationImportHandler.php:47
+msgid "Please use the migration tool on the Tools page."
+msgstr ""
+
+#: src/Admin/FormHandlers/OnboardingStepHandler.php:102
+#: src/Admin/Pages/OnboardingPage.php:220
+msgid "Digital subscription"
+msgstr ""
+
+#: src/Admin/FormHandlers/ReconcileStripeHandler.php:81
+msgid "Stripe reconciliation is disabled. Enable it under Settings → Advanced."
+msgstr ""
+
+#: src/Admin/FormHandlers/ResendGiftEmailHandler.php:46
+msgid "Gift recipient email resent."
+msgstr ""
+
+#: src/Admin/FormHandlers/ResendGiftEmailHandler.php:47
+msgid "Could not resend the gift email."
+msgstr ""
+
+#. translators: %s: email provider error message.
+#: src/Admin/FormHandlers/ResendGiftEmailHandler.php:51
+#, php-format
+msgid "Mail error: %s"
+msgstr ""
+
+#. translators: %s: gift redemption code.
+#: src/Admin/FormHandlers/ResendGiftEmailHandler.php:58
+#, php-format
+msgid "Gift code: %s"
+msgstr ""
+
+#: src/Admin/FormHandlers/ResetPaywallHandler.php:75
+msgid "Paywall reset."
+msgstr ""
+
+#: src/Admin/FormHandlers/ResetRestrictionsHandler.php:67
+msgid "Restrictions reset."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveCouponHandler.php:51
+#: src/Rest/Routes/CouponCheckController.php:55
+msgid "Coupon code is required."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveCouponHandler.php:59
+msgid "Coupon saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveCustomFieldHandler.php:49
+msgid "Field added."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveEmailTemplateHandler.php:43
+msgid "Unknown template."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveEmailTemplateHandler.php:71
+msgid "Reverted to the default template."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveEmailTemplateHandler.php:82
+msgid "Custom template saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveEmailTemplateHandler.php:112
+msgid "Template saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveIpExceptionHandler.php:44
+msgid "Group and CIDR are required."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveIpExceptionHandler.php:47
+msgid "Enter an exact IPv4 address or IPv4 CIDR range."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveIpExceptionHandler.php:57
+msgid "IP exception added."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveIpProtectionHandler.php:48
+msgid "IP protection settings saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveLevelHandler.php:57
+msgid "Name is required."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveLevelHandler.php:212
+msgid "Could not save level."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveLevelHandler.php:263
+msgid "Level saved. Subscribers already on this level have no group yet — new signups get one automatically, but existing ones will not until they renew."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveLevelHandler.php:275
+msgid "Level saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSettingsHandler.php:110
+msgid "Settings saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSettingsHandler.php:150
+msgid "Settings saved. Add a URL before sending a test."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSettingsHandler.php:161
+msgid "Settings saved, but the webhook could not be found to test."
+msgstr ""
+
+#. translators: 1: event name, 2: webhook URL.
+#: src/Admin/FormHandlers/SaveSettingsHandler.php:175
+#, php-format
+msgid "Settings saved. Sent a %1$s test to %2$s."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:73
+msgid "That email address is already in use by another account."
+msgstr ""
+
+#. translators: %s: Stripe error message.
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:130
+#, php-format
+msgid "Status set to active locally, but failed to create Stripe subscription: %s"
+msgstr ""
+
+#. translators: %s: Stripe error message.
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:150
+#, php-format
+msgid "Subscriber marked as canceled locally, but Stripe cancellation failed: %s"
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:156
+msgid "Subscriber marked as canceled locally. No Stripe subscription ID was found, so nothing was canceled in Stripe."
+msgstr ""
+
+#. translators: %s: error message.
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:172
+#, php-format
+msgid "Subscriber updated locally, but the email change failed: %s"
+msgstr ""
+
+#. translators: %s: Error message from Stripe
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:281
+#, php-format
+msgid "Subscriber updated locally, but Stripe sync failed: %s"
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveSubscriberHandler.php:293
+msgid "Subscriber updated."
+msgstr ""
+
+#: src/Admin/FormHandlers/SaveWebhookHandler.php:33
+msgid "Webhook saved."
+msgstr ""
+
+#: src/Admin/FormHandlers/SendTestEmailHandler.php:44
+msgid "A valid email and template are required."
+msgstr ""
+
+#: src/Admin/FormHandlers/SendTestEmailHandler.php:49
+msgid "Test Plan"
+msgstr ""
+
+#: src/Admin/FormHandlers/SendTestEmailHandler.php:76
+msgid "Test email sent."
+msgstr ""
+
+#: src/Admin/FormHandlers/SendTestEmailHandler.php:76
+msgid "Failed to send test email."
+msgstr ""
+
+#: src/Admin/FormHandlers/StripeConnectHandler.php:52
+msgid "Could not reach the PaywallProject connect service. Please try again in a moment."
+msgstr ""
+
+#: src/Admin/FormHandlers/StripeDisconnectHandler.php:56
+msgid "Stripe account disconnected. This site now charges with its own keys."
+msgstr ""
+
+#: src/Admin/FormHandlers/UpdateGroupSeatsHandler.php:40
+msgid "Seat count updated."
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:58
+#: src/Admin/Pages/CouponsPage.php:115
+msgid "Code"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:59
+#: src/Admin/ListTables/TransactionsListTable.php:63
+#: src/Admin/Pages/AnalyticsPage.php:817
+#: src/Admin/Pages/CouponsPage.php:129
+#: src/Admin/Pages/DashboardPage.php:175
+#: src/Admin/Pages/TransactionDetailPage.php:148
+msgid "Type"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:60
+#: src/Admin/Pages/CouponsPage.php:140
+msgid "Value"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:61
+msgid "Redeemed"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:62
+#: src/Admin/ListTables/SubscribersListTable.php:55
+#: src/Admin/Pages/CouponsPage.php:160
+#: src/Admin/Pages/SubscriberDetailPage.php:119
+#: src/Admin/Pages/SubscribersPage.php:197
+#: src/Admin/Pages/ToolsPage.php:351
+#: src/Frontend/AccountShortcode.php:202
+msgid "Expires"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:64
+msgid "Subscribe link"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:65
+#: src/Admin/Pages/GiftsPage.php:87
+#: src/Admin/Pages/GroupAccountsPage.php:271
+#: src/Admin/Pages/GroupAccountsPage.php:385
+#: src/Admin/Pages/IpProtectionPage.php:173
+#: src/Admin/Pages/LevelsPage.php:126
+#: src/Frontend/GroupDashboardShortcode.php:109
+msgid "Actions"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:148
+msgid "Applies to multiple levels"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:156
+#: src/Admin/Pages/LevelsPage.php:168
+#: src/Admin/Pages/LevelsPage.php:171
+#: src/Frontend/AccountShortcode.php:672
+msgid "Copy link"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:157
+#: src/Admin/Pages/LevelsPage.php:169
+msgid "Copied"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:158
+msgid "Copy subscribe link"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:182
+msgid "Delete this coupon?"
+msgstr ""
+
+#: src/Admin/ListTables/CouponsListTable.php:183
+#: src/Admin/ListTables/SubscribersListTable.php:81
+#: src/Admin/ListTables/SubscribersListTable.php:322
+#: src/Admin/ListTables/TransactionsListTable.php:91
+#: src/Admin/Pages/IpProtectionPage.php:190
+#: src/Admin/Pages/LevelsPage.php:183
+msgid "Delete"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:52
+#: src/Admin/Pages/GroupAccountsPage.php:381
+#: src/Admin/Pages/LevelsPage.php:121
+#: src/Admin/Pages/LevelsPage.php:248
+#: src/Admin/Pages/SubscriberDetailPage.php:215
+#: src/Frontend/AccountShortcode.php:871
+#: src/Frontend/GroupDashboardShortcode.php:106
+msgid "Name"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:53
+#: src/Admin/ListTables/TransactionsListTable.php:60
+#: src/Admin/Pages/AnalyticsPage.php:621
+#: src/Admin/Pages/AnalyticsPage.php:881
+#: src/Admin/Pages/DashboardPage.php:409
+#: src/Admin/Pages/GiftsPage.php:82
+#: src/Admin/Pages/GroupAccountsPage.php:113
+#: src/Admin/Pages/GroupAccountsPage.php:268
+#: src/Admin/Pages/GroupAccountsPage.php:346
+#: src/Admin/Pages/SubscriberDetailPage.php:181
+#: src/Admin/Pages/SubscribersPage.php:174
+#: src/Admin/Pages/TransactionDetailPage.php:144
+msgid "Level"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:56
+msgid "Joined"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:80
+#: src/Admin/Pages/CouponsPage.php:107
+#: src/Admin/Pages/CouponsPage.php:192
+#: src/Admin/Pages/LevelsPage.php:776
+#: src/Admin/Pages/SubscribersPage.php:225
+msgid "Cancel"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:97
+#: src/Admin/Pages/SubscribersPage.php:239
+msgid "You do not have permission to do that."
+msgstr ""
+
+#. translators: %d: count
+#: src/Admin/ListTables/SubscribersListTable.php:123
+#, php-format
+msgid "%d subscriber moved to pending cancellation."
+msgid_plural "%d subscribers moved to pending cancellation."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:268
+msgid "Edit subscriber"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:299
+msgid "Switch to"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:321
+msgid "Are you sure you want to delete this subscriber? This action cannot be undone."
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:374
+#: src/Admin/Pages/AnalyticsPage.php:522
+#: src/Admin/Pages/SubscriberDetailPage.php:119
+#: src/Frontend/AccountShortcode.php:272
+msgid "Never"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:418
+#: src/Admin/ListTables/SubscribersListTable.php:436
+#: src/Admin/ListTables/TransactionsListTable.php:410
+msgid "All levels"
+msgstr ""
+
+#. translators: %d: number of selected levels
+#: src/Admin/ListTables/SubscribersListTable.php:423
+#, php-format
+msgid "%d level"
+msgid_plural "%d levels"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:428
+#: src/Admin/ListTables/TransactionsListTable.php:394
+#: src/Admin/Pages/ToolsPage.php:95
+msgid "All statuses"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:434
+msgid "Filter by one or more levels"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:435
+msgid "Filter by level:"
+msgstr ""
+
+#. translators: %d: number of selected levels
+#: src/Admin/ListTables/SubscribersListTable.php:436
+#, php-format
+msgid "%d levels"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:438
+msgid "Subscription levels"
+msgstr ""
+
+#. translators: %s: preset name
+#: src/Admin/ListTables/SubscribersListTable.php:444
+#: src/Admin/ListTables/SubscribersListTable.php:450
+#, php-format
+msgid "Delete preset \"%s\""
+msgstr ""
+
+#. translators: %s: preset name
+#: src/Admin/ListTables/SubscribersListTable.php:445
+msgid "Saved filters"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:462
+msgid "Save current selection as…"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:462
+msgid "Preset name"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:463
+msgid "Save"
+msgstr ""
+
+#: src/Admin/ListTables/SubscribersListTable.php:467
+#: src/Admin/ListTables/TransactionsListTable.php:432
+#: src/Admin/Pages/GiftsPage.php:72
+msgid "Filter"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:59
+#: src/Admin/Pages/TransactionDetailPage.php:123
+msgid "User"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:61
+#: src/Admin/Pages/AnalyticsPage.php:329
+#: src/Admin/Pages/DashboardPage.php:279
+#: src/Admin/Pages/GiftsPage.php:83
+#: src/Admin/Pages/SubscriberDetailPage.php:337
+#: src/Admin/Pages/TransactionDetailPage.php:110
+#: src/Frontend/CheckoutRenderer.php:399
+msgid "Amount"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:64
+#: src/Admin/Pages/ToolsPage.php:352
+#: src/Admin/Pages/TransactionDetailPage.php:152
+msgid "Gateway"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:65
+#: src/Admin/Pages/SubscriberDetailPage.php:339
+msgid "Ref"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:66
+#: src/Admin/Pages/AnalyticsPage.php:879
+#: src/Admin/Pages/DashboardPage.php:407
+#: src/Admin/Pages/SubscriberDetailPage.php:336
+#: src/Admin/Pages/SubscriberDetailPage.php:436
+msgid "Date"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:291
+#: src/Admin/Pages/GroupAccountsPage.php:299
+msgid "View"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:337
+#: src/Admin/ListTables/TransactionsListTable.php:397
+#: src/Admin/Pages/TransactionDetailPage.php:197
+msgid "Paid"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:337
+#: src/Admin/ListTables/TransactionsListTable.php:398
+#: src/Admin/Pages/EmailsPage.php:353
+#: src/Admin/Pages/LevelsPage.php:1322
+#: src/Admin/Pages/TransactionDetailPage.php:197
+msgid "Free"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:358
+#: src/Admin/Pages/TransactionDetailPage.php:149
+#: src/Admin/Pages/TransactionDetailPage.php:296
+#: src/Frontend/GiftShortcodes.php:238
+msgid "Gift"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:360
+#: src/Admin/Pages/ToolsPage.php:354
+#: src/Admin/Pages/TransactionDetailPage.php:149
+#: src/Emails/AdminNotifications.php:100
+#: src/Emails/AdminNotifications.php:230
+#: src/Emails/WelcomeEmail.php:87
+#: src/Emails/WelcomeEmail.php:99
+#: src/Emails/WelcomeEmail.php:161
+#: src/Frontend/AccountShortcode.php:246
+#: src/Frontend/AccountShortcode.php:250
+msgid "Subscription"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:399
+msgid "Succeeded (paid + free)"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:400
+#: src/Admin/Pages/SubscribersPage.php:189
+#: src/Frontend/GiftShortcodes.php:345
+msgid "Pending"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:401
+msgid "Failed"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:402
+msgid "Refunded"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:421
+msgid "All gateways"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:427
+msgid "All types"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:428
+#: src/Admin/Pages/AnalyticsPage.php:171
+msgid "Gift subscriptions"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:430
+#: src/Admin/Pages/AnalyticsPage.php:135
+#: src/Frontend/SubscribeShortcode.php:90
+msgid "From"
+msgstr ""
+
+#: src/Admin/ListTables/TransactionsListTable.php:431
+#: src/Admin/Pages/AnalyticsPage.php:138
+msgid "To"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:128
+msgid "Range"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:141
+#: src/Admin/Pages/ToolsPage.php:399
+msgid "Apply"
+msgstr ""
+
+#. translators: 1: from date, 2: to date
+#: src/Admin/Pages/AnalyticsPage.php:146
+#, php-format
+msgid "Showing %1$s — %2$s"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:156
+#: src/Admin/Pages/AnalyticsPage.php:624
+msgid "Revenue"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:158
+msgid "transactions"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:161
+msgid "New subscribers"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:163
+msgid "active total"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:166
+msgid "ARPU"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:168
+msgid "per transaction"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:173
+msgid "gift purchases"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:177
+#: src/Admin/Pages/LevelsPage.php:675
+#: src/Admin/Pages/SubscriberDetailPage.php:493
+#: src/Frontend/AccountShortcode.php:721
+msgid "Gift articles"
+msgstr ""
+
+#. translators: 1: gift links opened, 2: share of gifts opened
+#: src/Admin/Pages/AnalyticsPage.php:183
+#, php-format
+msgid "%1$s opened · %2$s"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:192
+#: src/Admin/Pages/AnalyticsPage.php:321
+msgid "Missed payments"
+msgstr ""
+
+#. translators: %s: total value of the failing payments
+#: src/Admin/Pages/AnalyticsPage.php:198
+#, php-format
+msgid "%s at risk"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:205
+msgid "Cancellations"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:207
+msgid "churn"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:212
+msgid "Conversion funnel"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:221
+msgid "Paywall views"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:226
+msgid "Successful conversions"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:236
+msgid "No funnel activity yet"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:237
+msgid "Once visitors hit the paywall and start subscribing, the view → attempt → conversion funnel will populate here."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:251
+msgid "of views"
+msgstr ""
+
+#. translators: 1: view->conversion rate
+#: src/Admin/Pages/AnalyticsPage.php:265
+#, php-format
+msgid "View → Conversion: %1$s"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:274
+#: src/Admin/Pages/DashboardPage.php:143
+msgid "Revenue & new subscribers"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:292
+msgid "No revenue or signups in this range"
+msgstr ""
+
+#. translators: 1: from date, 2: to date
+#: src/Admin/Pages/AnalyticsPage.php:297
+#, php-format
+msgid "Between %1$s and %2$s, no successful transactions or new subscriber registrations were recorded. Try widening the range or check back once data starts coming in."
+msgstr ""
+
+#. translators: 1: revenue total, 2: new subscriber count, 3: data points
+#: src/Admin/Pages/AnalyticsPage.php:310
+#, php-format
+msgid "%1$d data points · %2$s revenue · %3$d new subscribers in range"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:322
+msgid "Subscribers whose payment is failing right now. They drop off this list on their own once a retry succeeds. Not affected by the date range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:324
+#: src/Admin/Pages/DashboardPage.php:273
+msgid "No subscribers are currently past due."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:328
+#: src/Admin/Pages/AnalyticsPage.php:493
+#: src/Admin/Pages/AnalyticsPage.php:778
+#: src/Admin/Pages/DashboardPage.php:278
+#: src/Admin/Pages/DashboardPage.php:311
+msgid "Subscriber"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:330
+msgid "Last failed"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:331
+msgid "Attempt"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:332
+msgid "Stripe retries"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:333
+msgid "Reason"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:349
+msgid "No more retries"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:364
+msgid "Recent subscriber activity"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:366
+msgid "What registered readers have actually been opening. Recorded from the point reading history was switched on — it cannot be backfilled."
+msgstr ""
+
+#. translators: %d: number of days article views are kept for
+#: src/Admin/Pages/AnalyticsPage.php:370
+#: src/Admin/Pages/SubscriberDetailPage.php:429
+#, php-format
+msgid "Views are kept for %d day."
+msgid_plural "Views are kept for %d days."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/AnalyticsPage.php:382
+#: src/Admin/Pages/AnalyticsPage.php:549
+msgid "Export CSV"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:387
+msgid "No article views recorded in this range yet."
+msgstr ""
+
+#. translators: 1: article views, 2: distinct readers, 3: distinct articles
+#: src/Admin/Pages/AnalyticsPage.php:393
+#, php-format
+msgid "%1$s views by %2$s readers across %3$s articles in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:402
+#: src/Admin/Pages/DashboardPage.php:380
+msgid "When"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:403
+#: src/Admin/Pages/AnalyticsPage.php:558
+#: src/Admin/Pages/AnalyticsPage.php:588
+#: src/Admin/Pages/DashboardPage.php:351
+#: src/Admin/Pages/DashboardPage.php:381
+msgid "Reader"
+msgstr ""
+
+#. translators: 1: rows shown, 2: total views in range
+#: src/Admin/Pages/AnalyticsPage.php:432
+#, php-format
+msgid "Showing the %1$s most recent of %2$s. Export the CSV for the whole range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:445
+msgid "Going quiet"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:446
+msgid "Paying subscribers who have not read anything lately. They have not cancelled, which is what makes them worth a message — this is the cheapest churn to prevent."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:452
+msgid "Silent for"
+msgstr ""
+
+#. translators: %d: number of days without activity
+#: src/Admin/Pages/AnalyticsPage.php:459
+#, php-format
+msgid "%d+ days"
+msgid_plural "%d+ days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: days of tracking so far, 2: days of silence being asked about
+#: src/Admin/Pages/AnalyticsPage.php:473
+#, php-format
+msgid "Reading activity has only been tracked for %1$d days, so nobody can yet be %2$d days silent. This report fills in as tracking catches up — it cannot be backfilled, because before now nothing recorded when a subscriber last read something."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:480
+#: src/Admin/Pages/DashboardPage.php:303
+msgid "Every paying subscriber has read something recently."
+msgstr ""
+
+#. translators: %d: number of quiet paying subscribers
+#: src/Admin/Pages/AnalyticsPage.php:486
+#, php-format
+msgid "%d paying subscriber has gone quiet."
+msgid_plural "%d paying subscribers have gone quiet."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/AnalyticsPage.php:494
+#: src/Admin/Pages/OnboardingPage.php:90
+#: src/Frontend/CheckoutRenderer.php:595
+msgid "Plan"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:495
+#: src/Admin/Pages/DashboardPage.php:312
+msgid "Last read"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:496
+#: src/Frontend/AccountShortcode.php:203
+msgid "Renews"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:506
+#: src/Admin/Pages/DashboardPage.php:322
+msgid "Not since tracking began"
+msgstr ""
+
+#. translators: %d: days since the subscriber last read something
+#: src/Admin/Pages/AnalyticsPage.php:510
+#: src/Admin/Pages/DashboardPage.php:326
+#, php-format
+msgid "%d day ago"
+msgid_plural "%d days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/AnalyticsPage.php:535
+msgid "Warm leads"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:536
+msgid "Registered readers who have never paid and keep hitting the paywall."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:539
+msgid "Score adds up their paywall hits, counting recent ones for more: a hit today is worth 1.0, one from a week ago 0.5, one from three weeks ago 0.25. So a reader with 3 hits this week scores higher than one with 8 hits last month — the first is deciding, the second has moved on."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:554
+msgid "No registered non-subscribers hit the paywall in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:559
+msgid "Paywall hits"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:560
+msgid "Days active"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:561
+#: src/Admin/Pages/AnalyticsPage.php:591
+msgid "Last seen"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:562
+#: src/Admin/Pages/DashboardPage.php:353
+msgid "Paywall hits weighted by how recent they are: today 1.0, a week ago 0.5, three weeks ago 0.25."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:562
+#: src/Admin/Pages/DashboardPage.php:353
+msgid "Score"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:581
+msgid "Most active readers"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:582
+msgid "Ranked by days they came back, then by articles opened — returning on ten days beats bingeing thirty articles once."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:584
+msgid "No reading recorded in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:589
+msgid "Days"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:590
+#: src/Admin/Pages/AnalyticsPage.php:781
+msgid "Articles"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:608
+msgid "Plan mix"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:609
+msgid "Subscriptions by plan level (may include upgrades/downgrades)"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:611
+msgid "No conversions in this range yet."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:622
+msgid "Conversions"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:623
+msgid "Share"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:632
+#: src/Admin/Pages/AnalyticsPage.php:888
+#: src/Admin/Pages/DashboardPage.php:417
+#: src/Admin/Pages/GiftsPage.php:99
+#: src/Admin/Pages/GiftsPage.php:104
+#: src/Admin/Pages/GiftsPage.php:147
+#: src/Admin/Pages/GroupAccountsPage.php:293
+#: src/Admin/Pages/GroupAccountsPage.php:341
+msgid "(unknown)"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:651
+msgid "Top content"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:652
+msgid "Which articles drove signups (free or paid)"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:654
+msgid "No conversions attributed to content in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:658
+#: src/Admin/Pages/AnalyticsPage.php:728
+msgid "Post"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:659
+msgid "Free signups"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:660
+msgid "Paid conversions"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:661
+#: src/Frontend/GiftShortcodes.php:352
+msgid "Total"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:689
+msgid "Most-gifted content"
+msgstr ""
+
+#. translators: 1: subscribers who sent gifts (already formatted), 2: articles gifted (already formatted)
+#: src/Admin/Pages/AnalyticsPage.php:694
+#, php-format
+msgid "Which articles subscribers shared. %1$s gifted %2$s in this range."
+msgstr ""
+
+#. translators: %s: number of subscribers who sent gifts
+#: src/Admin/Pages/AnalyticsPage.php:698
+#, php-format
+msgid "%s subscriber"
+msgid_plural "%s subscribers"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of articles gifted
+#: src/Admin/Pages/AnalyticsPage.php:705
+#, php-format
+msgid "%s article"
+msgid_plural "%s articles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/AnalyticsPage.php:719
+msgid "Export gifts CSV"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:724
+msgid "No articles were gifted in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:729
+#: src/Admin/Pages/DashboardPage.php:248
+msgid "Gifted"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:731
+msgid "Open rate"
+msgstr ""
+
+#. translators: %d: number of gift links revoked
+#: src/Admin/Pages/AnalyticsPage.php:759
+#, php-format
+msgid "%d link was revoked before it was opened."
+msgid_plural "%d links were revoked before they were opened."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/AnalyticsPage.php:769
+msgid "Who is gifting"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:771
+msgid "Subscribers who shared articles in this range. These are the readers already recommending the publication to someone else — the export has the individual links, including any address the sender typed in."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:774
+msgid "Nobody sent a gift in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:782
+msgid "Gifts where the sender typed a recipient address rather than just copying the link."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:782
+msgid "Emailed"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:810
+msgid "Paywall displays"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:811
+msgid "How often each kind of prompt was shown"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:813
+msgid "No paywall displays in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:818
+#: src/Admin/Pages/DashboardPage.php:177
+msgid "Displays"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:833
+msgid "Top content by paywall displays"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:834
+msgid "Which articles put readers in front of the paywall, and how often that converted"
+msgstr ""
+
+#. translators: 1: conversions, 2: conversion rate
+#: src/Admin/Pages/AnalyticsPage.php:846
+#: src/Admin/Pages/DashboardPage.php:206
+#, php-format
+msgid "%1$s conv · %2$s"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:852
+msgid "No paywall displays attributed to content in this range."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:857
+msgid "Active subscriptions by level"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:858
+msgid "Current totals — not affected by the date range"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:867
+#: src/Admin/Pages/DashboardPage.php:226
+#: src/Frontend/SubscribeShortcode.php:51
+msgid "No subscription levels are configured yet."
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:872
+msgid "Recent subscribers"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:873
+msgid "Most recent signups — not affected by the date range"
+msgstr ""
+
+#: src/Admin/Pages/AnalyticsPage.php:875
+#: src/Admin/Pages/DashboardPage.php:402
+msgid "No recent subscribers yet."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:68
+msgid "Checkout style"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:70
+msgid "Stripe Checkout (redirect)"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:70
+msgid "Sends the visitor to checkout.stripe.com. Fastest to set up; supports Apple Pay, Google Pay, Link, and ACH out of the box."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:71
+#: src/Admin/Pages/PaywallPage.php:250
+msgid "Inline checkout"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:71
+msgid "Mounts a Stripe payment form directly on your page. The visitor never leaves your site."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:72
+msgid "Form layout and page template options apply to inline checkout only."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:78
+msgid "Payment element"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:82
+msgid "Classic card element"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:82
+msgid "Card number, expiry, CVC, and ZIP in one combined field."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:86
+msgid "Payment Element"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:86
+msgid "Stripe's modern multi-method form. Supports Apple Pay, Google Pay, Link, and more based on the customer's browser and location."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:92
+msgid "Form layout"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:94
+#: src/Admin/Pages/LevelsPage.php:460
+msgid "Default"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:94
+msgid "Shows the existing checkout fields in one form."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:95
+#: src/Admin/Pages/LevelsPage.php:464
+msgid "Step by step"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:95
+msgid "Splits inline checkout into Account, Payment, Billing, and Review sections."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:96
+msgid "Step by step layout applies to the inline Payment Element checkout style."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:101
+msgid "Page template"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:103
+#: src/Admin/Pages/LevelsPage.php:479
+#: src/Admin/Pages/SettingsPage.php:1234
+msgid "Default Template"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:103
+msgid "Renders checkout inside the current page content."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:104
+#: src/Admin/Pages/LevelsPage.php:483
+#: src/Admin/Pages/SettingsPage.php:1235
+msgid "Full Page Template"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:104
+msgid "Replaces the content area with a two-column checkout and order summary."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:105
+#: src/Admin/Pages/LevelsPage.php:487
+msgid "Standalone Template"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:105
+msgid "Uses a focused checkout page with only the checkout form, order summary, site brand, and small footer."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:106
+#: src/Admin/Pages/LevelsPage.php:491
+msgid "Standalone Full Width Template"
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:106
+msgid "Uses the focused standalone checkout shell with a single centered content column."
+msgstr ""
+
+#: src/Admin/Pages/CheckoutPage.php:112
+#: src/Admin/Pages/PaywallPage.php:166
+#: src/Admin/Pages/PaywallPage.php:449
+#: src/Admin/Pages/RestrictionsPage.php:86
+#: src/Admin/Pages/RestrictionsPage.php:394
+#: src/Admin/Pages/SettingsPage.php:106
+#: src/Admin/Pages/SubscriberDetailPage.php:273
+msgid "Save changes"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:76
+msgid "Add coupon"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:108
+#: src/Admin/Pages/CouponsPage.php:191
+msgid "Save coupon"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:112
+msgid "Edit coupon"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:112
+msgid "New coupon"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:118
+msgid "e.g. SUMMER25"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:121
+msgid "Generate"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:124
+msgid "Use letters, numbers, hyphens, or underscores."
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:133
+msgid "Discount type"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:135
+msgid "Percent"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:136
+msgid "Fixed amount"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:147
+msgid "Choose percent or fixed amount, then enter the discount value."
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:152
+msgid "Limits"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:156
+msgid "Max redemptions"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:157
+msgid "e.g. 100"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:164
+msgid "Leave blank for no redemption cap or no expiration."
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:169
+msgid "Limit to levels"
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:172
+msgid "No levels yet. Create one on the Levels page first."
+msgstr ""
+
+#: src/Admin/Pages/CouponsPage.php:185
+msgid "Leave all levels unchecked to allow this coupon on every level."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:147
+msgid "paid"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:148
+msgid "converted"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:149
+#: src/Admin/VisibilityMetabox.php:105
+msgid "free"
+msgstr ""
+
+#. translators: %d: number of days.
+#: src/Admin/Pages/DashboardPage.php:151
+#: src/Admin/Pages/DashboardPage.php:234
+#, php-format
+msgid "Last %d days"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:158
+msgid "Top Content — Paid Conversions"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:159
+msgid "No tracked paid conversions for this period."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:163
+msgid "Top Content — Free Conversions"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:164
+msgid "No tracked free conversions for this period."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:168
+msgid "Paywall Displays by Type"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:170
+#: src/Admin/Pages/DashboardPage.php:212
+msgid "No paywall display data for this period."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:176
+msgid "Why"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:194
+msgid "Top Content by Paywall Displays"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:217
+msgid "Active Subscriptions by Level"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:232
+msgid "Gift Articles"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:242
+msgid "No articles have been gifted in this period."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:247
+msgid "Content"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:267
+msgid "Missed Payments"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:280
+msgid "Retries"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:288
+msgid "Exhausted"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:298
+msgid "Going Quiet"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:300
+msgid "Paying subscribers with no reading in 30+ days"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:341
+msgid "Warm Leads"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:343
+msgid "Registered readers who never paid. Score weights recent paywall hits highest — today 1.0, a week ago 0.5."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:346
+msgid "No registered non-subscribers hit the paywall in this period."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:352
+msgid "Hits"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:370
+msgid "Recent Reader Activity"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:372
+msgid "What registered readers have been opening"
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:375
+msgid "No article views recorded yet. Reading history builds from the point it was switched on."
+msgstr ""
+
+#: src/Admin/Pages/DashboardPage.php:400
+msgid "Recent Subscribers"
+msgstr ""
+
+#. translators: %d: post ID
+#: src/Admin/Pages/DashboardPage.php:461
+#, php-format
+msgid "Post #%d"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:85
+msgid "Subscriber emails"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:86
+msgid "Admin notifications"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:87
+msgid "Gift emails"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:88
+#: src/Admin/Pages/LevelsPage.php:646
+msgid "Group accounts"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:111
+#: src/Admin/Pages/EmailsPage.php:218
+msgid "Template"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:132
+msgid "Save template"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:135
+msgid "Save custom version"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:136
+msgid "Create custom version"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:151
+msgid "Digital Subscription"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:163
+msgid "Hope you enjoy!"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:168
+msgid "Newsroom Team"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:256
+msgid "Other"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:268
+msgid "Audience"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:279
+msgid "All subscribers (default)"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:299
+msgid "Send test"
+msgstr ""
+
+#. translators: %s: level name.
+#: src/Admin/Pages/EmailsPage.php:316
+#, php-format
+msgid "You are editing the custom welcome email for the %s level. Changes apply to this level only."
+msgstr ""
+
+#. translators: %s: level name.
+#: src/Admin/Pages/EmailsPage.php:319
+#, php-format
+msgid "The %s level uses the default welcome email. Saving here creates a custom version for this level only — other levels are unaffected."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:326
+msgid "Enabled"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:328
+msgid "Send this email when triggered."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:342
+msgid "Notify for levels"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:345
+msgid "No subscription levels exist yet."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:359
+msgid "Leave all unchecked to be notified about every level. Tick only the levels you want a signup email for — for example the paid plans, so free registrations stay out of your inbox."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:361
+#: src/Admin/Pages/OnboardingPage.php:510
+msgid "Note:"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:362
+msgid "levels you add later will not be included until you tick them here."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:376
+msgid "When to send"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:379
+msgid "day(s)"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:381
+msgid "after expiry"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:382
+msgid "before expiry"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:384
+msgid "Use 0 days after to notify on the expiry date. \"Before\" sends a heads-up while the subscription is still active (runs once a day via cron)."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:390
+#: src/Admin/Pages/EmailsPage.php:461
+msgid "Subject"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:397
+msgid "Body"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:410
+msgid "Send reminder days before expiry"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:413
+msgid "Comma-separated days before a non-recurring subscription expires — one reminder per day, e.g. \"30, 14, 1\". Blank disables reminders. Recurring (auto-renewing) plans never receive these. Use {days_remaining} in the body to show the countdown."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:419
+msgid "Merge tags"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:426
+msgid "Click any tag to insert it at the cursor in the body. Tags specific to this template are listed alongside the common ones."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:433
+msgid "Revert to default"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:439
+#: src/Admin/Pages/EmailsPage.php:450
+msgid "Send test email"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:441
+msgid "Send test to"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:457
+#: src/Admin/Pages/GroupAccountsPage.php:188
+msgid "Preview"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:458
+msgid "Uses sample merge-tag values. Subject and body are shown separately."
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:467
+msgid "Email body"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:480
+msgid "Email body preview"
+msgstr ""
+
+#: src/Admin/Pages/EmailsPage.php:662
+msgid "Revert this level to the default welcome email? The custom version will be removed."
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:66
+msgid "All gifts"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:73
+msgid "Gift settings"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:79
+#: src/Admin/Pages/OnboardingPage.php:265
+msgid "Created"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:80
+#: src/Frontend/GiftShortcodes.php:280
+msgid "Buyer"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:81
+#: src/Frontend/GiftShortcodes.php:264
+msgid "Recipient"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:84
+#: src/Frontend/GiftShortcodes.php:296
+#: src/Frontend/GiftShortcodes.php:348
+msgid "Delivery"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:86
+msgid "Stripe PI"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:92
+msgid "No gift subscriptions found."
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:114
+msgid "Immediate"
+msgstr ""
+
+#. translators: %s: delivered date/time.
+#: src/Admin/Pages/GiftsPage.php:116
+#, php-format
+msgid "Sent %s"
+msgstr ""
+
+#: src/Admin/Pages/GiftsPage.php:123
+msgid "Resend email"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:107
+msgid "Backfill Groups"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:109
+msgid "Groups are created when someone subscribes, renews, or switches plan. Enabling group accounts on a level people are already on leaves them without a group until their next renewal — this gives it to them now."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:116
+msgid "— Select a level —"
+msgstr ""
+
+#. translators: 1: level name, 2: seat count.
+#: src/Admin/Pages/GroupAccountsPage.php:122
+#, php-format
+msgid "%1$s (%2$d seats)"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:130
+msgid "Only levels with group accounts enabled are listed."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:135
+msgid "Who"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:139
+msgid "Only subscribers whose subscription currently grants access"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:141
+msgid "A group is only usable while its owner has access, since members inherit it. Including lapsed subscribers creates groups nobody can use, whose seats can still be filled."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:148
+msgid "Nothing to backfill."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:149
+msgid "Every subscriber matching this selection already has a group, or is a member of someone else's."
+msgstr ""
+
+#. translators: 1: subscriber count, 2: level name, 3: seat count.
+#: src/Admin/Pages/GroupAccountsPage.php:156
+#, php-format
+msgid "%1$d subscriber on %2$s would get a group of %3$d seats."
+msgid_plural "%1$d subscribers on %2$s would each get a group of %3$d seats."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:169
+msgid "Nothing has been changed yet."
+msgstr ""
+
+#. translators: %s: comma-separated sample of email addresses.
+#: src/Admin/Pages/GroupAccountsPage.php:176
+#, php-format
+msgid "For example: %s, …"
+msgstr ""
+
+#. translators: %s: comma-separated list of email addresses.
+#: src/Admin/Pages/GroupAccountsPage.php:178
+#, php-format
+msgid "They are: %s"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:190
+msgid "Backfill groups"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:191
+msgid "Existing groups are left alone, so this is safe to run twice."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:193
+msgid "Preview first — nothing is written until you have seen the count."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:209
+msgid "Setup checklist"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:211
+msgid "Go to Levels → edit a level → enable \"Group Accounts\" and set a seat count. Save."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:212
+msgid "When a subscriber purchases that level, a group is created automatically and they become the group owner."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:213
+msgid "Group owners manage their members from the My Account page ([ppaccess_account] shortcode) — no separate page needed."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:214
+msgid "To create a group manually for an existing subscriber, use the form below."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:223
+msgid "Create Group Manually"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:226
+msgid "Owner email"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:230
+msgid "Level (optional)"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:233
+msgid "— None —"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:243
+#: src/Admin/Pages/GroupAccountsPage.php:350
+msgid "Seats"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:246
+msgid "Number of member seats for this group."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:250
+#: src/Admin/Pages/IpProtectionPage.php:152
+msgid "Group name"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:251
+msgid "Leave blank to use owner's name"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:254
+msgid "Create Group"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:258
+msgid "All Groups"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:261
+msgid "No group accounts yet."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:266
+msgid "Group Name"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:267
+#: src/Admin/Pages/GroupAccountsPage.php:336
+msgid "Owner"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:269
+msgid "Seats Used"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:270
+msgid "Total Seats"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:330
+#: src/Groups/GroupRepository.php:33
+msgid "All Group Accounts"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:333
+msgid "Group details"
+msgstr ""
+
+#. translators: 1: used, 2: total
+#: src/Admin/Pages/GroupAccountsPage.php:355
+#, php-format
+msgid "%1$d of %2$d used"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:365
+msgid "Update seats"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:372
+#: src/Frontend/AccountShortcode.php:867
+msgid "Members"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:375
+msgid "No members yet."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:382
+msgid "Role"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:384
+msgid "Added"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:411
+msgid "Remove this member?"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:411
+#: src/Admin/Pages/PaywallPage.php:1001
+#: src/Admin/Pages/SettingsPage.php:746
+#: src/Admin/Pages/SettingsPage.php:798
+#: src/Frontend/AccountShortcode.php:891
+#: src/Frontend/GroupDashboardShortcode.php:125
+msgid "Remove"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:419
+#: src/Frontend/AccountShortcode.php:894
+msgid "Resend invite"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:436
+#: src/Admin/Pages/GroupAccountsPage.php:461
+#: src/Frontend/AccountShortcode.php:920
+#: src/Frontend/GroupDashboardShortcode.php:156
+msgid "Add Member"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:439
+#: src/Admin/Pages/SubscriberDetailPage.php:153
+#: src/Admin/Pages/SubscribersPage.php:166
+#: src/Frontend/AccountShortcode.php:613
+#: src/Frontend/AccountShortcode.php:909
+#: src/Frontend/GiftShortcodes.php:461
+#: src/Frontend/GroupDashboardShortcode.php:145
+#: src/Frontend/SubscribeShortcode.php:239
+#: src/Subscriptions/FormFields.php:40
+msgid "First name"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:443
+#: src/Admin/Pages/SubscriberDetailPage.php:157
+#: src/Admin/Pages/SubscribersPage.php:170
+#: src/Frontend/AccountShortcode.php:617
+#: src/Frontend/AccountShortcode.php:913
+#: src/Frontend/GiftShortcodes.php:462
+#: src/Frontend/GroupDashboardShortcode.php:149
+#: src/Frontend/SubscribeShortcode.php:245
+#: src/Subscriptions/FormFields.php:45
+msgid "Last name"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:447
+#: src/Frontend/AccountShortcode.php:518
+#: src/Frontend/AccountShortcode.php:621
+#: src/Frontend/AccountShortcode.php:917
+#: src/Frontend/GroupDashboardShortcode.php:153
+msgid "Email address"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:451
+msgid "Invitation email"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:455
+msgid "Send invitation email"
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:457
+msgid "Uncheck if the user already has an account — they will be added as active immediately with no email sent."
+msgstr ""
+
+#: src/Admin/Pages/GroupAccountsPage.php:465
+msgid "All seats are filled. Increase the seat count above to add more members."
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:64
+msgid "IP-based metering"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:65
+msgid "When enabled, the IP meter is the sole gate for anonymous and free-registered visitors. Browser localStorage is not used for metering."
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:68
+msgid "Enable IP metering"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:72
+msgid "Use IP address as the authoritative meter"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:78
+msgid "Save settings"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:95
+msgid "IP view log"
+msgstr ""
+
+#. translators: %d: number of entries
+#: src/Admin/Pages/IpProtectionPage.php:100
+#, php-format
+msgid "%d total entries in the log. Showing the 200 most recent IPs."
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:112
+msgid "Clear entire IP log"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:117
+msgid "No IP views recorded yet."
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:122
+msgid "IP Address"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:123
+msgid "Distinct Articles"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:124
+msgid "Last Seen"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:145
+msgid "IP exceptions"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:146
+msgid "IPs on this list bypass the meter entirely. Supports exact IPv4 addresses and CIDR ranges."
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:156
+msgid "IPv4 / CIDR"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:160
+#: src/Admin/Pages/IpProtectionPage.php:172
+msgid "Notes"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:163
+msgid "Add exception"
+msgstr ""
+
+#: src/Admin/Pages/IpProtectionPage.php:170
+msgid "Group"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:94
+msgid "Add level"
+msgstr ""
+
+#. translators: %s: Settings link.
+#: src/Admin/Pages/LevelsPage.php:103
+#, php-format
+msgid "Set a Subscribe page in %s to enable direct subscribe links for each level."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:104
+msgid "Settings → General"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:112
+msgid "No levels yet"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:113
+msgid "Create your first subscription level to start gating content."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:120
+msgid "ID"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:122
+#: src/Admin/Pages/LevelsPage.php:293
+msgid "Price"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:123
+msgid "Interval"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:124
+#: src/Admin/Pages/LevelsPage.php:385
+#: src/Frontend/CheckoutRenderer.php:857
+msgid "Trial"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:125
+msgid "Direct link"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:145
+msgid "Drag to reorder"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:170
+msgid "Copy direct subscribe link"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:183
+msgid "Delete this level?"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:214
+msgid "Could not save level order."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:238
+msgid "Edit level"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:238
+msgid "New level"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:246
+msgid "Basic info"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:252
+msgid "Description"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:256
+msgid "CTA Button"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:259
+msgid "Text shown on this level’s button in the subscribe grid. Leave blank to use the default “Subscribe”."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:264
+msgid "Pricing"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:266
+msgid "Payment type"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:284
+msgid "Free (account required)"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:285
+#: src/Admin/Pages/TransactionDetailPage.php:295
+msgid "One-time payment"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:286
+msgid "Recurring subscription"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:287
+#: src/Frontend/SubscribeShortcode.php:96
+msgid "Pay what you want"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:289
+msgid "Free levels skip Stripe — visitors register an account to claim access. Useful for email-gated free tiers."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:304
+msgid "Access duration"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:311
+msgid "Unlimited / Never expires"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:312
+msgid "Expires after..."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:320
+msgid "How long access lasts after a free sign-up. Choose Unlimited to rely solely on the meter."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:324
+msgid "Subscription length"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:331
+msgid "Limited for…"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:332
+msgid "Unlimited / Forever"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:340
+msgid "How long access lasts after the one-time payment. Choose Unlimited / Forever for lifetime access."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:344
+msgid "Custom amount"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:346
+msgid "The buyer types their own amount at checkout. Choose whether it is charged once or on a recurring schedule."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:351
+msgid "One-time"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:352
+msgid "Recurring"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:357
+msgid "Minimum"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:361
+msgid "Maximum"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:365
+msgid "Suggested"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:369
+msgid "Leave Maximum at 0 for no upper limit. Suggested pre-fills the checkout field. Charged in your store currency (Settings → General)."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:373
+msgid "Billing interval"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:381
+msgid "How often the buyer is charged."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:400
+msgid "Enable trials for this level."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:401
+msgid "requires Stripe payment gateway"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:406
+msgid "Trial type"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:409
+msgid "Free trial"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:410
+msgid "Paid trial (upfront charge, delayed billing)"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:415
+msgid "Free for"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:417
+msgid "days, then start regular billing."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:422
+msgid "Charge an upfront fee now, then start the regular subscription after a delay. Example: pay $5 today, then $5/mo starting in 3 months."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:425
+msgid "Upfront charge"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:428
+msgid "(in the level currency, charged immediately)"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:432
+msgid "Delay before billing starts"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:440
+msgid "after this period the regular subscription begins."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:451
+msgid "Checkout form layout"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:456
+#: src/Admin/Pages/LevelsPage.php:475
+msgid "Use global setting"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:466
+msgid "Controls the subscribe checkout layout for this level. Use global setting inherits Checkout > Form layout."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:470
+msgid "Checkout page template"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:493
+msgid "Controls the subscribe page content area for this level. Use global setting inherits Checkout > Page template."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:497
+msgid "Subscribe form fields"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:500
+msgid "Choose which fields show up on the subscribe form for this level. Email is always required and not listed here."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:506
+msgid "Enable surcharge"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:510
+msgid "Add a shipping surcharge for out-of-area subscribers"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:515
+msgid "Surcharge amount"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:518
+msgid "Per billing period, in the same currency as the level."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:522
+msgid "Local postal codes"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:525
+msgid "One postal code per line. Subscribers with a shipping postal code on this list will not be charged the surcharge. Leave blank to charge all subscribers."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:549
+#: src/Admin/Pages/OnboardingPage.php:92
+#: src/Admin/Pages/OnboardingPage.php:307
+#: src/Frontend/GiftShortcodes.php:344
+msgid "Access"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:551
+msgid "Post types granted"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:567
+msgid "Access options"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:569
+msgid "Each row grants access to N posts of a given post type, optionally narrowed to a taxonomy term. Choose Unlimited for full access or Limit to… to cap the count. Rules are evaluated top to bottom."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:573
+#: src/Admin/Pages/RestrictionsPage.php:142
+msgid "Number allowed"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:574
+#: src/Admin/Pages/RestrictionsPage.php:140
+msgid "Post type"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:575
+msgid "Taxonomy term"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:596
+msgid "+ Add access option"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:615
+msgid "Hide from subscribe page"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:619
+msgid "Exclude this level from the [ppaccess_subscribe] shortcode level grid"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:624
+msgid "Disable direct sign-up link"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:628
+msgid "Prevent this level from being loaded via the ?ppaccess_level= URL parameter"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:633
+msgid "Free for these email domains"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:637
+msgid "One domain per line. Anyone signing up with an address at these domains gets this level at no charge, including subdomains. They must confirm the address by emailed code first."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:640
+msgid "Applies to new accounts only. Existing subscribers keep whatever they have, and nobody paying is switched over or cancelled."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:648
+msgid "Enable group accounts"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:652
+msgid "Allow subscribers on this level to purchase seats for a group"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:657
+msgid "Number of seats"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:660
+msgid "How many members (including the owner) the group can have."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:677
+msgid "Enable gift articles"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:681
+msgid "Let subscribers on this level share single articles with non-subscribers"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:683
+msgid "Each gift creates its own link that unlocks one article for one reader, once."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:687
+msgid "Gifts per month"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:690
+msgid "How many articles a subscriber can gift each calendar month. Sharing one article with a group means spending one gift per person, so set this to the total reach you are comfortable giving away."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:705
+msgid "Terms of service"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:707
+msgid "Enable TOS banner"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:711
+msgid "Show terms banner and require agreement before checkout"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:716
+msgid "Banner content"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:719
+msgid "HTML is allowed (links, bold, etc.). This text appears in the yellow banner. The checkbox label is fixed."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:750
+#: src/Admin/Pages/SubscribersPage.php:214
+#: src/Integrations/WooCommerce/AdminIntegration.php:86
+msgid "Welcome email"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:755
+msgid "Custom version active for this level"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:758
+msgid "Using the default welcome email"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:761
+msgid "Manage this level’s welcome email →"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:775
+msgid "Save level"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:821
+msgid "Shipping address presets"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:822
+msgid "Pre-populate the state and country fields for subscribers on this level. Leave blank to let the subscriber choose freely."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:825
+msgid "Default state / province"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:828
+#: src/Admin/Pages/LevelsPage.php:843
+msgid "— Subscriber chooses —"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:835
+msgid "Custom (e.g. Ontario)"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:836
+msgid "Use the dropdown for US states or type a custom state/province."
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:840
+msgid "Default country"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1143
+msgid "Hide"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1144
+#: src/Frontend/CheckoutRenderer.php:1005
+#: src/Frontend/CheckoutRenderer.php:1065
+msgid "Optional"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1145
+#: src/Admin/Pages/SettingsPage.php:1375
+msgid "Required"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1162
+msgid "Field"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1163
+msgid "Visibility"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1167
+msgid "Always required"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1175
+msgid "Required because shipping address is required"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1255
+msgid "Unlimited"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1256
+msgid "Limit to…"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1258
+msgid "Number of posts allowed"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1271
+msgid "Any"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1308
+msgid "Remove access option"
+msgstr ""
+
+#: src/Admin/Pages/LevelsPage.php:1329
+msgid "Lifetime"
+msgstr ""
+
+#. translators: %d: number of free trial days
+#. translators: %d: number of trial days
+#: src/Admin/Pages/LevelsPage.php:1343
+#: src/Admin/Pages/LevelsPage.php:1357
+#: src/Frontend/CheckoutRenderer.php:862
+#, php-format
+msgid "%d days free"
+msgstr ""
+
+#. translators: 1: upfront amount, 2: delay count, 3: delay unit
+#: src/Admin/Pages/LevelsPage.php:1350
+#, php-format
+msgid "%1$s upfront, billing in %2$d %3$s(s)"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:89
+#: src/Admin/Pages/OnboardingPage.php:122
+msgid "Payments"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:91
+#: src/Admin/Pages/OnboardingPage.php:248
+msgid "Pages"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:94
+msgid "Security"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:123
+msgid "Nothing else in this wizard matters until money can move."
+msgstr ""
+
+#. translators: %s: connected Stripe account id.
+#: src/Admin/Pages/OnboardingPage.php:127
+#, php-format
+msgid "Connected to Stripe — %s"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:133
+msgid "Stripe is configured with your own API keys."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:142
+msgid "This site is managed by PaywallProject, so payments are configured for you. If Stripe is not connected yet, we are still setting it up."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:151
+msgid "Connecting through PaywallProject is unavailable right now because the platform fee for this site could not be retrieved. Try again shortly."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:155
+msgid "Until Stripe is connected this site cannot take a payment at all. Readers can reach the subscribe page, but nothing can be bought."
+msgstr ""
+
+#. translators: %s: fee percentage, for example 2.5.
+#: src/Admin/Pages/OnboardingPage.php:166
+#, php-format
+msgid "Connect the Stripe account you already have. PaywallProject handles the API keys, webhooks, renewals, cancellations and failed payments, and retains %s%% of each transaction."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:170
+msgid "Connect the Stripe account you already have. PaywallProject handles the API keys, webhooks, renewals, cancellations and failed payments, with no platform fee."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:177
+#: src/Admin/Pages/SettingsPage.php:620
+msgid "Connect with Stripe"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:178
+#: src/Admin/Pages/SettingsPage.php:621
+msgid "Connect a test account instead"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:183
+msgid "Until Stripe is connected this site cannot take a payment at all — readers can reach the subscribe page but nothing can be bought."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:198
+msgid "Your first plan"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:199
+msgid "What a reader is buying. You can add more later, and change the price without losing subscribers."
+msgstr ""
+
+#. translators: %d: number of existing subscription levels.
+#: src/Admin/Pages/OnboardingPage.php:206
+#, php-format
+msgid "%d plan already exists."
+msgid_plural "%d plans already exist."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/OnboardingPage.php:219
+msgid "Plan name"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:223
+msgid "Price per month"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:226
+msgid "Create plan and continue"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:231
+msgid "With no plan there is nothing for a reader to buy, and the subscribe page will render empty."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:249
+msgid "Subscribing, signing in and managing an account each need somewhere to live."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:267
+msgid "Will be created"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:273
+msgid "All pages are in place."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:283
+msgid "Create the missing pages"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:286
+msgid "Pages you have already made and linked are left alone. Running this twice will not create duplicates."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:292
+msgid "Readers will have nowhere to subscribe, sign in, or manage their account, and links to those pages will not resolve."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:308
+msgid "How much a reader sees before being asked to subscribe."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:316
+msgid "Free articles per month"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:320
+msgid "One is the recommendation: enough for a reader to see what your writing is like, and not so much that they never need to sign up. Every extra free article is one more they can take without giving you an email address, which slows list growth and delays the upgrade to paid. Set to 0 to require a subscription for everything."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:325
+msgid "Count by IP as well as cookie"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:329
+msgid "Recommended"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:332
+msgid "Without this the free article count lives only in a cookie, and clearing it resets the meter."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:336
+msgid "Save and continue"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:341
+msgid "The free article allowance keeps whatever it is set to now, and without IP counting a reader can reset it by clearing a cookie."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:357
+msgid "Readers pay without leaving your site, on a page that is not competing with your header and sidebar."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:361
+msgid "Checkout is already set up the recommended way."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:367
+msgid "Payment taken inline, rather than redirecting to Stripe"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:368
+msgid "Stripe Payment Element, so readers get wallets and local methods, not only card fields"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:369
+msgid "A step-by-step form on a full-width standalone page"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:375
+msgid "Use the recommended checkout"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:376
+msgid "All of it is changeable afterwards under Checkout."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:381
+msgid "Readers will be sent to Stripe to pay instead of staying on your site, which converts less well."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:395
+msgid "Signup protection"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:396
+msgid "Free registration is the part of a paywall that attracts bots. A captcha on the signup form is the cheapest thing that stops them."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:404
+msgid "Captcha is configured."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:414
+#: src/Admin/Pages/SettingsPage.php:912
+msgid "Provider"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:417
+msgid "None for now"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:418
+msgid "Cloudflare Turnstile"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:419
+msgid "Google reCAPTCHA v3"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:420
+msgid "Google reCAPTCHA v2"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:425
+#: src/Admin/Pages/SettingsPage.php:923
+msgid "Site key"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:429
+#: src/Admin/Pages/SettingsPage.php:927
+msgid "Secret key"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:433
+msgid "Both come from your own Turnstile or reCAPTCHA account. Leaving the provider as None skips this — the setting is only doing anything once real keys are in place."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:437
+msgid "Finish setup"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:440
+msgid "Leaving the provider as None finishes setup without a captcha. Free registration is the part of a paywall bots find first, so this is worth coming back to."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:467
+msgid "Done"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:509
+msgid "Skip this step"
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:512
+msgid "You can come back to it — anything left undone is listed on your PaywallProject screens."
+msgstr ""
+
+#: src/Admin/Pages/OnboardingPage.php:523
+msgid "Go to the dashboard"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:136
+#: src/Admin/Pages/PaywallPage.php:541
+#: src/Frontend/RestrictedContentShortcode.php:76
+#: src/Restrictions/PaywallCardDataBuilder.php:168
+msgid "You've reached premium local news content"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:137
+#: src/Admin/Pages/PaywallPage.php:542
+#: src/Frontend/RestrictedContentShortcode.php:82
+#: src/Restrictions/PaywallCardDataBuilder.php:171
+msgid "Sign up for a free account or subscribe to continue. We rely on reader support to keep our journalism going."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:138
+#: src/Admin/Pages/PaywallPage.php:543
+#: src/Frontend/RestrictedContentShortcode.php:86
+#: src/Restrictions/PaywallCardDataBuilder.php:172
+msgid "View subscription options"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:141
+#: src/Admin/Pages/PaywallPage.php:546
+#: src/Restrictions/PaywallCardDataBuilder.php:156
+msgid "Create a free account, or log in"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:142
+#: src/Admin/Pages/PaywallPage.php:547
+#: src/Restrictions/PaywallCardDataBuilder.php:157
+msgid "Gain access to this article plus our newsletter."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:144
+#: src/Admin/Pages/PaywallPage.php:551
+#: src/Restrictions/PaywallCardDataBuilder.php:134
+msgid "You've reached your plan's article limit"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:145
+#: src/Admin/Pages/PaywallPage.php:552
+#: src/Restrictions/PaywallCardDataBuilder.php:135
+msgid "Upgrade to a higher plan to keep reading."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:146
+#: src/Admin/Pages/PaywallPage.php:439
+#: src/Admin/Pages/PaywallPage.php:553
+#: src/Restrictions/CommentGate.php:160
+#: src/Restrictions/PaywallCardDataBuilder.php:136
+msgid "View upgrade options"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:165
+#: src/Admin/Pages/PaywallPage.php:450
+msgid "Reset all paywall settings to defaults?"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:165
+#: src/Admin/Pages/PaywallPage.php:450
+#: src/Admin/Pages/RestrictionsPage.php:85
+#: src/Admin/Pages/RestrictionsPage.php:395
+msgid "Reset changes"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:172
+msgid "Style preset"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:172
+msgid "Presets only change typography, color, and spacing — your copy stays the same."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:179
+#: src/Frontend/RestrictedContentShortcode.php:75
+#: src/Restrictions/PaywallCardDataBuilder.php:167
+msgid "Subscribe to keep reading"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:192
+msgid "Colors"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:192
+msgid "Override the preset colors. Leave any field blank to use the preset default."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:195
+msgid "Box background color"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:196
+msgid "Text color"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:197
+msgid "Button color"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:198
+msgid "Button text color"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:206
+#: src/Admin/Pages/PaywallPage.php:217
+msgid "e.g. #ffffff"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:208
+msgid "Clear"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:214
+msgid "Lead-in fade color"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:219
+msgid "The last paragraph of the article fades into this color before the paywall card."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:223
+msgid "Layout"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:225
+msgid "Display style"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:227
+msgid "Inline — replaces article body with the card"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:228
+msgid "Modal — overlay popup on top of the article"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:233
+msgid "When to show the modal"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:236
+msgid "On page load"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:237
+msgid "After scrolling 40%"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:238
+msgid "On exit intent"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:243
+msgid "Delay (seconds)"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:246
+msgid "Used with \"On page load\". Ignored for scroll and exit triggers."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:252
+msgid "Embed the Stripe checkout form inside the modal so users can subscribe without leaving the article."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:253
+msgid "Requires at least one plan selected below. Uses the first selected plan."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:259
+msgid "Plan tiles"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:261
+msgid "Show plan tiles"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:263
+msgid "Show selected plans inside the subscribe box (or as tiles in modal layout)."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:267
+msgid "Plans to show"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:270
+msgid "No subscription levels yet. Create some on the Levels page first."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:284
+msgid "Free registration box"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:284
+msgid "Shown when a logged-out reader hits the paywall and free registration is enabled. Leave any field blank to use the default copy."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:286
+msgid "Enable free registration"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:289
+msgid "Enable free registration offer"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:290
+msgid "When enabled, anonymous visitors see the free registration form. When disabled, they see the subscribe box below."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:295
+msgid "Assign free level on sign-up"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:298
+msgid "-- None (no level assigned) --"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:303
+msgid "When a visitor completes the quick-register form, this level will be assigned to their account automatically."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:308
+msgid "Blocked email domains"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:311
+msgid "One domain per line (or comma-separated). Addresses at these domains cannot complete free registration — they can still subscribe to a paid plan. Subdomains are covered automatically (blocking \"moakt.cc\" also blocks \"mail.moakt.cc\"). Leave empty to allow all domains."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:315
+#: src/Admin/Pages/PaywallPage.php:354
+#: src/Admin/Pages/PaywallPage.php:385
+#: src/Admin/Pages/PaywallPage.php:407
+#: src/Admin/Pages/PaywallPage.php:430
+#: src/Admin/Pages/PaywallPage.php:1003
+msgid "Heading"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:319
+#: src/Admin/Pages/PaywallPage.php:358
+#: src/Admin/Pages/PaywallPage.php:389
+#: src/Admin/Pages/PaywallPage.php:411
+#: src/Admin/Pages/PaywallPage.php:434
+#: src/Admin/Pages/PaywallPage.php:1013
+msgid "Subhead"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:323
+#: src/Admin/Pages/PaywallPage.php:362
+#: src/Admin/Pages/PaywallPage.php:393
+#: src/Admin/Pages/PaywallPage.php:415
+#: src/Admin/Pages/PaywallPage.php:438
+msgid "Button label"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:327
+#: src/Admin/Pages/PaywallPage.php:366
+#: src/Admin/Pages/PaywallPage.php:397
+#: src/Admin/Pages/PaywallPage.php:419
+#: src/Admin/Pages/PaywallPage.php:442
+msgid "Button URL"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:328
+msgid "Defaults to your register page"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:331
+msgid "Subscription-options link"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:333
+msgid "Enjoy unlimited access."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:334
+msgid "See subscription options"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:335
+msgid "Optional note + link shown below the form, linking to your subscribe page. Leave the link label blank to hide it."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:339
+#: src/Admin/Pages/PaywallPage.php:370
+msgid "\"Already a subscriber?\" link"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:340
+#: src/Admin/Pages/PaywallPage.php:371
+#: src/Admin/Pages/PaywallPage.php:424
+msgid "Show the secondary \"Log in here\" link below the button."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:352
+msgid "Subscribe box"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:352
+msgid "Shown when a logged-out reader hits the paywall and free registration is disabled. Leave any field blank to use the default copy."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:367
+#: src/Admin/Pages/PaywallPage.php:399
+#: src/Admin/Pages/PaywallPage.php:420
+#: src/Admin/Pages/PaywallPage.php:443
+msgid "Defaults to your subscribe page"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:383
+msgid "Upgrade box (capped subscribers)"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:383
+msgid "Shown when a logged-in subscriber has exhausted their plan's article quota. Leave any field blank to use the default copy."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:400
+msgid "Override the upgrade button destination. Leave blank to use the configured subscribe page."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:405
+msgid "Comment box — logged out"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:405
+msgid "Shown in place of the comment form when commenting is restricted (Restrictions → Comments) and the visitor is logged out. Leave any field blank to use the default copy."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:408
+#: src/Restrictions/CommentGate.php:164
+msgid "Become a member to comment"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:412
+#: src/Restrictions/CommentGate.php:165
+msgid "Join the discussion and support local journalism."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:416
+#: src/Restrictions/CommentGate.php:166
+msgid "Become a member"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:423
+msgid "\"Already a member?\" link"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:428
+msgid "Comment box — members"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:428
+msgid "Shown in place of the comment form when commenting is restricted and a logged-in member is not on an allowed level. Leave any field blank to use the default copy."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:431
+#: src/Restrictions/CommentGate.php:158
+msgid "Upgrade to join the discussion"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:435
+#: src/Restrictions/CommentGate.php:159
+msgid "Your plan doesn't include commenting."
+msgstr ""
+
+#. translators: %d%% of real width — e.g. 46% scale
+#: src/Admin/Pages/PaywallPage.php:470
+#, php-format
+msgid "Scaled to %d%% — proportions match the live article."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:476
+msgid "Anonymous"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:477
+#: src/Frontend/AccountShortcode.php:222
+msgid "Upgrade"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:898
+msgid "Per category"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:902
+msgid "No categories found. Create categories under Posts → Categories first."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:911
+msgid "Optional. Override heading and subhead for specific categories. Leave a field blank to inherit the global copy above. When a post matches multiple categories, primary category wins (if set), otherwise first matching row."
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:922
+msgid "+ Add category override"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:927
+msgid "Preview as category"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:934
+msgid "— Default (global copy) —"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:982
+msgid "Category"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:988
+msgid "— Select a category —"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:1009
+#: src/Admin/Pages/PaywallPage.php:1018
+msgid "Inherit global"
+msgstr ""
+
+#: src/Admin/Pages/PaywallPage.php:1102
+msgid "Sample article"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:85
+#: src/Admin/Pages/RestrictionsPage.php:395
+msgid "Reset all restriction settings to defaults?"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:91
+msgid "Use the settings below to set your content restrictions. You can also set individual post restrictions in the Visibility metabox on each post."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:94
+msgid "Metering"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:95
+msgid "Limited article window"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:110
+msgid "How long a viewed-article entry stays counted before the meter forgets it."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:117
+msgid "Article detection"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:118
+msgid "Article container selector (posts)"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:121
+msgid "CSS selector for the post body. The resolver hides this container until it decides whether to show the article or the paywall."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:124
+msgid "Article container selector (pages)"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:127
+msgid "CSS selector for page body content. Defaults match most themes."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:134
+msgid "Restriction rules"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:141
+msgid "Taxonomy"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:141
+msgid "category, tag, etc."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:169
+msgid "+ Add restricted content"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:171
+msgid "When no rules are added, all content is allowed. Add a rule to restrict matching content; Number Allowed is the free article allowance before the paywall appears."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:176
+msgid "Counting behavior"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:177
+msgid "Combined restrictions"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:179
+msgid "Use a single counter across all restriction rows. When off, each row counts independently."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:187
+msgid "Lapsed access"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:188
+msgid "Free-level fallback"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:190
+msgid "Let past-due, canceled, or expired subscribers on a paid level see whatever a free level can access."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:192
+msgid "Free level to mirror"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:195
+msgid "— Select a free level —"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:200
+msgid "Lapsed paid subscribers will see exactly what this level can access. Their status and level are unchanged — this only widens what they can read."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:204
+msgid "Lead-in and bypass"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:205
+msgid "Lead-in word count"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:208
+msgid "Number of words shown before the subscribe box. Works regardless of how the content is formatted (single paragraph, many paragraphs, or pasted text)."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:211
+msgid "Free window (days)"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:214
+msgid "Keep rule-restricted posts free for this many days after their publish date, then gate them normally (paywall or free registration). 0 disables the window. Does not affect posts explicitly set to \"Always require\" or specific levels — those always gate. Note: if you run a full-page cache, cached copies may stay free past the window until purged."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:217
+msgid "Bypass restrictions"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:241
+msgid "Selected roles always bypass the paywall. Administrator is always included."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:244
+msgid "Bypass categories"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:260
+msgid "Filter categories…"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:261
+msgid "Filter categories"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:278
+msgid "No categories found."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:281
+msgid "Posts in selected categories always bypass the paywall, regardless of restriction rules."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:284
+msgid "Bypass tags"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:302
+msgid "Filter tags…"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:303
+msgid "Filter tags"
+msgstr ""
+
+#. translators: %d: number of hidden tags
+#: src/Admin/Pages/RestrictionsPage.php:331
+#, php-format
+msgid "See %d more tag…"
+msgid_plural "See %d more tags…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/RestrictionsPage.php:362
+msgid "No tags found."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:365
+msgid "Posts with selected tags always bypass the paywall, regardless of restriction rules."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:375
+msgid "Comments"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:377
+msgid "Restrict commenting"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:379
+msgid "Only allow subscribers to post comments"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:380
+msgid "Blocks comment submission for non-subscribers on themes using the standard comment form. Site staff (comment moderators) can always comment. Third-party comment systems (Disqus, wpDiscuz, etc.) are not affected."
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:383
+msgid "Allowed levels"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:385
+msgid "e.g. 1, 2"
+msgstr ""
+
+#: src/Admin/Pages/RestrictionsPage.php:386
+msgid "Comma-separated level IDs allowed to comment. Leave blank to allow any active subscriber. The prompt shown to everyone else — heading, subhead, button, and styling — is configured under Paywall."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:243
+msgid "From name"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:247
+#: src/Admin/Pages/SettingsPage.php:1277
+msgid "From email"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:251
+msgid "Admin notification email(s)"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:254
+msgid "Separate multiple addresses with commas. Leave blank to use the site admin email."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:257
+msgid "Currency options"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:259
+msgid "Currency"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:266
+msgid "Default currency for new levels and fallback checkout displays."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:270
+msgid "Currency position"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:280
+msgid "Thousand separator"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:284
+msgid "Decimal separator"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:288
+msgid "Number of decimals"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:329
+msgid "Subscribe page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:329
+msgid "Auto-inserts [ppaccess_subscribe] when first selected."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:330
+msgid "Login page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:330
+msgid "Auto-inserts [ppaccess_login] when first selected."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:331
+msgid "Account page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:331
+msgid "Auto-inserts [ppaccess_account] when first selected."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:332
+msgid "Terms page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:335
+msgid "Map plugin destinations to WordPress pages. When you select an empty page, the matching shortcode is appended automatically so visitors see the right form."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:341
+#: src/Admin/Pages/SettingsPage.php:915
+#: src/Admin/Pages/SettingsPage.php:1214
+#: src/Admin/Pages/SubscribersPage.php:177
+msgid "None"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:355
+msgid "Login redirect URL"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:358
+msgid "Optional same-site URL used after successful login."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:362
+msgid "Registration redirect URL"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:365
+msgid "Optional same-site fallback used after public registration and free account claims."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:395
+msgid "All"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:434
+msgid "Remove restriction"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:465
+msgid "Required to process Stripe webhooks securely. Used to verify webhook requests from Stripe. Starts with whsec_."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:575
+msgid "PaywallProject payments"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:579
+msgid "Connected"
+msgstr ""
+
+#. translators: %s: fee percentage, for example 2.5.
+#: src/Admin/Pages/SettingsPage.php:590
+#, php-format
+msgid "Your payments are handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are. PaywallProject retains %s%% of each transaction."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:594
+msgid "Your payments are handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are, at no platform fee."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:601
+msgid "Disconnect"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:603
+msgid "Payments stop until your own Stripe keys are in place below."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:614
+msgid "Connecting through PaywallProject is unavailable right now, because the platform fee for this site could not be retrieved. Enter your own Stripe API keys below, or try again shortly."
+msgstr ""
+
+#. translators: %s: fee percentage, for example 2.5.
+#: src/Admin/Pages/SettingsPage.php:628
+#, php-format
+msgid "Connect the Stripe account you already have, and everything else is handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are. PaywallProject retains %s%% of each transaction."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:632
+msgid "Connect the Stripe account you already have, and everything else is handled for you — no API keys to manage, no webhooks to configure, and renewals, cancellations and failed payments keep working on their own. Your customers, your payouts and your Stripe dashboard stay exactly as they are, at no platform fee."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:653
+msgid "Test publishable key"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:654
+msgid "Test secret key"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:655
+msgid "Test signing secret"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:658
+msgid "Live publishable key"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:659
+msgid "Live secret key"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:660
+msgid "Live signing secret"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:693
+msgid "Mode"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:695
+msgid "Test"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:696
+msgid "Live"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:698
+msgid "Checkout style, form layout, and page template now live under"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:720
+msgid "Webhook"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:723
+msgid "Handled by PaywallProject"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:725
+msgid "Stripe sends this account's events to PaywallProject, which forwards them here. There is nothing to set up, and no signing secret to enter."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:734
+#: src/Admin/Pages/SettingsPage.php:790
+#: src/Admin/Pages/SubscribersPage.php:188
+msgid "Active"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:737
+#: src/Admin/Pages/SettingsPage.php:815
+msgid "Not configured"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:742
+#: src/Admin/Pages/SettingsPage.php:792
+msgid "Re-create Webhook"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:742
+#: src/Admin/Pages/SettingsPage.php:816
+msgid "Set Up Webhook"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:752
+msgid "Creates a webhook in Stripe and saves the signing secret automatically. Required for subscription renewals, cancellations, and payment events."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:767
+msgid "Working…"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:779
+msgid "Request failed. Please try again."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:837
+msgid "Stripe Tax"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:839
+msgid "Calculate sales tax on checkout via Stripe Tax."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:841
+msgid "Tax code"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:844
+msgid "Tax must be enabled per state under"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:845
+msgid "Stripe Tax → Locations"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:846
+msgid "Find the right tax code at"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:863
+msgid "Customer Portal"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:864
+msgid "Show a \"Manage billing\" link from My Account."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:881
+msgid "WooCommerce is active and its order APIs are available."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:881
+msgid "WooCommerce is not active. Enable this option now or activate WooCommerce first; processing will begin automatically once both are available."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:883
+msgid "Use WooCommerce for checkout and let Paywall Project enforce access. Product and variation mappings are configured on each subscription level."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:885
+msgid "Enable WooCommerce payments"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:887
+msgid "Grant and maintain Paywall Project access from paid WooCommerce orders."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:891
+msgid "Dependency status"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:893
+msgid "Available"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:893
+msgid "Not available"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:898
+msgid "Product mapping"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:899
+msgid "Edit a level under Paywall Project → Levels and select the WooCommerce products or variations that grant it. If an order contains multiple mapped items, the first matching item is used because a subscriber has one current level."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:931
+msgid "reCAPTCHA v3 threshold"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:934
+msgid "Only applies to reCAPTCHA v3. Scores below this value fail verification."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:948
+msgid "Enable Slack notifications"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:949
+msgid "Post key events to a Slack channel."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:952
+msgid "Incoming webhook URL"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:956
+msgid "Events to send"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1003
+msgid "Events"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1008
+#: src/Admin/Pages/ToolsPage.php:396
+msgid "All events"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1010
+msgid "Includes any event added in a future release."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1032
+msgid "custom — not a built-in event"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1037
+msgid "Select nothing to receive every event, same as \"All events\"."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1063
+msgid "Send a test"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1071
+msgid "Save and send test"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1074
+msgid "Saves the tab, then sends a sample payload to this endpoint only — regardless of which events it is subscribed to, so you can check it works before deciding what it should listen to."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1089
+msgid "Outgoing webhooks fire on subscriber events. Useful for Zapier, Make, Pabbly, or your own integrations. Each one has its own \"send a test\" button below."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1094
+#: src/Admin/Pages/SettingsPage.php:1116
+#: src/Insights/ReadingHistoryPrivacy.php:111
+msgid "URL"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1099
+#: src/Admin/Pages/SettingsPage.php:1121
+msgid "Signing secret"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1106
+#: src/Admin/Pages/SettingsPage.php:1148
+msgid "Remove webhook"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1107
+msgid "Marked for removal — click Save changes to confirm."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1113
+msgid "Add a new webhook"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1149
+msgid "Undo remove"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1204
+msgid "Gift purchase page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1204
+msgid "Auto-inserts [ppaccess_gift_subscriptions] when first selected."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1205
+msgid "Gift redemption page"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1205
+msgid "Auto-inserts [ppaccess_gift_redemptions] when first selected."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1208
+msgid "Configure the public gift purchase and redemption flow. Gifts are one-time prepaid access periods based on existing paid levels."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1226
+msgid "Gift checkout template"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1234
+msgid "Renders the gift checkout inside the current page content."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1235
+msgid "Uses the two-column checkout and order summary layout."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1247
+#: src/Frontend/GiftShortcodes.php:304
+msgid "Gift message"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1249
+msgid "Allow buyers to include a custom recipient message."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1253
+msgid "Recipient reminder"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1255
+msgid "Send one reminder for delivered gifts that remain unredeemed."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1258
+msgid "Reminder delay"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1260
+msgid "days after delivery"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1275
+msgid "Default email-related settings. Per-template content is edited under the Emails tab."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1291
+msgid "Search engine access"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1293
+msgid "Let known search crawlers index restricted articles."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1294
+msgid "Verify crawler identity with reverse DNS."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1295
+msgid "These SEO controls only affect recognized search engine bots. Regular readers still follow the restriction rules."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1299
+msgid "Debug logging"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1300
+msgid "Record verbose events in the event log."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1303
+msgid "Event log retention (days)"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1307
+msgid "Subscriber RSS feed"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1309
+msgid "Let active subscribers add a personal, full-content RSS feed link from My Account."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1313
+msgid "Leaky Paywall migrator"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1315
+msgid "Show the Leaky Paywall importer on the Tools page."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1316
+msgid "Off by default. Enable this only while migrating from Leaky Paywall."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1320
+msgid "Stripe reconciliation"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1322
+msgid "Show the Stripe reconciliation report on the Tools page."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1323
+msgid "Off by default. The report compares every live Stripe subscription against this site and changes nothing; the repair beside it writes expiry dates. Enable it while checking or fixing a drift, then switch it back off."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1327
+#: src/Admin/Pages/SubscriberDetailPage.php:392
+msgid "Reading history"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1329
+msgid "Record which articles each subscriber opens."
+msgstr ""
+
+#. translators: %d: number of days reading history is kept.
+#: src/Admin/Pages/SettingsPage.php:1334
+#, php-format
+msgid "Off by default. Kept for %d days, and used to evidence that a subscription was actually used when a payment is disputed. Because this records named people's reading, check your privacy policy before enabling it. Entries are included in the personal-data export and erase tools."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1352
+msgid "Custom registration fields"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1357
+msgid "Label"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1361
+msgid "Meta key"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1365
+msgid "Field type"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1376
+msgid "Yes"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1379
+msgid "Where"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1381
+msgid "Registration"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1385
+msgid "Add field"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php:1388
+msgid "Configured fields"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:81
+msgid "Back to subscribers"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:88
+msgid "Jump to subscriber by name, email, or ID…"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:89
+msgid "Jump to subscriber"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:123
+#: src/Admin/Pages/SubscriberDetailPage.php:199
+msgid "Subscriber ID"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:126
+#: src/Admin/Pages/SubscriberDetailPage.php:133
+#: src/Admin/Pages/TransactionDetailPage.php:105
+msgid "View in Stripe"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:130
+#: src/Admin/Pages/SubscriberDetailPage.php:206
+msgid "Subscription ID"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:144
+msgid "Manual edit"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:149
+msgid "This is the subscriber’s login and the address used for account notices. Changing it also updates the linked Stripe customer, if one is connected."
+msgstr ""
+
+#. translators: %s: subscription status.
+#: src/Admin/Pages/SubscriberDetailPage.php:176
+#, php-format
+msgid "Current status \"%s\" was set by Stripe. You can switch to Active or Canceled."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:192
+msgid "Expires (date)"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:195
+#: src/Admin/Pages/SubscribersPage.php:200
+msgid "Leave empty for never expires."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:202
+msgid "Stripe customer ID. Clear this field to disconnect the subscriber from Stripe locally — the customer record in Stripe is not deleted."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:209
+msgid "Leave empty for non-recurring or to detach the subscription locally."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:213
+#: src/Admin/Pages/TransactionDetailPage.php:157
+#: src/Frontend/CheckoutRenderer.php:1031
+#: src/Frontend/GiftShortcodes.php:517
+#: src/Subscriptions/FormFields.php:70
+msgid "Shipping address"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:219
+#: src/Admin/Pages/SubscriberDetailPage.php:245
+msgid "Line 1"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:223
+#: src/Admin/Pages/SubscriberDetailPage.php:249
+msgid "Line 2"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:227
+#: src/Admin/Pages/SubscriberDetailPage.php:253
+#: src/Frontend/CheckoutRenderer.php:982
+#: src/Frontend/CheckoutRenderer.php:1042
+#: src/Frontend/GiftShortcodes.php:521
+msgid "City"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:231
+#: src/Admin/Pages/SubscriberDetailPage.php:257
+#: src/Frontend/CheckoutRenderer.php:1004
+#: src/Frontend/CheckoutRenderer.php:1064
+msgid "State / Province"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:235
+#: src/Admin/Pages/SubscriberDetailPage.php:261
+#: src/Frontend/CheckoutRenderer.php:718
+#: src/Frontend/CheckoutRenderer.php:1008
+#: src/Frontend/CheckoutRenderer.php:1068
+#: src/Frontend/GiftShortcodes.php:532
+msgid "Postal code"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:243
+#: src/Admin/Pages/TransactionDetailPage.php:156
+#: src/Frontend/CheckoutRenderer.php:971
+#: src/Subscriptions/FormFields.php:60
+msgid "Billing address"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:268
+#: src/Admin/Pages/SubscriberDetailPage.php:364
+msgid "Phone"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:270
+#: src/Frontend/SubscribeShortcode.php:257
+#: src/Subscriptions/FormFields.php:50
+msgid "Phone number"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:296
+msgid "Status history"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:298
+msgid "No status changes recorded yet."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:312
+msgid "Renewed"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:329
+msgid "View all transactions"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:332
+msgid "No transactions recorded."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:398
+msgid "Download full history (CSV)"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:404
+msgid "No article views recorded in the last 90 days. Reading history is only collected from the point this version of the plugin was installed — it cannot be backfilled."
+msgstr ""
+
+#. translators: 1: article views, 2: separate days with a view
+#: src/Admin/Pages/SubscriberDetailPage.php:411
+#, php-format
+msgid "%1$s articles opened across %2$s separate days in the last 90 days."
+msgstr ""
+
+#. translators: 1: first view date, 2: most recent view date
+#: src/Admin/Pages/SubscriberDetailPage.php:420
+#, php-format
+msgid "First %1$s, most recent %2$s."
+msgstr ""
+
+#. translators: %s: number of views shown in the table
+#: src/Admin/Pages/SubscriberDetailPage.php:463
+#, php-format
+msgid "Showing the %s most recent. Download the CSV for the full retained history."
+msgstr ""
+
+#. translators: 1: gifts used this month, 2: total allowance this month
+#: src/Admin/Pages/SubscriberDetailPage.php:498
+#, php-format
+msgid "Used %1$d of %2$d gifts this calendar month."
+msgstr ""
+
+#. translators: 1: level allowance, 2: extra gifts granted by an admin
+#: src/Admin/Pages/SubscriberDetailPage.php:506
+#, php-format
+msgid "(%1$d from their plan plus %2$d granted here.)"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:518
+msgid "Grant extra gifts:"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:520
+msgid "Grant"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:521
+msgid "Reset this month’s usage"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:523
+msgid "Remove extra gifts"
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:527
+msgid "Extra gifts apply to this calendar month only. A reset restarts the count from now — links already sent keep working."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:531
+msgid "No gifts sent this month."
+msgstr ""
+
+#: src/Admin/Pages/SubscriberDetailPage.php:536
+msgid "Sent to"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:133
+#: src/Admin/Pages/SubscribersPage.php:155
+#: src/Admin/Pages/SubscribersPage.php:224
+msgid "Create subscriber"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:136
+msgid "Search subscribers"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:156
+msgid "Manually create a subscriber account for check or offline payments."
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:162
+msgid "The subscriber will use this email to log in. If a WordPress user with this email already exists but isn’t a subscriber yet, the subscription is added to their existing account."
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:190
+msgid "Trialing"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:191
+msgid "Canceled"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:192
+#: src/Frontend/AccountShortcode.php:711
+msgid "Expired"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:204
+msgid "Payment method"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:207
+msgid "Manual / Check"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:208
+msgid "Stripe"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:209
+msgid "Free / Complimentary"
+msgstr ""
+
+#: src/Admin/Pages/SubscribersPage.php:218
+msgid "Send welcome email with password reset link"
+msgstr ""
+
+#. translators: %d: count
+#: src/Admin/Pages/SubscribersPage.php:278
+#, php-format
+msgid "%d subscriber removed."
+msgid_plural "%d subscribers removed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/Pages/ToolsPage.php:64
+msgid "Export subscribers"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:71
+msgid "Filter by saved level preset"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:73
+msgid "All subscribers"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:91
+msgid "Hold Ctrl/Cmd to select several. Leave unselected for all levels; a selection here overrides the preset above."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:100
+msgid "Expires between"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:106
+msgid "Leave blank to ignore dates. When a range is set, \"never expires\" accounts are excluded."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:107
+msgid "Download CSV"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:115
+msgid "Reconcile Stripe payments"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:118
+msgid "Compares each live Stripe subscription's current period end against that subscriber's expiry date on this site, and lists any where the site is behind — a renewal that was paid in Stripe but never applied here. Only mismatches are included, so an empty report means everything is in step."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:121
+msgid "Download the report first: it changes nothing, and it is the same list the repair acts on. Repair then moves each of those expiry dates forward to the period Stripe is billing. It only ever moves an expiry forward, only for a live Stripe subscription against a subscriber who is still active here, and it does not touch anyone's status. Everything it declines to touch is listed with the reason."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:126
+msgid "Download report (CSV)"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:128
+msgid "This updates subscriber expiry dates from Stripe. Download the report first if you have not already. Continue?"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:129
+msgid "Repair expiry dates"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:138
+msgid "Import subscribers"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:145
+msgid "Import CSV"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:147
+msgid "Download sample CSV"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:153
+msgid "Columns: email, first_name (optional), last_name (optional), level_id, status, expires, customer_id (optional), subscription_id (optional), gateway (optional), phone (optional), shipping_name (optional), shipping_line1 (optional), shipping_line2 (optional), shipping_city (optional), shipping_state (optional), shipping_postal_code (optional), shipping_country (optional). Expiration can be: UNIX timestamp, YYYY-MM-DD, or any date string supported by strtotime() (e.g., \"+1 year\", \"Dec 31, 2099\")."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:165
+msgid "Migration: Leaky Paywall importer"
+msgstr ""
+
+#. translators: %d = number of levels
+#: src/Admin/Pages/ToolsPage.php:181
+#, php-format
+msgid "Level mapping (%d levels)"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:187
+msgid "For each PaywallProject level, enter the corresponding Leaky Paywall level ID (the number stored in user meta). Unmapped levels are skipped."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:192
+msgid "PaywallProject level"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:193
+msgid "Leaky Paywall level ID"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:212
+msgid "Run import (dry run)"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:213
+msgid "Commit changes"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:249
+msgid "Starting…"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:256
+msgid " transactions"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:257
+msgid " groups"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:258
+msgid " users"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:280
+msgid "Error — check the event log."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:295
+msgid "Migration complete."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:296
+msgid "Preview complete. Review the details below."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:309
+msgid "Network hiccup — retrying…"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:313
+msgid "Network error — try again."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:324
+msgid "This will write subscriber data to the database. Continue?"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:340
+msgid "Dry run — user details"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:341
+msgid "Review what would happen to each subscriber if you run the import with \"Commit changes\" checked."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:347
+msgid "LP level"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:348
+msgid "PP level"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:349
+msgid "LP status"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:350
+msgid "New status"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:353
+msgid "Customer ID"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:355
+msgid "Shipping"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:382
+msgid "Event log (last 100 matching events)"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:383
+msgid "Warnings and errors are shown by default. Enable debug logging in Advanced settings to record verbose events."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:388
+msgid "Clear event log"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:393
+msgid "Show"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:395
+msgid "Warnings and errors"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:397
+msgid "Debug events"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:473
+msgid "No warning or error events logged."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:477
+msgid "No debug events logged."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:480
+msgid "No events logged."
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:495
+msgid "Email delivery log"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:504
+msgid "Open template"
+msgstr ""
+
+#: src/Admin/Pages/ToolsPage.php:517
+msgid "Stripe settings"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:53
+msgid "Transaction not found."
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:93
+msgid "Back to transactions"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:102
+msgid "Transaction reference"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:120
+msgid "Details"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:136
+msgid "no account"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:164
+msgid "Metadata"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:292
+#: src/Admin/Pages/TransactionDetailPage.php:293
+#: src/Admin/Pages/TransactionDetailPage.php:294
+msgid "Subscription checkout"
+msgstr ""
+
+#: src/Admin/Pages/TransactionDetailPage.php:297
+msgid "Free claim"
+msgstr ""
+
+#: src/Admin/Pages/TransactionsPage.php:53
+msgid "Search transactions"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:61
+msgid "Paywall visibility"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:91
+msgid "Use site rules"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:92
+msgid "Always free"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:93
+msgid "Always require subscription"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:94
+msgid "Require specific levels"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:98
+msgid "Select which levels can access this content:"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:113
+msgid "If only paid levels are selected, free registration will not be offered."
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:121
+msgid "Lead-in word count (optional override)"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:124
+msgid "words"
+msgstr ""
+
+#: src/Admin/VisibilityMetabox.php:127
+msgid "Leave blank to use site default. Set to 0 to hide all content before the paywall."
+msgstr ""
+
+#: src/ArticleGifts/ArticleGiftService.php:309
+msgid "Your plan does not include gift articles."
+msgstr ""
+
+#: src/ArticleGifts/ArticleGiftService.php:318
+msgid "That article cannot be gifted."
+msgstr ""
+
+#: src/ArticleGifts/ArticleGiftService.php:327
+msgid "You have used all of your gift articles for this month."
+msgstr ""
+
+#: src/ArticleGifts/ArticleGiftService.php:353
+msgid "Could not create the gift link. Please try again."
+msgstr ""
+
+#: src/ArticleGifts/ArticleGiftService.php:409
+msgid "That gift link has already been opened or is no longer available."
+msgstr ""
+
+#: src/Emails/EmailService.php:126
+msgid "Email send skipped by integration."
+msgstr ""
+
+#: src/Emails/EmailService.php:133
+msgid "Email template is disabled."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:87
+#: src/Frontend/AccountShortcode.php:122
+#: src/Frontend/AccountShortcode.php:240
+#: src/Frontend/AccountShortcode.php:423
+#: src/Frontend/AccountShortcode.php:461
+msgid "My account"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:106
+msgid "Your group membership has ended. Please subscribe to regain access."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:207
+msgid "Your subscription was canceled."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:208
+msgid "Your subscription has expired."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:215
+msgid "Resume"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:219
+msgid "Renew subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:225
+msgid "Start new subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:228
+msgid "Change plan"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:231
+msgid "Update payment method"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:234
+msgid "Manage subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:241
+msgid "Manage your subscription and personal details."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:246
+msgid "Your plan"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:261
+msgid "Your subscription is set to cancel at the end of the current billing period."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:264
+msgid "Your last payment failed. Please update your payment method to restore access."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:282
+msgid "No active subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:326
+msgid "Billed daily"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:327
+msgid "Billed weekly"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:328
+msgid "Billed annually"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:329
+msgid "Billed monthly"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:334
+msgid "days"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:335
+msgid "weeks"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:336
+msgid "years"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:337
+msgid "months"
+msgstr ""
+
+#. translators: 1: billing interval count, 2: billing interval unit.
+#: src/Frontend/AccountShortcode.php:342
+#, php-format
+msgid "Billed every %1$d %2$s"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:426
+msgid "You’re already signed in."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:429
+msgid "Go to my account"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:431
+#: src/Frontend/AccountShortcode.php:791
+msgid "Sign out"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:462
+msgid "Sign in to manage your subscription and account details."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:466
+msgid "Your password has been reset. Please sign in with your new password."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:468
+#: src/Frontend/AccountShortcode.php:482
+#: templates/paywall-card-modal.php:52
+msgid "Sign in"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:473
+msgid "Email or username"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:477
+#: src/Frontend/CheckoutRenderer.php:275
+#: src/Frontend/CheckoutRenderer.php:532
+#: src/Frontend/GiftShortcodes.php:466
+msgid "Password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:483
+msgid "Forgot password?"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:509
+#: src/Frontend/AccountShortcode.php:555
+msgid "Reset password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:510
+msgid "Enter your email and we’ll send you a link to reset your password."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:513
+msgid "Forgot password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:523
+msgid "Send reset link"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:524
+#: src/Frontend/AccountShortcode.php:582
+msgid "Back to sign in"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:559
+msgid "Link expired"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:560
+msgid "This password reset link is invalid or has expired. Request a new one to continue."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:562
+msgid "Request a new link"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:565
+msgid "Choose a new password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:572
+#: src/Frontend/AccountShortcode.php:625
+msgid "New password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:576
+#: src/Frontend/AccountShortcode.php:629
+msgid "Confirm new password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:581
+msgid "Save new password"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:609
+msgid "Profile"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:633
+msgid "Leave the password fields blank to keep your current password."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:635
+msgid "Save profile"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:663
+msgid "RSS feed"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:664
+msgid "Add this personal link to your feed reader to get full articles, including subscriber-only content."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:667
+msgid "Your feed URL"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:673
+msgid "Regenerate link"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:708
+msgid "Not opened yet"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:709
+msgid "Read"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:710
+msgid "Revoked"
+msgstr ""
+
+#. translators: %d: monthly gift allowance
+#: src/Frontend/AccountShortcode.php:730
+#, php-format
+msgid "gift left of %d this month"
+msgid_plural "gifts left of %d this month"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: date the allowance resets
+#: src/Frontend/AccountShortcode.php:739
+#, php-format
+msgid "Resets %s"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:747
+msgid "Open any article and choose “Gift this article” to send one. Each gift unlocks that article for one person, once — to share with several people, send each of them their own."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:750
+msgid "You haven’t sent any gifts this month."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:763
+msgid "Shared by link"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:768
+msgid "Revoke"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:796
+msgid "Cancel subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:818
+msgid "Cancel subscription?"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:819
+msgid "Your access stays active until the end of the current billing period, then your subscription won't renew. You can resubscribe anytime."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:821
+msgid "Keep subscription"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:822
+msgid "Yes, cancel"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:852
+#: src/Groups/GroupRepository.php:32
+msgid "Group Account"
+msgstr ""
+
+#. translators: 1: used seats, 2: total seats
+#: src/Frontend/AccountShortcode.php:859
+#: src/Frontend/GroupDashboardShortcode.php:96
+#, php-format
+msgid "Using %1$d of %2$d seats."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:904
+#: src/Frontend/GroupDashboardShortcode.php:141
+msgid "Add a Member"
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:924
+msgid "All seats are filled."
+msgstr ""
+
+#. translators: %s: group name
+#: src/Frontend/AccountShortcode.php:935
+#: src/Frontend/GroupDashboardShortcode.php:178
+#, php-format
+msgid "You are a member of %s."
+msgstr ""
+
+#: src/Frontend/AccountShortcode.php:941
+#: src/Frontend/GroupDashboardShortcode.php:184
+msgid "Group owner:"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:216
+msgid "Gift this article"
+msgstr ""
+
+#. translators: 1: gifts remaining, 2: monthly gift allowance
+#: src/Frontend/ArticleGiftUi.php:223
+#, php-format
+msgid "%1$d of %2$d gifts left this month"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:228
+msgid "No gifts left this month"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:234
+msgid "Creates a link that unlocks this article for one person, once. It expires in 72 hours. To share with several people, send each of them their own gift."
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:236
+msgid "Send to (optional)"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:237
+msgid "friend@example.com"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:238
+msgid "Create gift link"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:241
+msgid "Your gift link"
+msgstr ""
+
+#: src/Frontend/ArticleGiftUi.php:244
+msgid "Copy"
+msgstr ""
+
+#: src/Frontend/AuthShortcodes.php:37
+msgid "Sign up"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:59
+#: src/Frontend/CheckoutRenderer.php:121
+msgid "Order summary"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:139
+msgid "Home"
+msgstr ""
+
+#. translators: %s: site name
+#: src/Frontend/CheckoutRenderer.php:142
+#, php-format
+msgid "Go to %s home"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:239
+msgid "Renewing your subscription"
+msgstr ""
+
+#. translators: 1: current expiry date, 2: new expiry date after renewal.
+#: src/Frontend/CheckoutRenderer.php:243
+#, php-format
+msgid "Your current access expires %1$s. Completing this purchase will extend it to %2$s."
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:284
+#: src/Frontend/CheckoutRenderer.php:496
+#: src/Frontend/CheckoutRenderer.php:730
+#: src/Frontend/GiftShortcodes.php:313
+#: src/Subscriptions/FormFields.php:65
+msgid "Coupon code"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:362
+msgid "Pay"
+msgstr ""
+
+#. translators: 1: minimum amount, 2: maximum amount.
+#: src/Frontend/CheckoutRenderer.php:390
+#, php-format
+msgid "Enter an amount between %1$s and %2$s."
+msgstr ""
+
+#. translators: %s: minimum amount.
+#: src/Frontend/CheckoutRenderer.php:393
+#, php-format
+msgid "Minimum %s."
+msgstr ""
+
+#. translators: %s: maximum amount.
+#: src/Frontend/CheckoutRenderer.php:396
+#, php-format
+msgid "Maximum %s."
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:402
+msgid "Choose your amount"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:471
+#: src/Frontend/CheckoutRenderer.php:691
+msgid "Phone Number"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:477
+#: src/Frontend/CheckoutRenderer.php:697
+msgid "Company Name"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:520
+msgid "Enter your email to continue."
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:535
+msgid "Forgot your password? Email me a sign-in link"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:540
+msgid "We will check whether this email already has an account."
+msgstr ""
+
+#. translators: %s: billing interval.
+#: src/Frontend/CheckoutRenderer.php:600
+msgid "One time"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:604
+#: src/Frontend/CheckoutRenderer.php:772
+msgid "Due today"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:608
+#: src/Frontend/CheckoutRenderer.php:839
+msgid "Billing starts"
+msgstr ""
+
+#. translators: 1: trial period count, 2: trial period unit.
+#: src/Frontend/CheckoutRenderer.php:609
+#: src/Frontend/CheckoutRenderer.php:840
+#, php-format
+msgid "In %1$d %2$s(s)"
+msgstr ""
+
+#. translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit.
+#: src/Frontend/CheckoutRenderer.php:616
+#: src/Frontend/CheckoutRenderer.php:779
+#, php-format
+msgid "You'll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s(s)."
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:711
+msgid "— Select —"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:736
+msgid "No extra billing details are required for this plan."
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:812
+msgid "I agree to the terms above"
+msgstr ""
+
+#. translators: 1: trial amount, 2: level name, 3: trial period count, 4: trial period unit, 5: subscription price and interval.
+#: src/Frontend/CheckoutRenderer.php:846
+#, php-format
+msgid "You'll be charged %1$s today. Your %2$s subscription begins in %3$d %4$s(s) at %5$s."
+msgstr ""
+
+#. translators: %s: access interval.
+#: src/Frontend/CheckoutRenderer.php:911
+#, php-format
+msgid "Access for 1 %s"
+msgstr ""
+
+#. translators: 1: interval count, 2: interval unit.
+#: src/Frontend/CheckoutRenderer.php:912
+#, php-format
+msgid "Access for %1$d %2$s"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:974
+#: src/Frontend/CheckoutRenderer.php:1034
+msgid "Street address"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:978
+#: src/Frontend/CheckoutRenderer.php:1038
+msgid "Apt, suite, unit (optional)"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:988
+#: src/Frontend/CheckoutRenderer.php:1048
+msgid "— Select country —"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:995
+#: src/Frontend/CheckoutRenderer.php:1055
+#: src/Frontend/GiftShortcodes.php:522
+msgid "State"
+msgstr ""
+
+#: src/Frontend/CheckoutRenderer.php:997
+#: src/Frontend/CheckoutRenderer.php:1057
+#: src/Frontend/GiftShortcodes.php:524
+msgid "— Select state —"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:151
+msgid "No giftable subscription levels are available yet."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:188
+#: src/Frontend/GiftShortcodes.php:214
+msgid "Gift subscription"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:220
+msgid "Gift order summary"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:241
+msgid "Subscription level"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:243
+#: src/Frontend/GiftShortcodes.php:342
+#: src/Frontend/GiftShortcodes.php:353
+msgid "Select a gift"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:291
+msgid "Buyer email"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:299
+msgid "Delivery date"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:310
+msgid "Discount"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:341
+msgid "Gift order"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:349
+msgid "Today"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:356
+msgid "Included"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:358
+msgid "Gift delivery by email."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:359
+msgid "Recipient redeems into their own account."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:363
+msgid "Ready when your gift details are complete."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:375
+msgid "Pay now"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:420
+msgid "Redemption code"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:423
+msgid "Redeem gift"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:426
+#: src/Subscriptions/Gifts.php:524
+msgid "This gift has already been redeemed."
+msgstr ""
+
+#. translators: %s: sender name.
+#: src/Frontend/GiftShortcodes.php:430
+#, php-format
+msgid "%s sent you a subscription"
+msgstr ""
+
+#. translators: %s: subscription level name.
+#: src/Frontend/GiftShortcodes.php:431
+#, php-format
+msgid "Gift: %s"
+msgstr ""
+
+#. translators: %s: sender name.
+#: src/Frontend/GiftShortcodes.php:434
+#, php-format
+msgid "Message from %s"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:444
+msgid "An account already exists for this email address. Sign in to redeem your gift."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:445
+msgid "Sign in to redeem"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:455
+msgid "Redeem this gift into your signed-in account. Note: your current subscription will be cancelled immediately and replaced with this gift."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:457
+msgid "Redeem this gift into your signed-in account."
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:467
+msgid "Confirm password"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:471
+msgid "Activate gift"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:518
+msgid "Address"
+msgstr ""
+
+#: src/Frontend/GiftShortcodes.php:519
+msgid "Apartment, suite, etc. (optional)"
+msgstr ""
+
+#. translators: 1: interval count, 2: interval unit.
+#: src/Frontend/GiftShortcodes.php:580
+#, php-format
+msgid "%1$d %2$s access"
+msgid_plural "%1$d %2$s access"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Frontend/GroupDashboardShortcode.php:50
+msgid "Please sign in to view your group account."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:57
+msgid "No group account found. If you purchased a group plan, please contact the site administrator."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:91
+#: src/Frontend/GroupDashboardShortcode.php:173
+msgid "My Group Account"
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:131
+msgid "Resend Invite"
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:159
+msgid "All seats are filled. Contact us to add more."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:199
+msgid "Security check failed. Please try again."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:206
+msgid "Group account not found. Please contact support."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:295
+msgid "Invalid or expired invitation link."
+msgstr ""
+
+#: src/Frontend/GroupDashboardShortcode.php:308
+msgid "You have joined the group. Welcome!"
+msgstr ""
+
+#: src/Frontend/RestrictedContentShortcode.php:81
+#: src/Restrictions/PaywallCardDataBuilder.php:170
+msgid "You've reached the free article limit on your account. Pick a plan to keep reading."
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:83
+#: src/Frontend/SubscribeShortcode.php:124
+msgid "Current plan"
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:234
+msgid "Click below to add this free plan to your account."
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:263
+#: src/Subscriptions/FormFields.php:55
+msgid "Company name"
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:276
+msgid "Activate free access"
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:276
+msgid "Create free account"
+msgstr ""
+
+#: src/Frontend/SubscribeShortcode.php:278
+msgid "A password will be emailed to you. You can change it after signing in."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectReturn.php:81
+msgid "You do not have permission to connect a payment account."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectReturn.php:92
+msgid "Stripe account connected. Payments now run through PaywallProject."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectService.php:195
+msgid "That connection link has expired. Please start again."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectService.php:200
+msgid "Stripe did not complete the connection. Please try again."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectService.php:205
+msgid "Could not reach PaywallProject to finish connecting. Please try again."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectService.php:227
+msgid "PaywallProject did not return usable credentials."
+msgstr ""
+
+#: src/Gateways/Stripe/ConnectService.php:304
+msgid "PaywallProject could not revoke this connection. Nothing was changed; please try again."
+msgstr ""
+
+#. translators: %s: transport error from the HTTP request.
+#: src/Gateways/Stripe/StripeGateway.php:1043
+#, php-format
+msgid "Could not reach PaywallProject: %s"
+msgstr ""
+
+#: src/Gateways/Stripe/StripeGateway.php:1052
+msgid "PaywallProject returned an unreadable response."
+msgstr ""
+
+#: src/Groups/GroupRepository.php:34
+msgid "Add New Group Account"
+msgstr ""
+
+#: src/Groups/GroupRepository.php:35
+msgid "No group accounts found."
+msgstr ""
+
+#: src/Groups/GroupRepository.php:36
+msgid "No group accounts found in trash."
+msgstr ""
+
+#: src/Groups/GroupService.php:143
+msgid "Failed to create group account."
+msgstr ""
+
+#: src/Groups/GroupService.php:152
+msgid "Failed to load group account after creation."
+msgstr ""
+
+#: src/Groups/GroupService.php:171
+msgid "Only the group owner can add members."
+msgstr ""
+
+#: src/Groups/GroupService.php:175
+msgid "No seats available in this group."
+msgstr ""
+
+#: src/Groups/GroupService.php:283
+msgid "Only the group owner can remove members."
+msgstr ""
+
+#: src/Groups/GroupService.php:287
+msgid "The group owner cannot be removed."
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:72
+msgid "Subscriber created"
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:73
+msgid "Someone becomes a subscriber — a paid signup, a free registration, or a group member accepting an invitation."
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:76
+msgid "Subscriber status changed"
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:77
+msgid "A subscription moves between active, past due, canceled, expired, or trialing. Carries both the old and new status."
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:80
+msgid "Transaction recorded"
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:81
+msgid "A payment is recorded, including renewals. Carries the amount, currency, and gateway."
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:84
+msgid "Group member access changed"
+msgstr ""
+
+#: src/Insights/AnalyticsEventTypes.php:85
+msgid "One event per group member when their owner's status changes, or when a member is removed. Group members have no billing of their own, so this is the only signal that one gained or lost access — branch on member_has_access, not the owner fields."
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:167
+msgid "Free views used up"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:168
+msgid "Plan does not cover this"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:169
+msgid "Plan allowance used up"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:170
+msgid "Payment past due"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:171
+msgid "Always-gated post"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:172
+msgid "Requires a specific plan"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:173
+msgid "Registered — needs sign-in"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:174
+msgid "Checkout not completed"
+msgstr ""
+
+#: src/Insights/PaywallDisplay.php:177
+msgid "Legacy"
+msgstr ""
+
+#: src/Insights/ReadingHistoryPrivacy.php:58
+#: src/Insights/ReadingHistoryPrivacy.php:72
+#: src/Insights/ReadingHistoryPrivacy.php:103
+msgid "Paywall reading history"
+msgstr ""
+
+#: src/Insights/ReadingHistoryPrivacy.php:115
+msgid "Opened (UTC)"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:71
+msgid "WooCommerce"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:74
+msgid "Products / variations"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:76
+msgid "Search products…"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:82
+msgid "The first mapped order item grants its level. If the same product or variation is mapped to multiple levels, the lowest level ID wins."
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:88
+msgid "Disable Paywall Project welcome email for WooCommerce purchases on this level"
+msgstr ""
+
+#: src/Integrations/WooCommerce/AdminIntegration.php:89
+msgid "WooCommerce transactional emails continue to send."
+msgstr ""
+
+#: src/Integrations/WooCommerce/WooCommerceIntegration.php:284
+msgid "Paywall Project WooCommerce integration is enabled, but WooCommerce is not active. Access mapping and order processing are paused until WooCommerce is activated."
+msgstr ""
+
+#. translators: 1: site name, 2: new plan name
+#: src/Plugin.php:337
+#, php-format
+msgid "[%1$s] Your subscription has been updated"
+msgstr ""
+
+#. translators: 1: first name, 2: site name, 3: plan name
+#: src/Plugin.php:340
+#, php-format
+msgid ""
+"Hi %1$s,\n"
+"\n"
+"You've switched to a new plan on %2$s.\n"
+"\n"
+"Because you moved to a one-time access plan (%3$s), your previous recurring subscription has been cancelled. You won't be charged again on your old plan.\n"
+"\n"
+"Thank you for your support!\n"
+"\n"
+"%2$s"
+msgstr ""
+
+#: src/Plugin.php:346
+msgid "new plan"
+msgstr ""
+
+#. translators: 1: Privacy Policy URL, 2: Terms of Service URL
+#: src/Registration/Captcha.php:139
+#, php-format
+msgid "This site is protected by reCAPTCHA and the Google <a href=\"%1$s\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy Policy</a> and <a href=\"%2$s\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Service</a> apply."
+msgstr ""
+
+#: src/Registration/Captcha.php:187
+msgid "Captcha token is missing. Please try again."
+msgstr ""
+
+#: src/Registration/Captcha.php:190
+msgid "Captcha verification failed. Please try again or contact support if the issue persists."
+msgstr ""
+
+#: src/Registration/OtpService.php:72
+msgid "Too many code requests. Please try again later."
+msgstr ""
+
+#: src/Registration/OtpService.php:75
+msgid "Too many requests from your network. Please try again later."
+msgstr ""
+
+#: src/Registration/OtpService.php:90
+msgid "We sent a verification code to your email."
+msgstr ""
+
+#: src/Registration/OtpService.php:106
+msgid "Invalid verification code."
+msgstr ""
+
+#: src/Registration/OtpService.php:113
+msgid "Too many failed attempts. Please request a new code."
+msgstr ""
+
+#: src/Registration/OtpService.php:118
+msgid "Your code has expired. Please request a new one."
+msgstr ""
+
+#: src/Registration/OtpService.php:123
+msgid "Incorrect code. Please try again."
+msgstr ""
+
+#: src/Registration/OtpService.php:133
+msgid "Email verified."
+msgstr ""
+
+#: src/Rest/RestController.php:207
+msgid "Invalid security token."
+msgstr ""
+
+#: src/Rest/RestController.php:221
+#: src/Rest/RestController.php:246
+msgid "You must be logged in."
+msgstr ""
+
+#: src/Rest/Routes/CouponCheckController.php:61
+#: src/Rest/Routes/FreeClaimController.php:109
+#: src/Rest/Routes/TaxCalculationController.php:66
+#: src/Subscriptions/GiftCheckoutService.php:463
+#: src/Subscriptions/Gifts.php:540
+#: src/Subscriptions/Gifts.php:716
+#: src/Subscriptions/SubscriptionCheckoutService.php:471
+msgid "Subscription level not found."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:117
+msgid "This level is not free."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:131
+#: src/Rest/Routes/FreeClaimController.php:198
+#: src/Subscriptions/SubscriptionCheckoutService.php:539
+#: src/Subscriptions/SubscriptionCheckoutService.php:701
+msgid "An account with that email already exists. Please sign in first."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:141
+msgid "Please confirm your email address before continuing."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:151
+msgid "first name"
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:154
+msgid "last name"
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:157
+msgid "phone number"
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:160
+msgid "company name"
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:163
+msgid "billing address"
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:166
+msgid "shipping address"
+msgstr ""
+
+#. translators: %s: comma-separated list of missing field names.
+#: src/Rest/Routes/FreeClaimController.php:172
+#, php-format
+msgid "Please complete the required fields: %s."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:187
+msgid "A valid email is required."
+msgstr ""
+
+#: src/Rest/Routes/FreeClaimController.php:192
+#: src/Rest/Routes/FreeRegistrationController.php:198
+msgid "This email address can’t be used for free registration. Please use a different email, or subscribe to a paid plan."
+msgstr ""
+
+#: src/Rest/Routes/FreeRegistrationController.php:126
+#: src/Rest/Routes/FreeRegistrationController.php:140
+#: src/Rest/Routes/FreeRegistrationController.php:225
+msgid "Please enter a valid email."
+msgstr ""
+
+#: src/Rest/Routes/FreeRegistrationController.php:238
+msgid "Please verify your email before continuing."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:317
+msgid "Please enter a password."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:324
+msgid "Invalid email or password."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:361
+msgid "An account with this email already exists."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:413
+msgid "Invalid username or password."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:466
+msgid "Your sign-in link"
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:467
+msgid "Click below to sign in:"
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:485
+msgid "If that email is registered, we’ve sent a link to reset your password."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:523
+msgid "Reset your password"
+msgstr ""
+
+#. translators: %s: password reset link.
+#: src/Rest/Routes/PublicAuthController.php:526
+#, php-format
+msgid ""
+"Someone requested a password reset for your account.\n"
+"\n"
+"Use the link below to choose a new password:\n"
+"%s\n"
+"\n"
+"If you didn’t request this, you can safely ignore this email — your password won’t change."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:558
+msgid "This reset link is invalid or has expired. Please request a new one."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:561
+#: src/Rest/Routes/PublicAuthController.php:627
+msgid "Your new password must be at least 8 characters."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:564
+#: src/Rest/Routes/PublicAuthController.php:630
+msgid "The new passwords do not match."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:576
+msgid "Password updated. Redirecting…"
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:596
+msgid "User not found."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:613
+msgid "That email address is already in use."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:688
+#: src/Rest/Routes/PublicAuthController.php:1034
+msgid "No subscription found."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:699
+#: src/Rest/Routes/PublicAuthController.php:1047
+msgid "Level not found."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:916
+#: src/Rest/Routes/PublicAuthController.php:1080
+msgid "Could not determine price for this level."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:952
+msgid "Could not preview proration. Please try again."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1073
+msgid "Your current plan is not a recurring subscription."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1104
+msgid "Could not update subscription. Please contact support."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1155
+#: src/Rest/Routes/PublicAuthController.php:1176
+#: src/Rest/Routes/PublicAuthController.php:1220
+msgid "Subscription not found."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1179
+msgid "Your payment is past due. Please update your payment method to reactivate."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1199
+msgid "The subscriber RSS feed is disabled."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1204
+msgid "An active subscription is required."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1296
+#: src/Subscriptions/SubscriptionCheckoutService.php:787
+#: src/Subscriptions/SubscriptionService.php:65
+msgid "This subscription is managed by WooCommerce. Manage it from your WooCommerce account."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:1406
+msgid "Could not update your subscription. Please contact support if this continues."
+msgstr ""
+
+#: src/Rest/Routes/StripeWebhookSetupController.php:87
+msgid "Stripe secret key is not configured. Add your API keys first."
+msgstr ""
+
+#: src/Rest/Routes/StripeWebhookSetupController.php:116
+#: src/Rest/Routes/StripeWebhookSetupController.php:183
+msgid "Stripe API error."
+msgstr ""
+
+#: src/Rest/Routes/StripeWebhookSetupController.php:129
+msgid "Unexpected response from Stripe. Please try again."
+msgstr ""
+
+#. translators: %s: Stripe mode (test or live)
+#: src/Rest/Routes/StripeWebhookSetupController.php:146
+#, php-format
+msgid "Webhook created and signing secret saved for %s mode."
+msgstr ""
+
+#: src/Rest/Routes/StripeWebhookSetupController.php:169
+msgid "No managed webhook found for the current mode."
+msgstr ""
+
+#: src/Rest/Routes/StripeWebhookSetupController.php:195
+msgid "Webhook removed."
+msgstr ""
+
+#: src/Restrictions/CommentGate.php:132
+msgid "Commenting is restricted"
+msgstr ""
+
+#. translators: %s: login link.
+#: src/Restrictions/CommentGate.php:262
+#, php-format
+msgid "Already a member? %s."
+msgstr ""
+
+#: src/Restrictions/CommentGate.php:263
+#: templates/paywall-card.php:146
+msgid "Log in here"
+msgstr ""
+
+#: src/Restrictions/RestrictionEngine.php:242
+msgid "Continue reading — subscribe to unlock the full article."
+msgstr ""
+
+#: src/Setup/PageInstaller.php:49
+msgid "Where readers choose a plan and pay."
+msgstr ""
+
+#: src/Setup/PageInstaller.php:52
+msgid "My Account"
+msgstr ""
+
+#: src/Setup/PageInstaller.php:54
+msgid "Where subscribers manage their plan, card and details."
+msgstr ""
+
+#: src/Setup/PageInstaller.php:57
+msgid "Log In"
+msgstr ""
+
+#: src/Setup/PageInstaller.php:59
+msgid "Where returning subscribers sign in."
+msgstr ""
+
+#: src/Setup/PageInstaller.php:62
+msgid "Gift a Subscription"
+msgstr ""
+
+#: src/Setup/PageInstaller.php:64
+msgid "Where a reader buys a subscription for someone else."
+msgstr ""
+
+#: src/Setup/PageInstaller.php:67
+msgid "Redeem a Gift"
+msgstr ""
+
+#: src/Setup/PageInstaller.php:69
+msgid "Where the recipient of a gift claims it."
+msgstr ""
+
+#: src/Setup/SetupNotice.php:86
+msgid "PaywallProject setup"
+msgstr ""
+
+#: src/Setup/SetupNotice.php:90
+msgid "This site cannot take a subscription yet."
+msgstr ""
+
+#: src/Setup/SetupNotice.php:91
+msgid "A few things are not set up."
+msgstr ""
+
+#: src/Setup/SetupNotice.php:107
+msgid "Open setup"
+msgstr ""
+
+#: src/Setup/SetupNotice.php:111
+msgid "Dismiss"
+msgstr ""
+
+#: src/Setup/SetupNotice.php:124
+msgid "You cannot dismiss this."
+msgstr ""
+
+#: src/Setup/SetupStatus.php:56
+msgid "Payments are not connected"
+msgstr ""
+
+#: src/Setup/SetupStatus.php:57
+msgid "Nothing can be sold until Stripe is connected."
+msgstr ""
+
+#: src/Setup/SetupStatus.php:66
+msgid "No subscription plan exists"
+msgstr ""
+
+#: src/Setup/SetupStatus.php:67
+msgid "Readers need something to buy."
+msgstr ""
+
+#. translators: %d: number of pages that do not exist yet.
+#: src/Setup/SetupStatus.php:88
+#, php-format
+msgid "%d page is missing"
+msgid_plural "%d pages are missing"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Setup/SetupStatus.php:105
+msgid "Checkout is not on the recommended setup"
+msgstr ""
+
+#: src/Setup/SetupStatus.php:106
+msgid "Readers are sent to Stripe rather than paying on your own site."
+msgstr ""
+
+#: src/Setup/SetupStatus.php:115
+msgid "Free articles are counted by cookie only"
+msgstr ""
+
+#: src/Setup/SetupStatus.php:116
+msgid "Clearing a cookie resets the meter, so the allowance is one click to bypass."
+msgstr ""
+
+#: src/Setup/SetupStatus.php:125
+msgid "Signup has no captcha"
+msgstr ""
+
+#: src/Setup/SetupStatus.php:126
+msgid "Free registration is the part of a paywall bots find first."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:62
+msgid "Enter a coupon code."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:103
+msgid "Enter a valid buyer email address."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:106
+msgid "Enter a valid recipient email address."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:112
+msgid "Please fill in all required gift fields."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:127
+msgid "Enter your card details."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:196
+#: src/Subscriptions/SubscriptionCheckoutService.php:899
+msgid "Could not create Stripe customer."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:223
+msgid "Could not initialize gift payment."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:257
+#: src/Subscriptions/SubscriptionCheckoutService.php:1073
+msgid "Payment did not complete."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:281
+msgid "Missing gift payment reference."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:286
+#: src/Subscriptions/Gifts.php:296
+#: src/Subscriptions/Gifts.php:412
+msgid "Gift subscription not found."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:294
+msgid "PaymentIntent not found at Stripe."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:343
+msgid "Enter a gift code."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:348
+#: src/Subscriptions/Gifts.php:521
+msgid "Gift code not found."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:360
+msgid "Please enter your shipping address to activate this gift."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:466
+#: src/Subscriptions/Gifts.php:165
+msgid "This subscription level cannot be gifted."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:498
+msgid "Use the recipient email address to redeem this gift."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:505
+msgid "An account already exists for this recipient. Sign in first, then redeem the gift."
+msgstr ""
+
+#: src/Subscriptions/GiftCheckoutService.php:514
+msgid "Enter matching passwords."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:171
+msgid "Please enter a valid buyer email address."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:174
+msgid "Please enter a valid recipient email address."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:212
+msgid "Could not create the gift subscription."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:303
+msgid "This gift subscription has been canceled."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:416
+msgid "This gift cannot be emailed because it is already redeemed or canceled."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:420
+msgid "This gift is not ready for delivery yet."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:427
+msgid "The mail provider returned a failure."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:527
+msgid "This gift is not ready to redeem yet."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:532
+msgid "User account not found."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:535
+msgid "Please sign in with the recipient email address to redeem this gift."
+msgstr ""
+
+#: src/Subscriptions/Gifts.php:831
+#: src/Subscriptions/Gifts.php:835
+msgid "Immediately"
+msgstr ""
+
+#: src/Subscriptions/ShippingSurchargeService.php:88
+msgid "Could not create surcharge price: level has no Stripe product."
+msgstr ""
+
+#: src/Subscriptions/ShippingSurchargeService.php:107
+msgid "Could not create Stripe price for shipping surcharge."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:154
+msgid "Could not start checkout."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:157
+msgid "Stripe did not return a checkout URL. Check your Stripe keys in Settings -> Stripe."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:270
+msgid "Could not switch plans. Please contact support."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:342
+msgid "Missing payment method."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:356
+msgid "Please fill in all required fields."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:422
+msgid "Missing subscription id."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:431
+msgid "Subscription not found at Stripe."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:436
+msgid "Subscription is not linked to a user."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:441
+msgid "Could not match subscription to a level."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:511
+msgid "Could not create Stripe price for this level."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:889
+msgid "Could not update Stripe customer."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:951
+msgid "Could not attach payment method."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:1050
+msgid "Could not charge card."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:1167
+msgid "Could not create subscription."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:1214
+msgid "Stripe did not return a client secret."
+msgstr ""
+
+#: src/Subscriptions/SubscriptionCheckoutService.php:1483
+msgid "We couldn't calculate tax for that address. Please double-check your ZIP / postal code and country, then try again."
+msgstr ""
+
+#. translators: %s: login URL
+#: templates/paywall-card-modal.php:51
+#, php-format
+msgid "Already a subscriber? %s"
+msgstr ""
+
+#: templates/paywall-card.php:93
+msgid "Select"
+msgstr ""
+
+#: templates/paywall-card.php:104
+#: templates/paywall-card.php:117
+msgid "Email Address"
+msgstr ""
+
+#: templates/paywall-card.php:105
+#: templates/paywall-card.php:118
+msgid "Enter your email"
+msgstr ""
+
+#: templates/paywall-card.php:126
+msgid "or"
+msgstr ""
+
+#. translators: %s: login URL
+#: templates/paywall-card.php:145
+#, php-format
+msgid "Already a subscriber? %s."
+msgstr ""
