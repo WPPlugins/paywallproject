@@ -91,12 +91,12 @@ final class AnalyticsPage extends BasePage {
 		// Silence threshold is a property of the question, not of the date range,
 		// so it gets its own control rather than following the range picker.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only report control.
-		$quiet_days    = isset( $_GET['quiet_days'] ) ? absint( wp_unslash( $_GET['quiet_days'] ) ) : 30;
-		$quiet_days    = in_array( $quiet_days, self::QUIET_PRESETS, true ) ? $quiet_days : 30;
-		$days_tracked  = SubscriberActivity::days_tracked();
-		$quiet_ready   = $days_tracked >= $quiet_days;
-		$quiet_subs    = $quiet_ready ? $stats->quiet_subscribers( $quiet_days, 25 ) : array();
-		$quiet_count   = $quiet_ready ? $stats->quiet_subscribers_count( $quiet_days ) : 0;
+		$quiet_days   = isset( $_GET['quiet_days'] ) ? absint( wp_unslash( $_GET['quiet_days'] ) ) : 30;
+		$quiet_days   = in_array( $quiet_days, self::QUIET_PRESETS, true ) ? $quiet_days : 30;
+		$days_tracked = SubscriberActivity::days_tracked();
+		$quiet_ready  = $days_tracked >= $quiet_days;
+		$quiet_subs   = $quiet_ready ? $stats->quiet_subscribers( $quiet_days, 25 ) : array();
+		$quiet_count  = $quiet_ready ? $stats->quiet_subscribers_count( $quiet_days ) : 0;
 
 		// Gift reporting only appears once the feature is switched on somewhere,
 		// or where there is history to show — otherwise it is a row of zeroes on
@@ -211,7 +211,7 @@ final class AnalyticsPage extends BasePage {
 		<section class="ppaccess-card" style="margin-bottom:16px">
 			<h2 style="margin-top:0"><?php esc_html_e( 'Conversion funnel', 'paywallproject' ); ?></h2>
 			<?php
-			$max          = max( 1, (int) $funnel['views'], (int) $funnel['conversions'] );
+			$max = max( 1, (int) $funnel['views'], (int) $funnel['conversions'] );
 			// The funnel is the widest block of colour on the page, so it takes the
 			// muted palette like everything else — at this width full chroma reads
 			// as a warning rather than a measurement.
@@ -279,12 +279,12 @@ final class AnalyticsPage extends BasePage {
 			$series_conv_total    = 0;
 			foreach ( $series as $row ) {
 				$series_revenue_total += (float) ( $row['revenue'] ?? 0 );
-				$series_free_total    += (int) ( $row["free"] ?? 0 );
-				$series_paid_total    += (int) ( $row["paid"] ?? 0 );
-				$series_conv_total    += (int) ( $row["conversions"] ?? 0 );
+				$series_free_total    += (int) ( $row['free'] ?? 0 );
+				$series_paid_total    += (int) ( $row['paid'] ?? 0 );
+				$series_conv_total    += (int) ( $row['conversions'] ?? 0 );
 			}
 			$series_subs_total = $series_free_total + $series_paid_total + $series_conv_total;
-			$series_has_data = ( $series_revenue_total > 0 || (int) $series_subs_total > 0 );
+			$series_has_data   = ( $series_revenue_total > 0 || (int) $series_subs_total > 0 );
 			if ( ! $series_has_data ) :
 				?>
 				<div class="ppaccess-empty-chart" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:48px 16px;border:1px dashed var(--ppaccess-border);border-radius:6px;background:#fafafa;text-align:center;color:#64748b">
@@ -835,7 +835,7 @@ final class AnalyticsPage extends BasePage {
 				<?php
 				$display_items = array();
 				foreach ( $display_content as $row ) {
-					$display_post = get_post( (int) $row['post_id'] );
+					$display_post    = get_post( (int) $row['post_id'] );
 					$display_items[] = array(
 						'label' => $display_post
 							? '<a href="' . esc_url( (string) get_edit_post_link( $display_post->ID ) ) . '">' . esc_html( get_the_title( $display_post ) ) . '</a>'

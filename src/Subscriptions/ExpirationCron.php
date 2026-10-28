@@ -111,8 +111,8 @@ final class ExpirationCron {
 						'type'    => 'NUMERIC',
 					),
 				),
-				'fields' => array( 'ID' ),
-				'number' => -1,
+				'fields'     => array( 'ID' ),
+				'number'     => -1,
 			)
 		);
 

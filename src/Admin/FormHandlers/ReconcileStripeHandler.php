@@ -329,9 +329,9 @@ final class ReconcileStripeHandler extends FormHandler {
 	 * @return string Outcome, recorded in the CSV so the run is auditable.
 	 */
 	private function repair_row( array $row ): string {
-		$user_id     = (int) ( $row['user_id'] ?? 0 );
-		$period_end  = (int) ( $row['_period_end'] ?? 0 );
-		$local       = (int) ( $row['_local_expires'] ?? 0 );
+		$user_id    = (int) ( $row['user_id'] ?? 0 );
+		$period_end = (int) ( $row['_period_end'] ?? 0 );
+		$local      = (int) ( $row['_local_expires'] ?? 0 );
 
 		if ( $user_id <= 0 || $period_end <= 0 ) {
 			return 'skipped_no_local_user';

@@ -21,13 +21,18 @@ use PaywallProjectAccess\Support\Settings;
 final class CheckoutRenderer {
 
 	/**
+	 * Coupon code to prefill in the form being rendered.
+	 *
+	 * @var string
+	 */
+	private string $prefill_coupon = '';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Settings               $settings          Plugin settings.
 	 * @param CurrencyFormatter|null $currency_formatter Optional currency formatter.
 	 */
-	private string $prefill_coupon = '';
-
 	public function __construct(
 		private readonly Settings $settings,
 		private readonly ?CurrencyFormatter $currency_formatter = null
@@ -42,6 +47,7 @@ final class CheckoutRenderer {
 	 * @param bool   $logged_in      Whether the visitor is logged in.
 	 * @param int    $source_post_id ID of the post that triggered the paywall.
 	 * @param string $template       Checkout template name.
+	 * @param string $prefill_coupon Coupon code to prefill.
 	 * @return string Rendered HTML.
 	 */
 	public function render_full_page_checkout( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template = 'full_page', string $prefill_coupon = '' ): string {
@@ -78,6 +84,7 @@ final class CheckoutRenderer {
 	 * @param bool   $logged_in      Whether the visitor is logged in.
 	 * @param int    $source_post_id ID of the post that triggered the paywall.
 	 * @param string $template       Checkout template name.
+	 * @param string $prefill_coupon Coupon code to prefill.
 	 */
 	public function render_standalone_checkout_document( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template, string $prefill_coupon = '' ): void {
 		$is_full_width = 'standalone_full' === $template;
@@ -170,6 +177,7 @@ final class CheckoutRenderer {
 	 * @param bool   $logged_in      Whether the visitor is logged in.
 	 * @param int    $source_post_id ID of the post that triggered the paywall.
 	 * @param string $template       Checkout template name.
+	 * @param string $prefill_coupon Coupon code to prefill.
 	 */
 	private function render_standalone_checkout_section( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $template, string $prefill_coupon = '' ): void {
 		$template_class = 'ppaccess-subscribe--template-standalone';
@@ -292,6 +300,7 @@ final class CheckoutRenderer {
 	 * @param string $layout         Form layout.
 	 * @param bool   $logged_in      Whether the visitor is logged in.
 	 * @param int    $source_post_id ID of the post that triggered the paywall.
+	 * @param string $prefill_coupon Coupon code to prefill.
 	 */
 	public function render_subscribe_form( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $prefill_coupon = '' ): void {
 		// Nothing below this point applies to a level that costs nothing: no
@@ -784,9 +793,9 @@ final class CheckoutRenderer {
 		$use_payment_element = 'payment' === (string) $this->settings->get( 'stripe_element_type', 'card' );
 		// Donations / pay-what-you-want levels are non-taxable by default, so the
 		// tax address field isn't required for them (see ppaccess_level_taxable).
-		$tax_enabled         = (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level );
-		$show_tax_address    = $use_payment_element && $tax_enabled && ! $show_address && ! $show_shipping;
-		$has_fields          = $show_first || $show_last || $show_phone || $show_company || $show_address || $show_shipping || $show_coupon || $show_tax_address;
+		$tax_enabled      = (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level );
+		$show_tax_address = $use_payment_element && $tax_enabled && ! $show_address && ! $show_shipping;
+		$has_fields       = $show_first || $show_last || $show_phone || $show_company || $show_address || $show_shipping || $show_coupon || $show_tax_address;
 		?>
 		<?php if ( $show_first || $show_last || $show_phone || $show_company ) : ?>
 			<div class="ppaccess-form-grid">
@@ -1068,6 +1077,13 @@ final class CheckoutRenderer {
 		return $items;
 	}
 
+	/**
+	 * The level description as plain summary lines, for descriptions that do
+	 * not use bullet points.
+	 *
+	 * @param object $level Subscription level object.
+	 * @return string[] Summary lines.
+	 */
 	private function checkout_summary_plain( $level ): array {
 		$description = trim( wp_strip_all_tags( (string) $level->description ) );
 		if ( '' === $description ) {

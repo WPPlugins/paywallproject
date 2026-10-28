@@ -303,8 +303,8 @@ final class RestrictionEngine {
 		// resolver, so a user who just registered can read the article they
 		// registered to access even when their migrated pre-registration IP views
 		// put them over cap.
-		$final          = $this->maybe_apply_free_registration_pass( $post, $final );
-		$free_reg_pass  = 'free_registration_pass' === ( $final['reason'] ?? '' );
+		$final         = $this->maybe_apply_free_registration_pass( $post, $final );
+		$free_reg_pass = 'free_registration_pass' === ( $final['reason'] ?? '' );
 
 		// Spend a meter slot exactly once, mirroring the REST resolver — for a
 		// metered allow or when the free-registration pass fired.
@@ -494,7 +494,7 @@ final class RestrictionEngine {
 		$doc->loadHTML( '<?xml encoding="UTF-8"><div id="ppaccess-wrap">' . $content . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
 		libxml_clear_errors();
 		$doc->encoding = 'UTF-8';
-		$wrap = $doc->getElementById( 'ppaccess-wrap' );
+		$wrap          = $doc->getElementById( 'ppaccess-wrap' );
 		if ( ! $wrap ) {
 			return $content;
 		}
@@ -744,7 +744,7 @@ final class RestrictionEngine {
 			$lapsed_free_level = ( (int) $this->settings->get( 'lapsed_free_access_enabled', 0 ) === 1 )
 				? (int) $this->settings->get( 'lapsed_free_access_level', 0 )
 				: 0;
-			$lapsed_free = false;
+			$lapsed_free       = false;
 			if ( $lapsed_free_level > 0 && $subscriber && ! $subscriber->is_active()
 				&& in_array(
 					$subscriber->status(),
@@ -754,8 +754,8 @@ final class RestrictionEngine {
 			) {
 				$current_level = $this->levels->find( $subscriber->level_id() );
 				if ( $current_level && $current_level->price > 0 ) {
-					$lapsed_free   = true;
-					$lapsed_grant  = $this->level_grants_access( $lapsed_free_level, $post );
+					$lapsed_free  = true;
+					$lapsed_grant = $this->level_grants_access( $lapsed_free_level, $post );
 					if ( 'unlimited' === $lapsed_grant['grants'] ) {
 						return array(
 							'action'         => 'allow',

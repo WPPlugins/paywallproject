@@ -17,7 +17,7 @@ namespace PaywallProjectAccess\Database;
 final class Migrator {
 
 	public const OPTION  = 'ppaccess_db_version';
-	public const VERSION = '1.9.0';
+	public const VERSION = '1.10.0';
 
 	/**
 	 * Constructor.

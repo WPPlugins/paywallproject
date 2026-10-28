@@ -282,8 +282,8 @@ final class SubscribersListTable extends \WP_List_Table {
 			),
 			admin_url( 'admin.php' )
 		);
-		$out     = sprintf( '<a href="%1$s"><strong>%2$s</strong></a>', esc_url( $detail_url ), esc_html( $item->user_email ) );
-		$actions = array();
+		$out        = sprintf( '<a href="%1$s"><strong>%2$s</strong></a>', esc_url( $detail_url ), esc_html( $item->user_email ) );
+		$actions    = array();
 
 		// Hand off to the User Switching plugin if it's active. maybe_switch_url()
 		// returns false unless the current admin can switch to this user, so we

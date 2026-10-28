@@ -51,8 +51,12 @@ final class LeakyPaywallImporter {
 	/**
 	 * Run the import (or dry-run) and return a summary of affected records.
 	 *
-	 * @param bool                  $commit           Whether to write changes to the database.
-	 * @param array<string|int,int> $manual_level_map Optional admin-supplied LP-level-ID → PP-level-ID map.
+	 * @param bool                  $commit               Whether to write changes to the database.
+	 * @param array<string|int,int> $manual_level_map     Optional admin-supplied LP-level-ID → PP-level-ID map.
+	 * @param int                   $offset               First record of this batch.
+	 * @param int                   $limit                Batch size; 0 means no limit.
+	 * @param bool                  $lookup_subscriptions Whether to look up missing subscription IDs in Stripe.
+	 * @param string                $phase                Import phase: 'users' or 'transactions'.
 	 * @return array{users: int, levels: int, transactions: int, details: list<array<string,mixed>>, total_users: int, offset: int} Import summary.
 	 */
 	public function import( bool $commit, array $manual_level_map = array(), int $offset = 0, int $limit = 0, bool $lookup_subscriptions = false, string $phase = 'users' ): array {
@@ -159,10 +163,10 @@ final class LeakyPaywallImporter {
 			'thousand_separator'         => sanitize_text_field( (string) ( $lp_settings['leaky_paywall_thousand_separator'] ?? $this->settings->get( 'thousand_separator', ',' ) ) ),
 			'decimal_separator'          => sanitize_text_field( (string) ( $lp_settings['leaky_paywall_decimal_separator'] ?? $this->settings->get( 'decimal_separator', '.' ) ) ),
 			'number_decimals'            => max( 0, (int) ( $lp_settings['leaky_paywall_decimal_number'] ?? $this->settings->get( 'number_decimals', 2 ) ) ),
-			'page_for_subscribe'         => (int) $this->settings->get( 'page_for_subscribe', 0 ) ?: (int) ( $lp_settings['page_for_subscription'] ?? 0 ),
-			'page_for_login'             => (int) $this->settings->get( 'page_for_login', 0 ) ?: (int) ( $lp_settings['page_for_login'] ?? 0 ),
-			'page_for_account'           => (int) $this->settings->get( 'page_for_account', 0 ) ?: (int) ( $lp_settings['page_for_profile'] ?? 0 ),
-			'page_for_terms'             => (int) $this->settings->get( 'page_for_terms', 0 ) ?: (int) ( $lp_settings['page_for_terms'] ?? 0 ),
+			'page_for_subscribe'         => $this->prefer_current( (int) $this->settings->get( 'page_for_subscribe', 0 ), (int) ( $lp_settings['page_for_subscription'] ?? 0 ) ),
+			'page_for_login'             => $this->prefer_current( (int) $this->settings->get( 'page_for_login', 0 ), (int) ( $lp_settings['page_for_login'] ?? 0 ) ),
+			'page_for_account'           => $this->prefer_current( (int) $this->settings->get( 'page_for_account', 0 ), (int) ( $lp_settings['page_for_profile'] ?? 0 ) ),
+			'page_for_terms'             => $this->prefer_current( (int) $this->settings->get( 'page_for_terms', 0 ), (int) ( $lp_settings['page_for_terms'] ?? 0 ) ),
 			'meter_count'                => $this->meter_count( $lp_settings, $rules ),
 			'meter_post_types'           => $this->post_types_from_rules( $rules, (array) ( $lp_settings['post_types'] ?? array( 'post' ) ) ),
 			'restricted_post_types'      => $this->post_types_from_rules( $rules, (array) ( $lp_settings['post_types'] ?? array( 'post' ) ) ),
@@ -174,20 +178,20 @@ final class LeakyPaywallImporter {
 			// word count, so we don't carry it over — the site uses our word default.
 			'meter_period_value'         => max( 1, (int) ( $lp_settings['cookie_expiration'] ?? $this->settings->get( 'meter_period_value', 30 ) ) ),
 			'meter_period_unit'          => $this->period_unit( (string) ( $lp_settings['cookie_expiration_interval'] ?? 'day' ) ),
-			'stripe_mode'                => $this->settings->get( 'stripe_mode', '' ) ?: $mode,
-			'stripe_checkout_mode'       => $this->settings->get( 'stripe_checkout_mode', '' ) ?: ( $this->truthy( $lp_settings['enable_stripe_elements'] ?? 'no' ) ? 'inline' : 'redirect' ),
-			'stripe_test_publishable'    => $this->settings->get( 'stripe_test_publishable', '' ) ?: sanitize_text_field( (string) ( $lp_settings['test_publishable_key'] ?? '' ) ),
-			'stripe_test_secret'         => $this->settings->get( 'stripe_test_secret', '' ) ?: sanitize_text_field( (string) ( $lp_settings['test_secret_key'] ?? '' ) ),
-			'stripe_test_webhook_secret' => $this->settings->get( 'stripe_test_webhook_secret', '' ) ?: sanitize_text_field( (string) ( $lp_settings['test_signing_secret'] ?? '' ) ),
-			'stripe_live_publishable'    => $this->settings->get( 'stripe_live_publishable', '' ) ?: sanitize_text_field( (string) ( $lp_settings['live_publishable_key'] ?? '' ) ),
-			'stripe_live_secret'         => $this->settings->get( 'stripe_live_secret', '' ) ?: sanitize_text_field( (string) ( $lp_settings['live_secret_key'] ?? '' ) ),
-			'stripe_live_webhook_secret' => $this->settings->get( 'stripe_live_webhook_secret', '' ) ?: sanitize_text_field( (string) ( $lp_settings['live_signing_secret'] ?? '' ) ),
+			'stripe_mode'                => $this->prefer_current( $this->settings->get( 'stripe_mode', '' ), $mode ),
+			'stripe_checkout_mode'       => $this->prefer_current( $this->settings->get( 'stripe_checkout_mode', '' ), ( $this->truthy( $lp_settings['enable_stripe_elements'] ?? 'no' ) ? 'inline' : 'redirect' ) ),
+			'stripe_test_publishable'    => $this->prefer_current( $this->settings->get( 'stripe_test_publishable', '' ), sanitize_text_field( (string) ( $lp_settings['test_publishable_key'] ?? '' ) ) ),
+			'stripe_test_secret'         => $this->prefer_current( $this->settings->get( 'stripe_test_secret', '' ), sanitize_text_field( (string) ( $lp_settings['test_secret_key'] ?? '' ) ) ),
+			'stripe_test_webhook_secret' => $this->prefer_current( $this->settings->get( 'stripe_test_webhook_secret', '' ), sanitize_text_field( (string) ( $lp_settings['test_signing_secret'] ?? '' ) ) ),
+			'stripe_live_publishable'    => $this->prefer_current( $this->settings->get( 'stripe_live_publishable', '' ), sanitize_text_field( (string) ( $lp_settings['live_publishable_key'] ?? '' ) ) ),
+			'stripe_live_secret'         => $this->prefer_current( $this->settings->get( 'stripe_live_secret', '' ), sanitize_text_field( (string) ( $lp_settings['live_secret_key'] ?? '' ) ) ),
+			'stripe_live_webhook_secret' => $this->prefer_current( $this->settings->get( 'stripe_live_webhook_secret', '' ), sanitize_text_field( (string) ( $lp_settings['live_signing_secret'] ?? '' ) ) ),
 			'stripe_tax_enabled'         => '' !== $this->settings->get( 'stripe_tax_enabled', '' ) ? (int) $this->settings->get( 'stripe_tax_enabled' ) : ( $this->truthy( $lp_settings['stripe_automatic_tax'] ?? 'no' ) ? 1 : 0 ),
 			'stripe_customer_portal'     => '' !== $this->settings->get( 'stripe_customer_portal', '' ) ? (int) $this->settings->get( 'stripe_customer_portal' ) : ( $this->truthy( $lp_settings['stripe_customer_portal'] ?? 'no' ) ? 1 : 0 ),
 			'bot_bypass_enabled'         => $this->truthy( $lp_settings['search_engine_bot_bypass'] ?? 'off' ) ? 1 : (int) $this->settings->get( 'bot_bypass_enabled', 1 ),
-			'from_name'                  => $this->settings->get( 'from_name', '' ) ?: sanitize_text_field( (string) ( $lp_settings['from_name'] ?? '' ) ),
-			'from_email'                 => $this->settings->get( 'from_email', '' ) ?: sanitize_email( (string) ( $lp_settings['from_email'] ?? '' ) ),
-			'admin_notification_email'   => $this->settings->get( 'admin_notification_email', '' ) ?: sanitize_email( (string) ( $lp_settings['admin_new_subscriber_email_recipients'] ?? '' ) ),
+			'from_name'                  => $this->prefer_current( $this->settings->get( 'from_name', '' ), sanitize_text_field( (string) ( $lp_settings['from_name'] ?? '' ) ) ),
+			'from_email'                 => $this->prefer_current( $this->settings->get( 'from_email', '' ), sanitize_email( (string) ( $lp_settings['from_email'] ?? '' ) ) ),
+			'admin_notification_email'   => $this->prefer_current( $this->settings->get( 'admin_notification_email', '' ), sanitize_email( (string) ( $lp_settings['admin_new_subscriber_email_recipients'] ?? '' ) ) ),
 		);
 
 		$this->settings->update( $values );
@@ -266,14 +270,14 @@ final class LeakyPaywallImporter {
 	/**
 	 * Import subscriber meta for all users found with Leaky Paywall meta keys.
 	 *
-	 * @param array<string,mixed>          $lp_settings          Leaky Paywall settings.
-	 * @param bool                         $commit               Whether to write meta to the database.
-	 * @param array<string|int,int>        $level_map            Old-ID-to-new-ID level mapping.
-	 * @param list<array<string,mixed>>    &$details             Reference array populated with per-user dry-run rows.
-	 * @param int                          $offset               Number of users to skip (for batching).
-	 * @param int                          $limit                Max users to process (0 = all).
-	 * @param bool                         $lookup_subscriptions Whether to call Stripe to resolve subscription IDs.
-	 * @param int                          &$total_users         Total users found before pagination.
+	 * @param array<string,mixed>       $lp_settings          Leaky Paywall settings.
+	 * @param bool                      $commit               Whether to write meta to the database.
+	 * @param array<string|int,int>     $level_map            Old-ID-to-new-ID level mapping.
+	 * @param list<array<string,mixed>> &$details             Reference array populated with per-user dry-run rows.
+	 * @param int                       $offset               Number of users to skip (for batching).
+	 * @param int                       $limit                Max users to process (0 = all).
+	 * @param bool                      $lookup_subscriptions Whether to call Stripe to resolve subscription IDs.
+	 * @param int                       &$total_users         Total users found before pagination.
 	 * @return int Number of users processed in this batch.
 	 */
 	private function import_users( array $lp_settings, bool $commit, array $level_map, array &$details, int $offset = 0, int $limit = 0, bool $lookup_subscriptions = false, int &$total_users = 0 ): int {
@@ -300,8 +304,8 @@ final class LeakyPaywallImporter {
 			if ( 'manual' === $gateway && str_starts_with( $customer_id, 'cus_' ) ) {
 				$gateway = 'stripe';
 			}
-			$plan         = (string) $this->lp_user_meta( $user_id, 'plan', $mode, $site );
-			$has_sub      = str_starts_with( $plan, 'sub_' );
+			$plan    = (string) $this->lp_user_meta( $user_id, 'plan', $mode, $site );
+			$has_sub = str_starts_with( $plan, 'sub_' );
 
 			$lp_level_name = isset( $lp_levels[ $old_level_id ]['label'] ) ? (string) $lp_levels[ $old_level_id ]['label'] : ( '' !== $old_level_id ? 'LP level ' . $old_level_id : '' );
 			$pp_level      = $new_level_id > 0 ? $this->levels->find( $new_level_id ) : null;
@@ -309,19 +313,19 @@ final class LeakyPaywallImporter {
 
 			$lp_address   = $this->read_lp_shipping( $user_id );
 			$has_shipping = ! empty( array_filter( $lp_address ) );
-			$sub_note = $has_sub ? $plan : ( ( $customer_id !== '' && $lookup_subscriptions ) ? 'would fetch from Stripe' : ( $customer_id !== '' ? 'cus ID only' : '—' ) );
+			$sub_note     = $has_sub ? $plan : ( ( '' !== $customer_id && $lookup_subscriptions ) ? 'would fetch from Stripe' : ( '' !== $customer_id ? 'cus ID only' : '—' ) );
 
 			$details[] = array(
-				'email'         => $user instanceof WP_User ? $user->user_email : '(user ' . $user_id . ')',
-				'lp_level'      => $lp_level_name,
-				'pp_level'      => $pp_level_name,
-				'lp_status'     => $raw_status,
-				'status'        => $status,
-				'expires'       => $expires > 0 ? gmdate( 'Y-m-d', $expires ) : '—',
-				'gateway'       => $gateway !== '' ? $gateway : '—',
-				'customer_id'   => $customer_id !== '' ? $customer_id : '—',
-				'subscription'  => $sub_note,
-				'shipping'      => $has_shipping ? 'yes' : '—',
+				'email'        => $user instanceof WP_User ? $user->user_email : '(user ' . $user_id . ')',
+				'lp_level'     => $lp_level_name,
+				'pp_level'     => $pp_level_name,
+				'lp_status'    => $raw_status,
+				'status'       => $status,
+				'expires'      => $expires > 0 ? gmdate( 'Y-m-d', $expires ) : '—',
+				'gateway'      => '' !== $gateway ? $gateway : '—',
+				'customer_id'  => '' !== $customer_id ? $customer_id : '—',
+				'subscription' => $sub_note,
+				'shipping'     => $has_shipping ? 'yes' : '—',
 			);
 
 			if ( ! $commit ) {
@@ -330,7 +334,7 @@ final class LeakyPaywallImporter {
 
 			// Resolve subscription ID: prefer LP's plan meta, optionally fall back to Stripe lookup.
 			if ( ! $has_sub && $lookup_subscriptions ) {
-				$plan = $customer_id !== '' ? $this->fetch_subscription_from_stripe( $customer_id ) : '';
+				$plan = '' !== $customer_id ? $this->fetch_subscription_from_stripe( $customer_id ) : '';
 			} elseif ( ! $has_sub ) {
 				$plan = '';
 			}
@@ -368,6 +372,9 @@ final class LeakyPaywallImporter {
 	 * @param array<string,mixed>   $lp_settings Leaky Paywall settings.
 	 * @param bool                  $commit      Whether to write transactions to the database.
 	 * @param array<string|int,int> $level_map   Old-ID-to-new-ID level mapping.
+	 * @param int                   $offset      First transaction of this batch.
+	 * @param int                   $limit       Batch size; 0 means no limit.
+	 * @param int                   $total       Set to the total number of transactions.
 	 * @return int Number of transactions processed.
 	 */
 	private function import_transactions( array $lp_settings, bool $commit, array $level_map, int $offset = 0, int $limit = 0, int &$total = 0 ): int {
@@ -384,7 +391,7 @@ final class LeakyPaywallImporter {
 			return $offset >= $total ? 0 : max( 0, $total - $offset );
 		}
 
-		$posts = get_posts(
+		$posts     = get_posts(
 			array(
 				'post_type'      => 'lp_transaction',
 				'post_status'    => 'any',
@@ -517,7 +524,7 @@ final class LeakyPaywallImporter {
 					'fields'     => 'ID',
 				)
 			);
-			$owner_id = ! empty( $owner_ids ) ? (int) $owner_ids[0] : 0;
+			$owner_id  = ! empty( $owner_ids ) ? (int) $owner_ids[0] : 0;
 			if ( $owner_id <= 0 ) {
 				continue; // Orphaned group with no owner — skip.
 			}
@@ -529,8 +536,8 @@ final class LeakyPaywallImporter {
 			$lp_owner_level = (string) $this->lp_user_meta( $owner_id, 'level_id', $mode, $site );
 			$pp_level_id    = (int) ( $level_map[ $lp_owner_level ] ?? $level_map[ (int) $lp_owner_level ] ?? (int) $lp_owner_level );
 
-			$owner_user   = get_user_by( 'id', $owner_id );
-			$group_name   = $owner_user ? ( $owner_user->display_name ?: $owner_user->user_email ) : ( 'Group ' . $lp_group_id );
+			$owner_user = get_user_by( 'id', $owner_id );
+			$group_name = $owner_user ? ( $owner_user->display_name ? $owner_user->display_name : $owner_user->user_email ) : ( 'Group ' . $lp_group_id );
 
 			try {
 				$group = $this->groups->create_group( $owner_id, (string) $group_name, $pp_level_id, $seats );
@@ -557,8 +564,8 @@ final class LeakyPaywallImporter {
 					continue;
 				}
 
-				$lp_status  = (string) get_user_meta( $member_id, '_leaky_paywall_group_member_status', true );
-				$pp_status  = 'pending' === $lp_status ? GroupAccount::MEMBER_STATUS_PENDING : GroupAccount::MEMBER_STATUS_ACTIVE;
+				$lp_status = (string) get_user_meta( $member_id, '_leaky_paywall_group_member_status', true );
+				$pp_status = 'pending' === $lp_status ? GroupAccount::MEMBER_STATUS_PENDING : GroupAccount::MEMBER_STATUS_ACTIVE;
 
 				// Attach the member directly (no email, no seat-limit throw) so the
 				// existing LP membership is preserved exactly. Pending members keep
@@ -1083,6 +1090,17 @@ final class LeakyPaywallImporter {
 	}
 
 	/**
+	 * Keep a setting the site already has; otherwise use the imported value.
+	 *
+	 * @param mixed $current  Current PaywallProject setting.
+	 * @param mixed $imported Value imported from Leaky Paywall.
+	 * @return mixed The current value when it is non-empty, otherwise the imported one.
+	 */
+	private function prefer_current( mixed $current, mixed $imported ): mixed {
+		return $current ? $current : $imported;
+	}
+
+	/**
 	 * Check whether a Leaky Paywall setting value represents a truthy/enabled state.
 	 *
 	 * @param mixed $value Setting value to check.
@@ -1102,12 +1120,12 @@ final class LeakyPaywallImporter {
 	 */
 	private function read_lp_shipping( int $user_id ): array {
 		// LP Basic Shipping addon stores fields as individual meta keys.
-		$flat_line1    = (string) get_user_meta( $user_id, '_address', true );
-		$flat_line2    = (string) get_user_meta( $user_id, '_address2', true );
-		$flat_city     = (string) get_user_meta( $user_id, '_city', true );
-		$flat_state    = (string) get_user_meta( $user_id, '_state', true );
-		$flat_zip      = (string) get_user_meta( $user_id, '_zip', true );
-		$flat_country  = (string) get_user_meta( $user_id, '_country', true );
+		$flat_line1   = (string) get_user_meta( $user_id, '_address', true );
+		$flat_line2   = (string) get_user_meta( $user_id, '_address2', true );
+		$flat_city    = (string) get_user_meta( $user_id, '_city', true );
+		$flat_state   = (string) get_user_meta( $user_id, '_state', true );
+		$flat_zip     = (string) get_user_meta( $user_id, '_zip', true );
+		$flat_country = (string) get_user_meta( $user_id, '_country', true );
 
 		if ( '' !== $flat_line1 || '' !== $flat_city || '' !== $flat_zip ) {
 			$wp_user = get_user_by( 'id', $user_id );

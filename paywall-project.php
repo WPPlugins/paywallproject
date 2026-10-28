@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       PaywallProject
  * Description:       All-in-one paywall and subscription plugin for news publishers and magazines.
- * Version:           3.1.0
+ * Version:           4.0.1
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            PaywallProject
@@ -19,7 +19,7 @@ declare( strict_types=1 );
 defined( 'ABSPATH' ) || exit;
 
 
-define( 'PPACCESS_VERSION', '3.1.0' );
+define( 'PPACCESS_VERSION', '4.0.1' );
 define( 'PPACCESS_PLUGIN_FILE', __FILE__ );
 define( 'PPACCESS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PPACCESS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

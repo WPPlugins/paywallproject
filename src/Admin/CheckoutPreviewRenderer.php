@@ -60,8 +60,8 @@ final class CheckoutPreviewRenderer {
 		/** @var LevelRepository $levels */
 		$levels = $this->container->get( LevelRepository::class );
 		$all    = array_values( array_filter( $levels->all(), static fn( $l ) => ! $l->hidden_from_subscribe && $l->price > 0 ) );
-		$all     = $all ?: $levels->all();
-		$level   = $all[0] ?? null;
+		$all    = $all ? $all : $levels->all();
+		$level  = $all[0] ?? null;
 
 		if ( $level ) {
 			$plan_name = $level->name;
@@ -100,8 +100,8 @@ final class CheckoutPreviewRenderer {
 		if ( $level ) {
 			$desc = trim( wp_strip_all_tags( (string) $level->description ) );
 			if ( '' !== $desc ) {
-				$all_lines   = array_values( array_filter( array_map( 'trim', (array) preg_split( '/\r\n|\r|\n/', $desc ) ) ) );
-				$list_items  = array();
+				$all_lines  = array_values( array_filter( array_map( 'trim', (array) preg_split( '/\r\n|\r|\n/', $desc ) ) ) );
+				$list_items = array();
 				foreach ( $all_lines as $line ) {
 					if ( preg_match( '/^[-*]\s+(.+)/', $line, $m ) ) {
 						$list_items[] = $m[1];
@@ -206,7 +206,7 @@ final class CheckoutPreviewRenderer {
 								</div>
 
 								<!-- Inline / stepped layout. Account complete, Payment active — the same
-								     mid-checkout snapshot a visitor sees after entering their email. -->
+									mid-checkout snapshot a visitor sees after entering their email. -->
 								<div class="ppaccess-checkout-steps ppaccess-co-stepped">
 									<section class="ppaccess-checkout-step is-complete">
 										<header class="ppaccess-checkout-step-header">

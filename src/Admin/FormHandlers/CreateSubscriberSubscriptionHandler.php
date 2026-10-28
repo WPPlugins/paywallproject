@@ -12,12 +12,25 @@ use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Capabilities;
 
+/**
+ * Starts a Stripe subscription for an existing subscriber from the admin.
+ */
 final class CreateSubscriberSubscriptionHandler extends FormHandler {
 
+	/**
+	 * Returns the action name for this handler.
+	 *
+	 * @return string
+	 */
 	public function action(): string {
 		return 'ppaccess_create_subscriber_subscription';
 	}
 
+	/**
+	 * Handles the form submission.
+	 *
+	 * @return void
+	 */
 	public function handle(): void {
 		if ( ! current_user_can( Capabilities::MANAGE ) ) {
 			wp_die( esc_html__( 'You do not have permission to perform this action.', 'paywallproject' ), 403 );
@@ -40,7 +53,7 @@ final class CreateSubscriberSubscriptionHandler extends FormHandler {
 
 		/** @var LevelRepository $levels */
 		$levels   = $this->container->get( LevelRepository::class );
-		$level_id = $new_level_id ?: $subscriber->level_id();
+		$level_id = $new_level_id ? $new_level_id : $subscriber->level_id();
 		$level    = $level_id ? $levels->find( $level_id ) : null;
 
 		if ( ! $level || empty( $level->stripe_price_id ) ) {

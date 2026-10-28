@@ -2180,6 +2180,107 @@
 		});
 	});
 
+	// Profile photo: upload on file pick, remove on click. Uploads are multipart,
+	// so they bypass postJSON but send the same account token header.
+	document.querySelectorAll('[data-ppaccess-profile-photo]').forEach(function (wrap) {
+		var input = wrap.querySelector('[data-ppaccess-photo-input]');
+		var removeBtn = wrap.querySelector('[data-ppaccess-photo-remove]');
+		var img = wrap.querySelector('.ppaccess-profile-photo-img');
+		var initials = wrap.querySelector('.ppaccess-profile-photo-initials');
+		var uploadLabel = wrap.querySelector('.ppaccess-profile-photo-upload');
+		var labelUpload = wrap.querySelector('[data-ppaccess-photo-label-upload]');
+		var labelChange = wrap.querySelector('[data-ppaccess-photo-label-change]');
+		var errorBox = wrap.querySelector('.ppaccess-profile-photo-error');
+		var maxBytes = 2 * 1024 * 1024;
+
+		function showError(message) {
+			if (!errorBox) { return; }
+			errorBox.textContent = message || '';
+			errorBox.hidden = !message;
+		}
+
+		function render(url) {
+			var has = !!url;
+			if (img) {
+				if (has) { img.src = url; } else { img.removeAttribute('src'); }
+				img.hidden = !has;
+			}
+			if (initials) { initials.hidden = has; }
+			if (labelUpload) { labelUpload.hidden = has; }
+			if (labelChange) { labelChange.hidden = !has; }
+			if (removeBtn) { removeBtn.hidden = !has; }
+		}
+
+		function setBusy(on) {
+			if (uploadLabel) { uploadLabel.classList.toggle('is-busy', on); }
+			if (input) { input.disabled = on; }
+			if (removeBtn) { removeBtn.disabled = on; }
+		}
+
+		if (input) {
+			input.addEventListener('change', function () {
+				var file = input.files && input.files[0];
+				if (!file) { return; }
+				showError('');
+				if (file.size > maxBytes) {
+					showError('Please choose an image under 2 MB.');
+					input.value = '';
+					return;
+				}
+				var data = new FormData();
+				data.append('photo', file);
+				setBusy(true);
+				refreshNonceForAccountAction().then(function () {
+					var headers = {};
+					if (accountToken) {
+						headers['X-PPAccess-Account-Token'] = accountToken;
+					} else {
+						headers['X-WP-Nonce'] = cfg.nonce || '';
+					}
+					return fetch((cfg.rest || '').replace(/\/$/, '') + '/public/account/profile-photo', {
+						method: 'POST',
+						headers: headers,
+						credentials: 'same-origin',
+						body: data
+					});
+				}).then(function (response) {
+					return response.json().catch(function () { return {}; }).then(function (body) {
+						if (response.ok && body && body.url) {
+							render(body.url);
+						} else {
+							showError((body && body.message) || 'The image could not be uploaded.');
+						}
+					});
+				}).catch(function () {
+					showError('Network error. Please try again.');
+				}).then(function () {
+					setBusy(false);
+					input.value = '';
+				});
+			});
+		}
+
+		if (removeBtn) {
+			removeBtn.addEventListener('click', function () {
+				showError('');
+				setBusy(true);
+				refreshNonceForAccountAction().then(function () {
+					return postJSONWithAccountToken('/public/account/profile-photo/remove', {});
+				}).then(function (res) {
+					if (res.ok) {
+						render('');
+					} else {
+						showError((res.body && res.body.message) || 'The photo could not be removed.');
+					}
+				}).catch(function () {
+					showError('Network error. Please try again.');
+				}).then(function () {
+					setBusy(false);
+				});
+			});
+		}
+	});
+
 	document.querySelectorAll('[data-ppaccess-modal-close]').forEach(function (el) {
 		el.addEventListener('click', function () { closeAccountModals(); });
 	});

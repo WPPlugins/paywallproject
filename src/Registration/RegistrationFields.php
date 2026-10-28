@@ -25,7 +25,7 @@ final class RegistrationFields {
 	 * Register WordPress hooks.
 	 */
 	public function register(): void {
-add_action( 'ppaccess_subscriber_created', array( $this, 'save_for_user' ), 10, 2 );
+		add_action( 'ppaccess_subscriber_created', array( $this, 'save_for_user' ), 10, 2 );
 	}
 
 	/**

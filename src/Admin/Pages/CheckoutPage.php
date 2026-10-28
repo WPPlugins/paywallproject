@@ -49,7 +49,7 @@ final class CheckoutPage extends BasePage {
 		$this->maybe_render_settings_notice();
 
 		/** @var Settings $settings */
-		$settings = $this->container->get( Settings::class );
+		$settings     = $this->container->get( Settings::class );
 		$mode         = (string) $settings->get( 'stripe_checkout_mode', 'redirect' );
 		$element_type = (string) $settings->get( 'stripe_element_type', 'card' );
 		$form_layout  = (string) $settings->get( 'checkout_form_layout', 'default' );

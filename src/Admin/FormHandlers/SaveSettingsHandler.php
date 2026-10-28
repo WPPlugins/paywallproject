@@ -9,7 +9,10 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
+use PaywallProjectAccess\AiShield\AiBots;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
+use PaywallProjectAccess\Integrations\NewsletterGlue\ListSetup;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
 use PaywallProjectAccess\Notifications\Zapier;
 use PaywallProjectAccess\Restrictions\PaywallCategoryCopy;
 use PaywallProjectAccess\Support\Capabilities;
@@ -55,7 +58,7 @@ final class SaveSettingsHandler extends FormHandler {
 				array(
 					'page_for_subscribe' => 'ppaccess_subscribe',
 					'page_for_login'     => 'ppaccess_login',
-'page_for_account'   => 'ppaccess_account',
+					'page_for_account'   => 'ppaccess_account',
 				),
 				$values,
 				$settings
@@ -81,7 +84,7 @@ final class SaveSettingsHandler extends FormHandler {
 
 			// Comment gate: parse the comma-separated level IDs into a clean int list.
 			$comment_levels                = (string) ( $post['comment_gate_levels'] ?? '' );
-			$values['comment_gate_levels'] = array_values( array_unique( array_filter( array_map( 'absint', preg_split( '/[\s,]+/', $comment_levels ) ?: array() ) ) ) );
+			$values['comment_gate_levels'] = array_values( array_unique( array_filter( array_map( 'absint', (array) preg_split( '/[\s,]+/', $comment_levels ) ) ) ) );
 
 			$post_types_in_rules = array();
 			foreach ( $values['content_restrictions'] as $rule ) {
@@ -96,6 +99,21 @@ final class SaveSettingsHandler extends FormHandler {
 			$values['webhooks'] = $this->sanitize_webhooks( (array) ( $post['webhooks'] ?? array() ) );
 		}
 
+		if ( 'newsletter' === $tab ) {
+			$values['newsletter_glue_account_lists'] = array_values(
+				array_unique( array_filter( array_map( 'sanitize_text_field', array_map( 'strval', (array) ( $post['newsletter_glue_account_lists'] ?? array() ) ) ) ) )
+			);
+
+			$descriptions = array();
+			foreach ( (array) ( $post['newsletter_glue_account_descriptions'] ?? array() ) as $list_id => $text ) {
+				$text = sanitize_text_field( (string) $text );
+				if ( '' !== $text ) {
+					$descriptions[ sanitize_text_field( (string) $list_id ) ] = $text;
+				}
+			}
+			$values['newsletter_glue_account_descriptions'] = $descriptions;
+		}
+
 		if ( 'paywall' === $tab ) {
 			// Free registration + Subscribe each post their own flat rows; merge into one store.
 			$values['paywall_category_copy_overrides'] = PaywallCategoryCopy::merge_from_sections(
@@ -104,9 +122,14 @@ final class SaveSettingsHandler extends FormHandler {
 			);
 		}
 
+		if ( 'ai-shield' === $tab ) {
+			$values['ai_shield_allowed_bots'] = AiBots::allowed_from_blocked( (array) ( $post['ai_shield_blocked_bots'] ?? array() ) );
+		}
+
 		$settings->update( $values );
 
-		if ( 'restrictions' === $tab ) {
+		// A cached robots.txt would keep serving the old AI Shield rules.
+		if ( 'restrictions' === $tab || 'ai-shield' === $tab ) {
 			$this->purge_page_cache();
 		}
 
@@ -117,6 +140,9 @@ final class SaveSettingsHandler extends FormHandler {
 				(array) ( $post['webhooks'] ?? array() ),
 				$values['webhooks'] ?? array()
 			);
+		}
+		if ( 'newsletter' === $tab ) {
+			$message = $this->set_up_newsletter_glue_list( $values );
 		}
 
 		$redirect_to = isset( $post['redirect_to'] ) ? sanitize_key( (string) $post['redirect_to'] ) : '';
@@ -142,7 +168,7 @@ final class SaveSettingsHandler extends FormHandler {
 	 * would make the button useless for checking a webhook before deciding what
 	 * it should listen to.
 	 *
-	 * @param int                        $index      Submitted row index.
+	 * @param int                            $index      Submitted row index.
 	 * @param array<int,array<string,mixed>> $submitted  Rows as posted.
 	 * @param array<int,array<string,mixed>> $saved      Rows as stored.
 	 * @return string Notice message.
@@ -178,6 +204,44 @@ final class SaveSettingsHandler extends FormHandler {
 			__( 'Settings saved. Sent a %1$s test to %2$s.', 'paywallproject' ),
 			$event,
 			$url
+		);
+	}
+
+	/**
+	 * Create the fields and segments the Newsletter Glue sync needs on the
+	 * chosen list, and say what happened.
+	 *
+	 * Runs on every save of the tab rather than only when the list changes,
+	 * so a field or segment deleted in Newsletter Glue is put back by saving
+	 * again. Only missing ones are created.
+	 *
+	 * @param array<string,mixed> $values Saved values for the tab.
+	 * @return string Notice message.
+	 */
+	private function set_up_newsletter_glue_list( array $values ): string {
+		$list_id = (string) ( $values['newsletter_glue_list_id'] ?? '' );
+		if ( 1 !== (int) ( $values['newsletter_glue_enabled'] ?? 0 ) || '' === $list_id ) {
+			return __( 'Settings saved.', 'paywallproject' );
+		}
+
+		$setup  = new ListSetup( $this->container->get( NgEspClient::class ) );
+		$result = $setup->ensure( $list_id );
+		if ( $result instanceof \WP_Error ) {
+			return sprintf(
+				/* translators: %s: error message from Newsletter Glue. */
+				__( 'Settings saved, but the Newsletter Glue list could not be set up: %s', 'paywallproject' ),
+				$result->get_error_message()
+			);
+		}
+
+		$created = array_merge( $result['fields'], $result['segments'] );
+		if ( array() === $created ) {
+			return __( 'Settings saved. The Newsletter Glue list is ready.', 'paywallproject' );
+		}
+		return sprintf(
+			/* translators: %s: comma-separated field and segment names. */
+			__( 'Settings saved. Added to the Newsletter Glue list: %s.', 'paywallproject' ),
+			implode( ', ', $created )
 		);
 	}
 
@@ -260,6 +324,36 @@ final class SaveSettingsHandler extends FormHandler {
 				'source'     => 'test_webhook',
 			) + $this->sample_subscription_fields();
 		}
+		if ( AnalyticsEventTypes::SUBSCRIBER_PLAN_CHANGED === $event ) {
+			return array(
+				'user_id'    => 123,
+				'email'      => 'test@example.com',
+				'first_name' => 'Jane',
+				'last_name'  => 'Doe',
+				'new_level'  => array(
+					'id'             => 790,
+					'name'           => 'Premium',
+					'slug'           => 'premium',
+					'price'          => 19.99,
+					'currency'       => 'USD',
+					'interval'       => 'month',
+					'interval_count' => 1,
+					'recurring'      => true,
+				),
+				'old_level'  => array(
+					'id'             => 789,
+					'name'           => 'Basic',
+					'slug'           => 'basic',
+					'price'          => 9.99,
+					'currency'       => 'USD',
+					'interval'       => 'month',
+					'interval_count' => 1,
+					'recurring'      => true,
+				),
+				'direction'  => 'upgrade',
+				'source'     => 'test_webhook',
+			) + $this->sample_subscription_fields();
+		}
 		if ( AnalyticsEventTypes::GROUP_MEMBER_ACCESS_CHANGED === $event ) {
 			return array(
 				'user_id'               => 124,
@@ -295,8 +389,8 @@ final class SaveSettingsHandler extends FormHandler {
 	}
 
 	/**
-	 * The subscription detail shared by the subscriber.created and
-	 * subscriber.status_changed samples.
+	 * The subscription detail shared by the subscriber.created,
+	 * subscriber.status_changed and subscriber.plan_changed samples.
 	 *
 	 * The test payload is what an integration captures to build its field
 	 * mapping, so it has to carry every key a real event carries — a sample

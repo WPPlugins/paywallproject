@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin\Pages;
 
 use PaywallProjectAccess\Admin\ListTables\CouponsListTable;
+use PaywallProjectAccess\Subscriptions\CouponDuration;
 use PaywallProjectAccess\Subscriptions\CouponRepository;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 
@@ -95,6 +96,8 @@ final class CouponsPage extends BasePage {
 		$levels       = $levels_repo->all();
 		$cancel_url   = add_query_arg( array( 'page' => $this->slug ), admin_url( 'admin.php' ) );
 		$current_type = $is_edit ? (string) $row['type'] : 'percent';
+		$duration     = CouponDuration::from_input( $is_edit ? ( $row['duration'] ?? '' ) : '', $is_edit ? ( $row['duration_in_months'] ?? 0 ) : 0 );
+		$is_repeating = CouponDuration::REPEATING === $duration['duration'];
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-coupon-form">
 			<?php wp_nonce_field( 'ppaccess_save_coupon' ); ?>
@@ -145,6 +148,27 @@ final class CouponsPage extends BasePage {
 							</div>
 						</div>
 						<p class="description"><?php esc_html_e( 'Choose percent or fixed amount, then enter the discount value.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+
+				<div class="ppaccess-form-row">
+					<label><?php esc_html_e( 'Duration', 'paywallproject' ); ?></label>
+					<div>
+						<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:520px;align-items:start">
+							<div>
+								<label for="duration" style="display:block;font-weight:500;margin-bottom:4px;font-size:13px"><?php esc_html_e( 'Applies to', 'paywallproject' ); ?></label>
+								<select id="duration" name="duration" data-ppaccess-coupon-duration style="width:100%">
+									<option value="<?php echo esc_attr( CouponDuration::ONCE ); ?>" <?php selected( $duration['duration'], CouponDuration::ONCE ); ?>><?php esc_html_e( 'First payment only', 'paywallproject' ); ?></option>
+									<option value="<?php echo esc_attr( CouponDuration::REPEATING ); ?>" <?php selected( $duration['duration'], CouponDuration::REPEATING ); ?>><?php esc_html_e( 'A number of months', 'paywallproject' ); ?></option>
+									<option value="<?php echo esc_attr( CouponDuration::FOREVER ); ?>" <?php selected( $duration['duration'], CouponDuration::FOREVER ); ?>><?php esc_html_e( 'Every payment', 'paywallproject' ); ?></option>
+								</select>
+							</div>
+							<div data-ppaccess-coupon-months <?php echo $is_repeating ? '' : 'hidden'; ?>>
+								<label for="duration_in_months" style="display:block;font-weight:500;margin-bottom:4px;font-size:13px"><?php esc_html_e( 'Months', 'paywallproject' ); ?></label>
+								<input id="duration_in_months" name="duration_in_months" type="number" min="1" max="<?php echo (int) CouponDuration::MAX_MONTHS; ?>" step="1" value="<?php echo $is_repeating ? (int) $duration['duration_in_months'] : ''; ?>" placeholder="3" <?php echo $is_repeating ? 'required' : 'disabled'; ?> style="width:100%">
+							</div>
+						</div>
+						<p class="description"><?php esc_html_e( 'How long the discount lasts on recurring levels. One-time purchases are always discounted once. Changing this only affects new redemptions — subscribers who already used the code keep the terms they signed up with.', 'paywallproject' ); ?></p>
 					</div>
 				</div>
 
@@ -218,6 +242,21 @@ final class CouponsPage extends BasePage {
 						valueEl.placeholder = isPercent
 							? (valueEl.getAttribute('data-placeholder-percent') || '')
 							: (valueEl.getAttribute('data-placeholder-fixed') || '');
+					}
+				});
+			}
+
+			var durationEl = document.querySelector('[data-ppaccess-coupon-duration]');
+			var monthsWrap = document.querySelector('[data-ppaccess-coupon-months]');
+			if (durationEl && monthsWrap) {
+				durationEl.addEventListener('change', function () {
+					var repeating = durationEl.value === 'repeating';
+					var monthsEl  = monthsWrap.querySelector('input');
+					monthsWrap.hidden = !repeating;
+					if (monthsEl) {
+						monthsEl.disabled = !repeating;
+						monthsEl.required = repeating;
+						if (repeating) { monthsEl.focus(); }
 					}
 				});
 			}

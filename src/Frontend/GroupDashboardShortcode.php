@@ -51,7 +51,7 @@ final class GroupDashboardShortcode {
 		}
 
 		$user_id = get_current_user_id();
-		$group = GroupAccount::for_user( $user_id );
+		$group   = GroupAccount::for_user( $user_id );
 
 		if ( ! $group ) {
 			return '<p>' . esc_html__( 'No group account found. If you purchased a group plan, please contact the site administrator.', 'paywallproject' ) . '</p>';
@@ -317,9 +317,9 @@ final class GroupDashboardShortcode {
 		}
 
 		// Redirect to the account page if configured, otherwise home.
-		$account_page_id  = (int) get_option( 'ppaccess_page_for_account', 0 );
-		$redirect         = $account_page_id ? (string) get_permalink( $account_page_id ) : home_url( '/' );
-		$redirect         = add_query_arg( 'ppaccess_group_notice', rawurlencode( __( 'You have joined the group. Welcome!', 'paywallproject' ) ), $redirect );
+		$account_page_id = (int) get_option( 'ppaccess_page_for_account', 0 );
+		$redirect        = $account_page_id ? (string) get_permalink( $account_page_id ) : home_url( '/' );
+		$redirect        = add_query_arg( 'ppaccess_group_notice', rawurlencode( __( 'You have joined the group. Welcome!', 'paywallproject' ) ), $redirect );
 
 		wp_safe_redirect( $redirect );
 		exit;

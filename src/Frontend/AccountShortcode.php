@@ -135,9 +135,9 @@ final class AccountShortcode {
 		// canceled records have no active access, so cancel must not be offered.
 		// Trialing counts as active access (mirrors Subscriber::is_active) so the
 		// card shows the plan instead of a contradictory "No active subscription".
-		$has_active_sub   = in_array( $status, array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_PAST_DUE ), true );
-		$show_cancel      = $has_active_sub && ! $is_free && ! $is_pending_cancel;
-		$show_new_sub     = $is_canceled || ( Subscriber::STATUS_EXPIRED === $status && $is_recurring );
+		$has_active_sub = in_array( $status, array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_PAST_DUE ), true );
+		$show_cancel    = $has_active_sub && ! $is_free && ! $is_pending_cancel;
+		$show_new_sub   = $is_canceled || ( Subscriber::STATUS_EXPIRED === $status && $is_recurring );
 		// Offered to one-time subscribers too. The button is a plain link to the
 		// subscribe page, which they can already reach from the menu, and the
 		// checkout behind it already handles them: with no Stripe subscription id
@@ -287,6 +287,7 @@ final class AccountShortcode {
 		$html .= $this->render_profile_card( $user_id, $user );
 		$html .= $this->render_feed_card( $user_id );
 		$html .= $this->render_gifts_card( $user_id );
+		$html .= $this->render_integration_cards( $user_id );
 		$html .= $this->render_extra_content_card( $content );
 		$html .= '<div class="ppaccess-form-result" role="status" aria-live="polite"></div>';
 		$html .= $this->render_account_footer( $show_cancel );
@@ -318,6 +319,30 @@ final class AccountShortcode {
 		$html .= '</div>';
 
 		return $html . $this->render_group_section( $user_id );
+	}
+
+	/**
+	 * Cards added by integrations (e.g. Newsletter Glue preferences), captured
+	 * from the ppaccess_account_cards action.
+	 *
+	 * @param int $user_id Current user ID.
+	 * @return string HTML.
+	 */
+	private function render_integration_cards( int $user_id ): string {
+		ob_start();
+		try {
+			/**
+			 * Fires after the built-in account cards, for integrations that add
+			 * their own (e.g. Newsletter Glue preferences). Echo a
+			 * `<section class="ppaccess-account-card">`.
+			 *
+			 * @param int $user_id Current user ID.
+			 */
+			do_action( 'ppaccess_account_cards', $user_id );
+		} finally {
+			$html = (string) ob_get_clean();
+		}
+		return $html;
 	}
 
 	/**
@@ -645,11 +670,30 @@ final class AccountShortcode {
 		$first = (string) get_user_meta( $user_id, 'first_name', true );
 		$last  = (string) get_user_meta( $user_id, 'last_name', true );
 		$email = $user ? (string) $user->user_email : '';
+		$photo = ( new ProfilePhoto() )->url( $user_id );
 		ob_start();
 		try {
 			?>
 		<section class="ppaccess-account-card">
 			<h3 class="ppaccess-account-card-title"><?php esc_html_e( 'Profile', 'paywallproject' ); ?></h3>
+			<div class="ppaccess-profile-photo" data-ppaccess-profile-photo>
+				<div class="ppaccess-profile-photo-avatar" aria-hidden="true">
+					<img class="ppaccess-profile-photo-img" alt=""<?php echo '' !== $photo ? ' src="' . esc_url( $photo ) . '"' : ' hidden'; ?>>
+					<span class="ppaccess-profile-photo-initials"<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php echo esc_html( ProfilePhoto::initials( $first, $last, $email ) ); ?></span>
+				</div>
+				<div class="ppaccess-profile-photo-body">
+					<div class="ppaccess-profile-photo-actions">
+						<label class="ppaccess-button ppaccess-button--secondary ppaccess-profile-photo-upload">
+							<span data-ppaccess-photo-label-upload<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Upload photo', 'paywallproject' ); ?></span>
+							<span data-ppaccess-photo-label-change<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Change photo', 'paywallproject' ); ?></span>
+							<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/gif,image/webp" class="ppaccess-visually-hidden" data-ppaccess-photo-input>
+						</label>
+						<button type="button" class="ppaccess-button ppaccess-button--link" data-ppaccess-photo-remove<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Remove', 'paywallproject' ); ?></button>
+					</div>
+					<p class="ppaccess-field-hint"><?php esc_html_e( 'JPG, PNG, GIF or WebP, up to 2 MB.', 'paywallproject' ); ?></p>
+					<p class="ppaccess-profile-photo-error" role="alert" hidden></p>
+				</div>
+			</div>
 			<div class="ppaccess-profile-fields">
 				<div class="ppaccess-form-grid">
 					<div class="ppaccess-form-field">

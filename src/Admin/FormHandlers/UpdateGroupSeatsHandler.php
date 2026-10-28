@@ -11,12 +11,25 @@ use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Groups\GroupRepository;
 use PaywallProjectAccess\Support\Capabilities;
 
+/**
+ * Changes a group account's seat count from the admin.
+ */
 final class UpdateGroupSeatsHandler extends FormHandler {
 
+	/**
+	 * Returns the action name for this handler.
+	 *
+	 * @return string
+	 */
 	public function action(): string {
 		return 'ppaccess_update_group_seats';
 	}
 
+	/**
+	 * Handles the form submission.
+	 *
+	 * @return void
+	 */
 	public function handle(): void {
 		if ( ! current_user_can( Capabilities::MANAGE ) ) {
 			wp_die( esc_html__( 'You do not have permission to perform this action.', 'paywallproject' ), 403 );

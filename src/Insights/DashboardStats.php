@@ -170,7 +170,7 @@ final class DashboardStats {
 				gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS )
 			)
 		);
-		$mrr          = (float) $wpdb->get_var(
+		$mrr = (float) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
@@ -300,7 +300,7 @@ final class DashboardStats {
 		global $wpdb;
 		$from = $this->range_start_datetime( $days );
 
-		// Free signups: registered this period, never had a successful payment (regardless of gateway_txn_id)
+		// Free signups: registered this period, never had a successful payment (regardless of gateway_txn_id).
 		$free_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT DATE(u.user_registered) AS day, COUNT(DISTINCT u.ID) AS total
@@ -326,7 +326,7 @@ final class DashboardStats {
 			ARRAY_A
 		);
 
-		// Paid signups: first transaction was in this period AND never had free payment type
+		// Paid signups: first transaction was in this period AND never had free payment type.
 		$paid_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(first_txn.created_at) AS day, COUNT(DISTINCT first_txn.user_id) AS total
@@ -359,7 +359,7 @@ final class DashboardStats {
 			ARRAY_A
 		);
 
-		// Conversions: first payment in this period, and they were previously free (payment_type = 'free')
+		// Conversions: first payment in this period, and they were previously free (payment_type = 'free').
 		$conversion_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(first_txn.created_at) AS day, COUNT(DISTINCT first_txn.user_id) AS total
@@ -701,12 +701,12 @@ final class DashboardStats {
 			return array();
 		}
 		foreach ( $rows as &$row ) {
-			$seen               = (string) ( $row['last_seen'] ?? '' );
-			$seen_ts            = '' !== $seen ? strtotime( $seen . ' UTC' ) : false;
-			$row['last_seen']   = $seen;
-			$row['days_quiet']  = is_int( $seen_ts ) ? (int) floor( ( time() - $seen_ts ) / DAY_IN_SECONDS ) : null;
-			$row['never_seen']  = ! is_int( $seen_ts );
-			$row['expires_at']  = (int) ( $row['expires_at'] ?? 0 );
+			$seen              = (string) ( $row['last_seen'] ?? '' );
+			$seen_ts           = '' !== $seen ? strtotime( $seen . ' UTC' ) : false;
+			$row['last_seen']  = $seen;
+			$row['days_quiet'] = is_int( $seen_ts ) ? (int) floor( ( time() - $seen_ts ) / DAY_IN_SECONDS ) : null;
+			$row['never_seen'] = ! is_int( $seen_ts );
+			$row['expires_at'] = (int) ( $row['expires_at'] ?? 0 );
 		}
 		unset( $row );
 		return $rows;
@@ -789,12 +789,12 @@ final class DashboardStats {
 			return array();
 		}
 		foreach ( $rows as &$row ) {
-			$meta                       = json_decode( (string) ( $row['metadata'] ?? '' ), true );
-			$meta                       = is_array( $meta ) ? $meta : array();
-			$row['attempt_count']       = (int) ( $meta['attempt_count'] ?? 0 );
-			$row['next_attempt']        = (int) ( $meta['next_payment_attempt'] ?? 0 );
-			$row['failure_message']     = (string) ( $meta['failure_message'] ?? '' );
-			$row['invoice_id']          = (string) ( $meta['invoice_id'] ?? $row['gateway_session_id'] ?? '' );
+			$meta                   = json_decode( (string) ( $row['metadata'] ?? '' ), true );
+			$meta                   = is_array( $meta ) ? $meta : array();
+			$row['attempt_count']   = (int) ( $meta['attempt_count'] ?? 0 );
+			$row['next_attempt']    = (int) ( $meta['next_payment_attempt'] ?? 0 );
+			$row['failure_message'] = (string) ( $meta['failure_message'] ?? '' );
+			$row['invoice_id']      = (string) ( $meta['invoice_id'] ?? $row['gateway_session_id'] ?? '' );
 			unset( $row['metadata'] );
 		}
 		unset( $row );
@@ -931,7 +931,7 @@ final class DashboardStats {
 				$to_datetime
 			)
 		);
-		$active            = (int) $wpdb->get_var(
+		$active = (int) $wpdb->get_var(
 			$wpdb->prepare(
 				'SELECT COUNT(DISTINCT user_id) FROM %i WHERE meta_key = %s AND meta_value = %s',
 				$wpdb->usermeta,
@@ -1015,7 +1015,7 @@ final class DashboardStats {
 		$from_datetime = $from . ' 00:00:00';
 		$to_datetime   = $to . ' 23:59:59';
 
-		// Revenue by day
+		// Revenue by day.
 		$revenue_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(created_at) AS day, COALESCE(SUM(amount), 0) AS total FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded' GROUP BY DATE(created_at)",
@@ -1028,7 +1028,7 @@ final class DashboardStats {
 			ARRAY_A
 		);
 
-		// Free signups: registered this period, never had a payment
+		// Free signups: registered this period, never had a payment.
 		$free_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT DATE(u.user_registered) AS day, COUNT(DISTINCT u.ID) AS total
@@ -1055,7 +1055,7 @@ final class DashboardStats {
 			ARRAY_A
 		);
 
-		// Paid signups: first transaction in period, never had free payment type
+		// Paid signups: first transaction in period, never had free payment type.
 		$paid_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(first_txn.created_at) AS day, COUNT(DISTINCT first_txn.user_id) AS total
@@ -1089,7 +1089,7 @@ final class DashboardStats {
 			ARRAY_A
 		);
 
-		// Conversions: first payment in period, and they were previously free
+		// Conversions: first payment in period, and they were previously free.
 		$conversion_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(first_txn.created_at) AS day, COUNT(DISTINCT first_txn.user_id) AS total
@@ -1125,9 +1125,9 @@ final class DashboardStats {
 		foreach ( $revenue_rows as $row ) {
 			$revenue_map[ $row['day'] ] = (float) $row['total'];
 		}
-		$free_map        = array();
-		$paid_map        = array();
-		$conversion_map  = array();
+		$free_map       = array();
+		$paid_map       = array();
+		$conversion_map = array();
 		foreach ( $free_rows as $row ) {
 			$free_map[ $row['day'] ] = (int) $row['total'];
 		}

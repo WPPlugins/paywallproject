@@ -196,17 +196,17 @@ final class PaywallPage extends BasePage {
 					<?php $this->open_section( 2, __( 'Colors', 'paywallproject' ), __( 'Override the preset colors. Leave any field blank to use the preset default.', 'paywallproject' ) ); ?>
 						<?php
 						$color_fields = array(
-							array( 'paywall_box_bg',          __( 'Box background color', 'paywallproject' ),  $box_bg ),
-							array( 'paywall_box_text',        __( 'Text color', 'paywallproject' ),             $box_text ),
-							array( 'paywall_box_button_bg',   __( 'Button color', 'paywallproject' ),                                  $box_button_bg ),
-							array( 'paywall_box_button_text', __( 'Button text color', 'paywallproject' ),                             $box_button_text ),
+							array( 'paywall_box_bg', __( 'Box background color', 'paywallproject' ), $box_bg ),
+							array( 'paywall_box_text', __( 'Text color', 'paywallproject' ), $box_text ),
+							array( 'paywall_box_button_bg', __( 'Button color', 'paywallproject' ), $box_button_bg ),
+							array( 'paywall_box_button_text', __( 'Button text color', 'paywallproject' ), $box_button_text ),
 						);
 						foreach ( $color_fields as [ $name, $label, $value ] ) :
-						?>
+							?>
 						<div class="ppaccess-form-row">
 							<label for="<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $label ); ?></label>
 							<div style="display:flex;align-items:center;gap:8px">
-								<input type="color" value="<?php echo esc_attr( $value ?: '#ffffff' ); ?>" data-ppaccess-color-picker="<?php echo esc_attr( $name ); ?>" style="width:48px;height:36px;cursor:pointer;padding:2px">
+								<input type="color" value="<?php echo esc_attr( $value ? $value : '#ffffff' ); ?>" data-ppaccess-color-picker="<?php echo esc_attr( $name ); ?>" style="width:48px;height:36px;cursor:pointer;padding:2px">
 								<input type="text" id="<?php echo esc_attr( $name ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" pattern="^#([0-9A-Fa-f]{6})$" maxlength="7" placeholder="<?php esc_attr_e( 'e.g. #ffffff', 'paywallproject' ); ?>" style="width:100px" data-ppaccess-color-text="<?php echo esc_attr( $name ); ?>">
 								<?php if ( $value ) : ?>
 									<button type="button" style="color:#a00;background:none;border:none;cursor:pointer;padding:0;font-size:12px" data-ppaccess-color-clear="<?php echo esc_attr( $name ); ?>"><?php esc_html_e( 'Clear', 'paywallproject' ); ?></button>

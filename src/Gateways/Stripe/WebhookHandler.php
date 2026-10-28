@@ -625,12 +625,12 @@ final class WebhookHandler {
 
 		// Sync level_id from subscription metadata so plan changes are reflected locally.
 		$level_id = $this->level_id_from( $data );
-		if ( $level_id > 0 ) {
-			update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level_id );
-		}
 
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( ! $subscriber ) {
+			if ( $level_id > 0 ) {
+				update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level_id );
+			}
 			return;
 		}
 		if ( 'past_due' === $status ) {
@@ -641,6 +641,7 @@ final class WebhookHandler {
 			// their expiry meta). The legitimate pending_cancel -> past_due
 			// transition is still allowed.
 			if ( Subscriber::STATUS_CANCELED === $subscriber->status() ) {
+				$subscriber->switch_level( $level_id, 'stripe' );
 				return;
 			}
 			// Set expiry to current_period_start (already in the past) so
@@ -698,6 +699,10 @@ final class WebhookHandler {
 				$subscriber->set_status( Subscriber::STATUS_EXPIRED, 'webhook' );
 			}
 		}
+
+		// Last, so plan-changed listeners see the period and status this same
+		// event just wrote.
+		$subscriber->switch_level( $level_id, 'stripe' );
 	}
 
 	/**
@@ -822,7 +827,12 @@ final class WebhookHandler {
 		$meta     = (array) ( $data['parent']['subscription_details']['metadata'] ?? $data['subscription_details']['metadata'] ?? array() );
 		$level_id = (int) ( $meta['level_id'] ?? 0 );
 		if ( $level_id > 0 && ! $is_woocommerce_managed ) {
-			update_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_LEVEL_ID, $level_id );
+			$invoice_subscriber = \PaywallProjectAccess\Domain\Subscriber::for_user( $user_id );
+			if ( $invoice_subscriber ) {
+				$invoice_subscriber->switch_level( $level_id, 'stripe' );
+			} else {
+				update_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_LEVEL_ID, $level_id );
+			}
 		}
 		$this->transactions()->record(
 			array(

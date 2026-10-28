@@ -162,13 +162,13 @@ final class SubscriberDetailPage extends BasePage {
 					<div>
 						<select name="status">
 							<?php
-							$current_status    = $subscriber->status();
-							$admin_statuses    = array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_CANCELED );
-							$statuses_to_show  = in_array( $current_status, $admin_statuses, true )
+							$current_status   = $subscriber->status();
+							$admin_statuses   = array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_CANCELED );
+							$statuses_to_show = in_array( $current_status, $admin_statuses, true )
 								? $admin_statuses
 								: array_unique( array_merge( array( $current_status ), $admin_statuses ) );
 							foreach ( $statuses_to_show as $s ) :
-							?>
+								?>
 								<option value="<?php echo esc_attr( $s ); ?>" <?php selected( $current_status, $s ); ?>><?php echo esc_html( ucfirst( str_replace( '_', ' ', $s ) ) ); ?></option>
 							<?php endforeach; ?>
 						</select>

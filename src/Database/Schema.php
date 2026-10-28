@@ -121,6 +121,8 @@ final class Schema {
 				redemptions INT UNSIGNED NOT NULL DEFAULT 0,
 				expires_at DATETIME NULL,
 				level_ids LONGTEXT NULL,
+				duration VARCHAR(16) NOT NULL DEFAULT 'once',
+				duration_in_months SMALLINT UNSIGNED NULL,
 				stripe_coupon_id VARCHAR(190) NULL,
 				stripe_promo_id VARCHAR(190) NULL,
 				status VARCHAR(16) NOT NULL DEFAULT 'active',

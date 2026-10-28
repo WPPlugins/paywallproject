@@ -317,7 +317,11 @@ final class SubscriptionService {
 			}
 		}
 
-		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $new_level_id );
+		if ( $current ) {
+			$current->switch_level( $new_level_id );
+		} else {
+			update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $new_level_id );
+		}
 		do_action( 'ppaccess_subscriber_level_changed', $user_id, $new_level_id );
 	}
 

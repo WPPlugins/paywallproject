@@ -11,12 +11,25 @@ use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Groups\GroupService;
 use PaywallProjectAccess\Support\Capabilities;
 
+/**
+ * Resends a pending group invite from the admin.
+ */
 final class AdminResendGroupInviteHandler extends FormHandler {
 
+	/**
+	 * Returns the action name for this handler.
+	 *
+	 * @return string
+	 */
 	public function action(): string {
 		return 'ppaccess_admin_resend_group_invite';
 	}
 
+	/**
+	 * Handles the form submission.
+	 *
+	 * @return void
+	 */
 	public function handle(): void {
 		if ( ! current_user_can( Capabilities::MANAGE ) ) {
 			wp_die( esc_html__( 'You do not have permission to perform this action.', 'paywallproject' ), 403 );

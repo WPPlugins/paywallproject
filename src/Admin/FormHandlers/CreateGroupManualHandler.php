@@ -11,12 +11,25 @@ use PaywallProjectAccess\Groups\GroupService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Capabilities;
 
+/**
+ * Creates a group account by hand from the admin.
+ */
 final class CreateGroupManualHandler extends FormHandler {
 
+	/**
+	 * Returns the action name for this handler.
+	 *
+	 * @return string
+	 */
 	public function action(): string {
 		return 'ppaccess_create_group_manual';
 	}
 
+	/**
+	 * Handles the form submission.
+	 *
+	 * @return void
+	 */
 	public function handle(): void {
 		if ( ! current_user_can( Capabilities::MANAGE ) ) {
 			wp_die( esc_html__( 'You do not have permission to perform this action.', 'paywallproject' ), 403 );
@@ -48,7 +61,7 @@ final class CreateGroupManualHandler extends FormHandler {
 		}
 
 		if ( '' === $group_name ) {
-			$group_name = $owner->display_name ?: $owner->user_email;
+			$group_name = $owner->display_name ? $owner->display_name : $owner->user_email;
 		}
 
 		/** @var GroupService $service */

@@ -20,6 +20,7 @@ use PaywallProjectAccess\Rest\Routes\RestrictionsResolveController;
 use PaywallProjectAccess\Rest\Routes\SubscribeController;
 use PaywallProjectAccess\Rest\Routes\SubscribeIntentController;
 use PaywallProjectAccess\Rest\Routes\LevelReorderController;
+use PaywallProjectAccess\Rest\Routes\NewsletterPreferencesController;
 use PaywallProjectAccess\Rest\Routes\PaymentElementIntentController;
 use PaywallProjectAccess\Rest\Routes\TaxCalculationController;
 use PaywallProjectAccess\Rest\Routes\WebhooksController;
@@ -95,6 +96,7 @@ final class RestRouter {
 			TaxCalculationController::class,
 			PaymentElementIntentController::class,
 			LevelReorderController::class,
+			NewsletterPreferencesController::class,
 			WebhooksController::class,
 		);
 

@@ -18,6 +18,7 @@ final class AnalyticsEventTypes {
 
 	public const SUBSCRIBER_CREATED        = 'subscriber.created';
 	public const SUBSCRIBER_STATUS_CHANGED = 'subscriber.status_changed';
+	public const SUBSCRIBER_PLAN_CHANGED   = 'subscriber.plan_changed';
 	public const TRANSACTION_RECORDED      = 'transaction.recorded';
 	public const PAYMENT_FAILED            = 'payment.failed';
 
@@ -38,6 +39,7 @@ final class AnalyticsEventTypes {
 	private const WEBHOOK_TEST_EVENTS = array(
 		self::SUBSCRIBER_CREATED,
 		self::SUBSCRIBER_STATUS_CHANGED,
+		self::SUBSCRIBER_PLAN_CHANGED,
 		self::TRANSACTION_RECORDED,
 		self::GROUP_MEMBER_ACCESS_CHANGED,
 	);
@@ -68,19 +70,23 @@ final class AnalyticsEventTypes {
 	 */
 	public static function webhook_catalogue(): array {
 		$described = array(
-			self::SUBSCRIBER_CREATED           => array(
+			self::SUBSCRIBER_CREATED          => array(
 				'label'       => __( 'Subscriber created', 'paywallproject' ),
 				'description' => __( 'Someone becomes a subscriber — a paid signup, a free registration, or a group member accepting an invitation.', 'paywallproject' ),
 			),
-			self::SUBSCRIBER_STATUS_CHANGED    => array(
+			self::SUBSCRIBER_STATUS_CHANGED   => array(
 				'label'       => __( 'Subscriber status changed', 'paywallproject' ),
 				'description' => __( 'A subscription moves between active, past due, canceled, expired, or trialing. Carries both the old and new status.', 'paywallproject' ),
 			),
-			self::TRANSACTION_RECORDED         => array(
+			self::SUBSCRIBER_PLAN_CHANGED     => array(
+				'label'       => __( 'Subscriber plan changed', 'paywallproject' ),
+				'description' => __( 'An existing subscriber switches to a different plan — from My Account, the Stripe dashboard or Customer Portal, or an admin edit. Carries the old and new plan, and whether it was an upgrade or downgrade by yearly price.', 'paywallproject' ),
+			),
+			self::TRANSACTION_RECORDED        => array(
 				'label'       => __( 'Transaction recorded', 'paywallproject' ),
 				'description' => __( 'A payment is recorded, including renewals. Carries the amount, currency, and gateway.', 'paywallproject' ),
 			),
-			self::GROUP_MEMBER_ACCESS_CHANGED  => array(
+			self::GROUP_MEMBER_ACCESS_CHANGED => array(
 				'label'       => __( 'Group member access changed', 'paywallproject' ),
 				'description' => __( 'One event per group member when their owner\'s status changes, or when a member is removed. Group members have no billing of their own, so this is the only signal that one gained or lost access — branch on member_has_access, not the owner fields.', 'paywallproject' ),
 			),

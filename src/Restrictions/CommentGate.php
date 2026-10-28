@@ -216,13 +216,13 @@ final class CommentGate {
 	/**
 	 * Read a per-state setting, falling back to a default when blank.
 	 *
-	 * @param string $key     Field suffix (heading, subhead, cta_label).
-	 * @param string $default Default value.
+	 * @param string $key      Field suffix (heading, subhead, cta_label).
+	 * @param string $fallback Value used when the setting is empty.
 	 * @return string
 	 */
-	private function field( string $key, string $default ): string {
+	private function field( string $key, string $fallback ): string {
 		$value = trim( (string) $this->settings->get( 'comment_gate_' . $this->state() . '_' . $key, '' ) );
-		return '' !== $value ? $value : $default;
+		return '' !== $value ? $value : $fallback;
 	}
 
 	/**
@@ -271,7 +271,7 @@ final class CommentGate {
 
 		// Mirror the paywall card's custom color overrides so the gate matches
 		// the site's configured box/button colors instead of the bare preset.
-		$color_map = array(
+		$color_map   = array(
 			'--ppaccess-box-bg'          => (string) $this->settings->get( 'paywall_box_bg', '' ),
 			'--ppaccess-box-text'        => (string) $this->settings->get( 'paywall_box_text', '' ),
 			'--ppaccess-box-button-bg'   => (string) $this->settings->get( 'paywall_box_button_bg', '' ),

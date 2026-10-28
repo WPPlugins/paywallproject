@@ -173,6 +173,38 @@ final class Subscriber {
 	}
 
 	/**
+	 * Move an existing subscriber from one level to another.
+	 *
+	 * For plan switches only — first-time assignment at signup, gift
+	 * redemption or import still writes the meta directly, because a reader
+	 * gaining their first plan has not changed plans.
+	 *
+	 * A self-service switch is written here locally and then echoed back by
+	 * Stripe's customer.subscription.updated and invoice.paid, so the
+	 * same-level early return is what keeps one switch from firing three
+	 * ppaccess_subscriber_plan_changed actions. A change made in the Stripe
+	 * dashboard or Customer Portal arrives only through those webhooks, and
+	 * fires once from there.
+	 *
+	 * @param int    $new_level_id Level being moved to.
+	 * @param string $source       What triggered the change.
+	 */
+	public function switch_level( int $new_level_id, string $source = 'system' ): void {
+		$old = $this->level_id();
+		if ( $new_level_id <= 0 || $new_level_id === $old ) {
+			return;
+		}
+
+		update_user_meta( $this->id(), self::META_LEVEL_ID, $new_level_id );
+
+		// No previous level means this is someone's first plan, not a switch —
+		// e.g. a webhook landing before checkout has written the level.
+		if ( $old > 0 ) {
+			do_action( 'ppaccess_subscriber_plan_changed', $this->id(), $new_level_id, $old, $source );
+		}
+	}
+
+	/**
 	 * Get status history.
 	 *
 	 * @return array

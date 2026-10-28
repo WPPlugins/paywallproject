@@ -54,10 +54,10 @@ final class RestrictionsPage extends BasePage {
 		/** @var Settings $settings */
 		$settings = $this->container->get( Settings::class );
 
-		$rules           = (array) $settings->get( 'content_restrictions', array() );
-		$bypass_roles    = (array) $settings->get( 'bypass_restriction_roles', array( 'administrator', 'editor' ) );
-		$bypass_cats     = array_map( 'absint', (array) $settings->get( 'bypass_categories', array() ) );
-		$bypass_tags     = array_map( 'absint', (array) $settings->get( 'bypass_tags', array() ) );
+		$rules        = (array) $settings->get( 'content_restrictions', array() );
+		$bypass_roles = (array) $settings->get( 'bypass_restriction_roles', array( 'administrator', 'editor' ) );
+		$bypass_cats  = array_map( 'absint', (array) $settings->get( 'bypass_categories', array() ) );
+		$bypass_tags  = array_map( 'absint', (array) $settings->get( 'bypass_tags', array() ) );
 		$period_value = max( 1, (int) $settings->get( 'meter_period_value', 30 ) );
 		$period_unit  = (string) $settings->get( 'meter_period_unit', 'days' );
 		$js_post_sel  = (string) $settings->get( 'js_post_container', 'article .entry-content' );
@@ -65,8 +65,8 @@ final class RestrictionsPage extends BasePage {
 		$row_renderer = new SettingsPage( $this->container );
 
 		/** @var LevelRepository $level_repo */
-		$level_repo    = $this->container->get( LevelRepository::class );
-		$free_levels   = array_filter( $level_repo->all(), static fn( $l ) => $l->is_free() );
+		$level_repo     = $this->container->get( LevelRepository::class );
+		$free_levels    = array_filter( $level_repo->all(), static fn( $l ) => $l->is_free() );
 		$lapsed_enabled = (int) $settings->get( 'lapsed_free_access_enabled', 0 );
 		$lapsed_level   = (int) $settings->get( 'lapsed_free_access_level', 0 );
 

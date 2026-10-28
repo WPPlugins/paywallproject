@@ -509,6 +509,26 @@ final class SettingsDescriptors {
 					'sanitize' => 'bool',
 				),
 			),
+			'newsletter'   => array(
+				'newsletter_glue_enabled'              => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'newsletter_glue_list_id'              => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				// List IDs offered on My Account, and an optional line of copy
+				// for each. Cleaned field by field in SaveSettingsHandler.
+				'newsletter_glue_account_lists'        => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+				'newsletter_glue_account_descriptions' => array(
+					'default'  => array(),
+					'sanitize' => 'raw_array',
+				),
+			),
 			'webhooks'     => array(
 				'webhooks' => array(
 					'default'  => array(),
@@ -519,6 +539,21 @@ final class SettingsDescriptors {
 				'ip_blocker_enabled' => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
+				),
+			),
+			'ai_shield'    => array(
+				// Off by default: it rewrites robots.txt, which a site should
+				// choose to change rather than find changed after an update.
+				'ai_shield_enabled'      => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// The bots a site chose to let through, not the ones it blocks,
+				// so a bot added to AiBots is blocked without a re-save. Built
+				// from the ticked boxes in SaveSettingsHandler.
+				'ai_shield_allowed_bots' => array(
+					'default'  => array(),
+					'sanitize' => 'slug_array',
 				),
 			),
 			'advanced'     => array(
@@ -625,7 +660,9 @@ final class SettingsDescriptors {
 			'gifts'        => 'gifts',
 			'slack'        => 'slack',
 			'woocommerce'  => 'woocommerce',
+			'newsletter'   => 'newsletter',
 			'webhooks'     => 'webhooks',
+			'ai-shield'    => 'ai_shield',
 			'advanced'     => 'advanced',
 			'emails'       => 'general',
 		)[ $tab ] ?? null;

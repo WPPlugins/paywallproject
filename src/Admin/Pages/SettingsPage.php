@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings page (sub-tabs: General / Pages / Stripe / Captcha / Slack / Webhooks / Emails / Advanced).
+ * Settings page (sub-tabs: General / Pages / Stripe / Captcha / Slack / Webhooks / Emails / AI Shield / Advanced).
  *
  * @package PaywallProjectAccess
  */
@@ -9,16 +9,19 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\Pages;
 
+use PaywallProjectAccess\AiShield\AiBots;
+use PaywallProjectAccess\AiShield\AiShield;
 use PaywallProjectAccess\Database\DatabasePruner;
 use PaywallProjectAccess\Gateways\Stripe\ConnectService;
 use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
 /**
- * Admin settings page (General, Pages, Stripe, Captcha, Slack, Webhooks, Emails, Advanced).
+ * Admin settings page (General, Pages, Stripe, Captcha, Slack, Webhooks, Emails, AI Shield, Advanced).
  *
  * @package PaywallProjectAccess\Admin\Pages
  */
@@ -52,10 +55,12 @@ final class SettingsPage extends BasePage {
 		'woocommerce'         => 'WooCommerce',
 		'captcha'             => 'Captcha',
 		'slack'               => 'Slack',
+		'newsletter'          => 'Newsletter Glue',
 		'webhooks'            => 'Webhooks',
 		'gifts'               => 'Gift subscriptions',
 		'emails'              => 'Email defaults',
 		'registration-fields' => 'Registration fields',
+		'ai-shield'           => 'AI Shield',
 		'advanced'            => 'Advanced',
 	);
 
@@ -198,6 +203,9 @@ final class SettingsPage extends BasePage {
 			case 'slack':
 				$this->render_slack( $settings );
 				break;
+			case 'newsletter':
+				$this->render_newsletter_glue( $settings );
+				break;
 			case 'webhooks':
 				$this->render_webhooks( $settings );
 				break;
@@ -209,6 +217,9 @@ final class SettingsPage extends BasePage {
 				break;
 			case 'registration-fields':
 				$this->render_registration_fields();
+				break;
+			case 'ai-shield':
+				$this->render_ai_shield( $settings );
 				break;
 			default:
 				$this->render_advanced( $settings );
@@ -673,6 +684,101 @@ final class SettingsPage extends BasePage {
 	}
 
 	/**
+	 * Render the Newsletter Glue settings tab.
+	 *
+	 * The list picker only appears once Newsletter Glue is connected with its
+	 * own sending engine, because that is where the lists come from. Fetching
+	 * them is a round trip to Newsletter Glue's cloud, so it only happens on
+	 * this tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_newsletter_glue( Settings $settings ): void {
+		$enabled = 1 === (int) $settings->get( 'newsletter_glue_enabled', 0 );
+		$list_id = (string) $settings->get( 'newsletter_glue_list_id', '' );
+		/** @var NgEspClient $client */
+		$client    = $this->container->get( NgEspClient::class );
+		$available = $client->available();
+		$lists     = $available ? $client->lists() : array();
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Add your subscribers to a Newsletter Glue list and keep their subscription details up to date there, so you can send to paying readers, lapsed readers, or a single level. Works with Newsletter Glue\'s own sending engine.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="newsletter_glue_enabled"><?php esc_html_e( 'Sync subscribers', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="newsletter_glue_enabled" name="newsletter_glue_enabled" value="1" <?php checked( $enabled ); ?>> <?php esc_html_e( 'Sync subscribers to Newsletter Glue', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Connection', 'paywallproject' ); ?></label>
+			<div>
+				<span class="ppaccess-badge ppaccess-badge--<?php echo $available ? 'success' : 'neutral'; ?>"><?php echo esc_html( $available ? __( 'Connected', 'paywallproject' ) : __( 'Not connected', 'paywallproject' ) ); ?></span>
+				<?php if ( ! $available ) : ?>
+					<p class="description"><?php esc_html_e( 'Install and activate Newsletter Glue Pro, then connect it to the Newsletter Glue sending engine under Newsletter Glue → Settings → Connections.', 'paywallproject' ); ?></p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php if ( $available ) : ?>
+			<div class="ppaccess-form-row">
+				<label for="newsletter_glue_list_id"><?php esc_html_e( 'List', 'paywallproject' ); ?></label>
+				<div>
+					<select id="newsletter_glue_list_id" name="newsletter_glue_list_id">
+						<option value=""><?php esc_html_e( '— Choose a list —', 'paywallproject' ); ?></option>
+						<?php foreach ( $lists as $id => $name ) : ?>
+							<option value="<?php echo esc_attr( (string) $id ); ?>" <?php selected( $list_id, (string) $id ); ?>><?php echo esc_html( $name ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'Saving adds the PP Status, PP Access, PP Level and PP Expires fields to this list, plus two segments: "PaywallProject: has access" and "PaywallProject: no access". Existing fields and segments with those names are left as they are. Leave this empty to offer newsletter preferences on My Account without syncing.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<?php $this->render_newsletter_glue_account_lists( $settings, $lists ); ?>
+		<?php endif; ?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'How it works', 'paywallproject' ); ?></label>
+			<div>
+				<p class="description"><?php esc_html_e( 'People are added once they become subscribers — after payment for paid levels, after confirming for double opt-in. Changes to their status, level, expiry date, name or email are sent within a minute or so, in the background.', 'paywallproject' ); ?></p>
+				<p class="description"><?php esc_html_e( 'PaywallProject never unsubscribes or resubscribes anyone. When a subscription lapses, PP Access changes to "no" and the reader stays on the list, so they can still get your free newsletters. Anyone you remove from the list in Newsletter Glue is not added back.', 'paywallproject' ); ?></p>
+				<p class="description"><?php esc_html_e( 'To add the subscribers you already have, use Sync to Newsletter Glue under Paywall Project → Tools.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the "show on My Account" picker for the Newsletter Glue tab.
+	 *
+	 * Topics inside each list are not chosen here: they are the segments a
+	 * Newsletter Glue admin has already marked as manageable by subscribers,
+	 * so there is one place that decides which topics readers can control.
+	 *
+	 * @param Settings             $settings Site settings instance.
+	 * @param array<string,string> $lists    Newsletter Glue lists, ID => name.
+	 */
+	private function render_newsletter_glue_account_lists( Settings $settings, array $lists ): void {
+		$offered      = array_map( 'strval', (array) $settings->get( 'newsletter_glue_account_lists', array() ) );
+		$descriptions = (array) $settings->get( 'newsletter_glue_account_descriptions', array() );
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'My Account preferences', 'paywallproject' ); ?></label>
+			<div>
+				<?php if ( array() === $lists ) : ?>
+					<p class="description"><?php esc_html_e( 'No lists found in Newsletter Glue yet.', 'paywallproject' ); ?></p>
+				<?php endif; ?>
+				<?php foreach ( $lists as $id => $name ) : ?>
+					<?php $id = (string) $id; ?>
+					<div style="padding:8px 0;border-bottom:1px solid #f3f4f6">
+						<label><input type="checkbox" name="newsletter_glue_account_lists[]" value="<?php echo esc_attr( $id ); ?>" <?php checked( in_array( $id, $offered, true ) ); ?>> <strong><?php echo esc_html( $name ); ?></strong></label>
+						<div style="margin:6px 0 0 24px">
+							<input type="text" class="regular-text" name="newsletter_glue_account_descriptions[<?php echo esc_attr( $id ); ?>]" value="<?php echo esc_attr( (string) ( $descriptions[ $id ] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Optional description, e.g. "Our best stories, every Friday"', 'paywallproject' ); ?>">
+						</div>
+					</div>
+				<?php endforeach; ?>
+				<p class="description" style="margin-top:8px"><?php esc_html_e( 'Ticked lists appear in a Newsletters card on My Account, where logged-in readers can subscribe and unsubscribe. Segments you have made manageable by subscribers in Newsletter Glue show as topics under their list.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Render the Captcha settings tab.
 	 *
 	 * @param Settings $settings Site settings instance.
@@ -1121,6 +1227,177 @@ final class SettingsPage extends BasePage {
 		<?php
 	}
 
+	/**
+	 * Render the AI Shield settings tab.
+	 *
+	 * Boxes are ticked for blocked bots, but what is stored is the unticked
+	 * ones, so a bot added to AiBots arrives ticked and blocked.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_ai_shield( Settings $settings ): void {
+		/** @var AiShield $shield */
+		$shield  = $this->container->get( AiShield::class );
+		$allowed = array_map( 'strval', (array) $settings->get( 'ai_shield_allowed_bots', array() ) );
+		$file    = $shield->physical_robots_file();
+		$problem = $shield->robots_problem();
+		$rules   = $shield->robots_rules();
+		$waf     = $shield->cloudflare_expressions();
+		$groups  = array(
+			AiBots::GROUP_TRAINING => array(
+				__( 'AI training crawlers', 'paywallproject' ),
+				__( 'Collect pages to train AI models. Google-Extended and Applebot-Extended keep your stories out of Gemini and Apple Intelligence; Google and Apple search are unaffected. Nothing here stops Google AI Overviews, which use Google\'s search crawler.', 'paywallproject' ),
+			),
+			AiBots::GROUP_SEARCH   => array(
+				__( 'AI search and assistant fetchers', 'paywallproject' ),
+				__( 'Fetch a story when someone asks an AI assistant or AI search engine. Blocking them keeps your stories out of those answers, so those tools will not link readers to them either.', 'paywallproject' ),
+			),
+		);
+		$bots    = AiBots::all();
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Keep AI companies from crawling your stories, while Google, Bing and other search engines keep indexing your site as before. Googlebot, Bingbot, Applebot and DuckDuckBot are never blocked.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="ai_shield_enabled"><?php esc_html_e( 'AI Shield', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="ai_shield_enabled" name="ai_shield_enabled" value="1" <?php checked( (int) $settings->get( 'ai_shield_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Tell the AI crawlers ticked below to stay away, in robots.txt.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'robots.txt only stops crawlers that respect it. The major AI companies say theirs do; for the ones that do not, add the Cloudflare rule further down.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php foreach ( $groups as $group => $copy ) : ?>
+			<div class="ppaccess-form-row">
+				<label><?php echo esc_html( $copy[0] ); ?></label>
+				<div>
+					<?php foreach ( $bots as $id => $bot ) : ?>
+						<?php
+						if ( $group !== $bot['group'] ) {
+							continue;
+						}
+						?>
+						<label>
+							<input type="checkbox" name="ai_shield_blocked_bots[]" value="<?php echo esc_attr( $id ); ?>" <?php checked( ! in_array( $id, $allowed, true ) ); ?>>
+							<code><?php echo esc_html( $bot['token'] ); ?></code> — <?php echo esc_html( $bot['operator'] ); ?>
+							<?php if ( $bot['robots_only'] ) : ?>
+								<span class="description"><?php esc_html_e( '(robots.txt only)', 'paywallproject' ); ?></span>
+							<?php endif; ?>
+						</label><br>
+					<?php endforeach; ?>
+					<p class="description"><?php echo esc_html( $copy[1] ); ?></p>
+				</div>
+			</div>
+		<?php endforeach; ?>
+		<div class="ppaccess-form-row">
+			<label for="ai_shield_rules"><?php esc_html_e( 'robots.txt', 'paywallproject' ); ?></label>
+			<div>
+				<?php if ( '' !== $file && $shield->enabled() && '' === $problem ) : ?>
+					<div class="notice notice-info inline">
+						<p>
+							<?php
+							printf(
+								/* translators: %s: path of the robots.txt file on disk. */
+								esc_html__( 'This site has a robots.txt file on disk (%s), which web servers send instead of the one WordPress builds. It already keeps out every crawler ticked here, but changes saved here do not reach it: after changing them, copy the rules below to the top of that file.', 'paywallproject' ),
+								'<code>' . esc_html( $file ) . '</code>'
+							);
+							?>
+						</p>
+					</div>
+				<?php elseif ( '' !== $file ) : ?>
+					<div class="notice notice-warning inline">
+						<p>
+							<?php
+							printf(
+								/* translators: %s: path of the robots.txt file on disk. */
+								esc_html__( 'This site has a robots.txt file on disk (%s). Web servers send it instead of the one WordPress builds, so the rules below are not being served. Copy them to the top of that file, or delete the file so WordPress serves its own.', 'paywallproject' ),
+								'<code>' . esc_html( $file ) . '</code>'
+							);
+							?>
+						</p>
+					</div>
+				<?php elseif ( '' !== $problem ) : ?>
+					<div class="notice notice-warning inline">
+						<p><?php echo esc_html( $problem ); ?></p>
+					</div>
+				<?php endif; ?>
+				<textarea id="ai_shield_rules" class="large-text code" rows="8" readonly><?php echo esc_textarea( '' !== $rules ? $rules : __( '# No crawlers are ticked, so AI Shield adds nothing.', 'paywallproject' ) ); ?></textarea>
+				<p class="description">
+					<?php esc_html_e( 'What AI Shield adds to the top of robots.txt while it is on, for the crawlers saved above. Your existing rules and sitemap line stay as they are.', 'paywallproject' ); ?>
+					<a href="<?php echo esc_url( home_url( '/robots.txt' ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View robots.txt', 'paywallproject' ); ?></a>
+				</p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Cloudflare rule', 'paywallproject' ); ?></label>
+			<div>
+				<p class="description" style="margin-top:0">
+					<?php esc_html_e( 'This rule blocks the crawlers ticked above at Cloudflare\'s edge, whether or not they respect robots.txt. It runs before any page cache, so it works with full-page caching, where a cached page never reaches WordPress. It is built from the crawlers saved above, whether or not the AI Shield switch is on.', 'paywallproject' ); ?>
+				</p>
+				<?php if ( array() === $waf ) : ?>
+					<p><em><?php esc_html_e( 'No crawler that sends its name as a user agent is ticked, so there is no rule to add.', 'paywallproject' ); ?></em></p>
+				<?php endif; ?>
+				<?php if ( count( $waf ) > 1 ) : ?>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: 1: number of rules, 2: Cloudflare's character limit for one rule. */
+							esc_html__( 'Cloudflare allows %2$s characters in one rule, so the crawlers are split across %1$d rules. Create one rule for each.', 'paywallproject' ),
+							count( $waf ),
+							esc_html( number_format_i18n( AiShield::CLOUDFLARE_EXPRESSION_MAX ) )
+						);
+						?>
+					</p>
+				<?php endif; ?>
+				<?php foreach ( $waf as $i => $expression ) : ?>
+					<?php if ( count( $waf ) > 1 ) : ?>
+						<p><strong>
+							<?php
+							/* translators: 1: rule number, 2: number of rules. */
+							printf( esc_html__( 'Rule %1$d of %2$d', 'paywallproject' ), absint( $i + 1 ), count( $waf ) );
+							?>
+						</strong></p>
+					<?php endif; ?>
+					<div class="ppaccess-direct-link-cell is-static">
+						<textarea
+							readonly
+							rows="<?php echo esc_attr( (string) min( 12, max( 3, (int) ceil( strlen( $expression ) / 90 ) ) ) ); ?>"
+							class="large-text code"
+							onfocus="this.select()"
+							data-ppaccess-direct-link
+							data-ppaccess-waf-rule
+						><?php echo esc_textarea( $expression ); ?></textarea>
+						<button
+							type="button"
+							class="button button-small ppaccess-copy-link"
+							data-ppaccess-copy-link
+							data-copy-label="<?php esc_attr_e( 'Copy rule', 'paywallproject' ); ?>"
+							data-copied-label="<?php esc_attr_e( 'Copied', 'paywallproject' ); ?>"
+							aria-label="<?php esc_attr_e( 'Copy Cloudflare rule expression', 'paywallproject' ); ?>"
+						><?php esc_html_e( 'Copy rule', 'paywallproject' ); ?></button>
+					</div>
+				<?php endforeach; ?>
+				<?php if ( array() !== $waf ) : ?>
+					<ol class="description">
+						<li><?php esc_html_e( 'In the Cloudflare dashboard, open your site and go to Security → WAF → Custom rules (Security → Security rules in the newer dashboard).', 'paywallproject' ); ?></li>
+						<li><?php esc_html_e( 'Choose Create rule and give it a name, such as "Block AI crawlers".', 'paywallproject' ); ?></li>
+						<li><?php esc_html_e( 'Choose Edit expression and paste the rule.', 'paywallproject' ); ?></li>
+						<li><?php esc_html_e( 'Under "Then take action", choose Block, then Deploy.', 'paywallproject' ); ?></li>
+					</ol>
+					<p class="description"><?php esc_html_e( 'If your host runs Cloudflare for you, send them the rule instead. Google-Extended and Applebot-Extended are left out: no crawler sends them as a user agent, so a rule naming them could only block Googlebot and Applebot. Save this tab after changing the ticked crawlers, then update the rule in Cloudflare.', 'paywallproject' ); ?></p>
+				<?php endif; ?>
+				<div class="notice notice-warning inline">
+					<p><?php esc_html_e( 'Never set Cloudflare\'s AI "Training" control (Security → Settings) to "Block". Cloudflare counts Googlebot and Bingbot as training crawlers too, so it blocks search engines as well. "Disallow AI Training" is safe.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Bots that hide who they are', 'paywallproject' ); ?></label>
+			<div>
+				<p class="description">
+					<?php esc_html_e( 'robots.txt and the Cloudflare rule only stop crawlers that identify themselves. A free registration wall asks readers for an email address after the opening of each story, and bots do not create accounts.', 'paywallproject' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=ppaccess-paywall' ) ); ?>"><?php esc_html_e( 'Set up free registration on the Paywall page', 'paywallproject' ); ?></a>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
 
 	/**
 	 * Render the Registration Fields standalone tab (add/list custom checkout fields).

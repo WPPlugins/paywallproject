@@ -23,8 +23,25 @@ use PaywallProjectAccess\Support\OperationException;
  */
 final class GroupAccountsPage extends BasePage {
 
-	protected string $slug  = 'ppaccess-groups';
+	/**
+	 * Admin page slug.
+	 *
+	 * @var string
+	 */
+	protected string $slug = 'ppaccess-groups';
+
+	/**
+	 * Page title.
+	 *
+	 * @var string
+	 */
 	protected string $title = 'Group Accounts';
+
+	/**
+	 * Intro line under the title.
+	 *
+	 * @var string
+	 */
 	protected string $intro = 'Manage subscriber teams and track seat usage across all groups.';
 
 	/**
@@ -197,9 +214,14 @@ final class GroupAccountsPage extends BasePage {
 		<?php
 	}
 
+	/**
+	 * Render the list of group accounts.
+	 *
+	 * @return void
+	 */
 	private function render_list(): void {
 		$repository = new GroupRepository();
-		$groups      = $repository->all();
+		$groups     = $repository->all();
 
 		/** @var LevelRepository $levels */
 		$levels     = $this->container->get( LevelRepository::class );
@@ -274,8 +296,8 @@ final class GroupAccountsPage extends BasePage {
 					<tbody>
 						<?php foreach ( $groups as $group ) : ?>
 							<?php
-							$owner = get_user_by( 'id', $group->owner_id );
-							$level = $group->level_id ? $levels->find( $group->level_id ) : null;
+							$owner      = get_user_by( 'id', $group->owner_id );
+							$level      = $group->level_id ? $levels->find( $group->level_id ) : null;
 							$detail_url = add_query_arg(
 								array(
 									'page'     => 'ppaccess-groups',
@@ -388,10 +410,10 @@ final class GroupAccountsPage extends BasePage {
 					<tbody>
 						<?php foreach ( $members as $member ) : ?>
 							<?php
-							$role        = (string) get_user_meta( $member->ID, GroupAccount::USER_META_ROLE, true );
-							$status      = (string) get_user_meta( $member->ID, GroupAccount::USER_META_STATUS, true );
-							$added       = (int) get_user_meta( $member->ID, GroupAccount::USER_META_ADDED, true );
-							$is_owner    = GroupAccount::ROLE_OWNER === $role;
+							$role     = (string) get_user_meta( $member->ID, GroupAccount::USER_META_ROLE, true );
+							$status   = (string) get_user_meta( $member->ID, GroupAccount::USER_META_STATUS, true );
+							$added    = (int) get_user_meta( $member->ID, GroupAccount::USER_META_ADDED, true );
+							$is_owner = GroupAccount::ROLE_OWNER === $role;
 							?>
 							<tr>
 								<td>

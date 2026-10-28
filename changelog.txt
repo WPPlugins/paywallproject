@@ -2,6 +2,21 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 3.1.0 =
+* Feature: Free access for listed email domains — a subscription level can now name the email domains it is free to, so everyone at a university, employer or association gets the paid plan at no charge without a coupon each. The address must be verified by one-time code first, and the grant applies only while a new account is being created, so it can never cancel an existing paid subscription. Levels with no domains listed are unchanged: readers see the same checkout as before.
+* Improvement: Connecting Stripe now connects a live account by default, with a secondary button for a test account, and the site moves onto the mode it connected — so a new publisher no longer lands on "Stripe is not configured" straight after connecting. A publisher already selling live who tries a test account keeps their working checkout.
+* Improvement: The free article meter now defaults to one article instead of five, so readers see a sample of the writing and are asked for an email address sooner. Sites that already saved a meter value are unaffected.
+* Fix: The "Set Up Webhook" button no longer appears on sites that have no Stripe keys to use it — connecting handles webhooks anyway.
+* Fix: Changing the email address on the checkout now clears a free-access offer raised for the previous address, so the code and the new account always go to the address on screen.
+
+= 3.0.0 =
+* Feature: Connect with Stripe — connect the Stripe account you already have in one click, with no API keys to paste and no webhooks to configure. Renewals, cancellations and failed payments keep working on their own, and your customers, payouts and Stripe dashboard stay yours. The platform fee is stated on the button before you agree to it, and nothing is offered if it cannot be retrieved. Sites that already take payments with their own Stripe keys keep working exactly as before and are not asked to switch.
+* Feature: New setup wizard — six steps (payments, plan, pages, access, checkout, signup protection) that leave a site able to sell. It creates the five pages the paywall needs with their shortcodes, turns on IP metering, applies the recommended checkout, and sets up captcha. Every step can be skipped, and each skip says plainly what it costs. Setup now has its own menu entry, and a notice on PaywallProject screens lists anything still outstanding with a link to the step that fixes it. Running a step again never duplicates a page or a plan, and never overwrites the restriction rules you already have.
+* Improvement: Monthly renewals now appear in a subscriber's status history as "Renewed", once per paid invoice. Zapier, analytics and emails are not sent anything extra.
+* Security: Stripe webhooks with a signature older than five minutes are now refused, so a captured webhook cannot be replayed to grant access again. Several signatures are accepted while a signing secret is being rotated. A server clock more than five minutes out will reject webhooks; this is logged as `stripe.webhook.signature_stale`, separately from an invalid signature, and the window can be adjusted with the `ppaccess_webhook_signature_tolerance` filter.
+* Security: Uninstalling the plugin revokes the Stripe Connect credentials before removing them.
+* Fix: Clearing a subscriber's Expires date in the admin now makes them never expire, instead of silently keeping the old date.
+
 = 2.2.0 =
 * Feature: Reconcile Stripe payments — a Tools report that compares every live Stripe subscription against the expiry date held on the site, so a renewal that never applied is visible instead of silent. Download the CSV of the subscribers that have drifted, then repair their expiry dates from Stripe in one click. The report writes nothing, the repair only moves an expiry forward and never changes a status, and both stay hidden until you enable them under Settings → Advanced.
 * Feature: Backfill groups — turning on "Group accounts" for a level no longer leaves the subscribers already on it without a group. Preview the count, the seat size and who is affected, then create the groups. Saving a level that newly enables group accounts takes you straight to the form with the level chosen.

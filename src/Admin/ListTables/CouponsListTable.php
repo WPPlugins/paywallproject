@@ -13,6 +13,7 @@ namespace PaywallProjectAccess\Admin\ListTables;
 
 defined( 'ABSPATH' ) || exit;
 
+use PaywallProjectAccess\Subscriptions\CouponDuration;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -58,6 +59,7 @@ final class CouponsListTable extends \WP_List_Table {
 			'code'           => __( 'Code', 'paywallproject' ),
 			'type'           => __( 'Type', 'paywallproject' ),
 			'value'          => __( 'Value', 'paywallproject' ),
+			'duration'       => __( 'Duration', 'paywallproject' ),
 			'redemptions'    => __( 'Redeemed', 'paywallproject' ),
 			'expires_at'     => __( 'Expires', 'paywallproject' ),
 			'status'         => __( 'Status', 'paywallproject' ),
@@ -112,6 +114,16 @@ final class CouponsListTable extends \WP_List_Table {
 	}
 
 	/**
+	 * Renders the duration column.
+	 *
+	 * @param array<string,mixed> $item Row data.
+	 * @return string
+	 */
+	public function column_duration( $item ): string {
+		return esc_html( CouponDuration::label( $item ) );
+	}
+
+	/**
 	 * Renders the redemptions column.
 	 *
 	 * @param array<string,mixed> $item Row data.
@@ -148,7 +160,13 @@ final class CouponsListTable extends \WP_List_Table {
 			return '<span class="description">' . esc_html__( 'Applies to multiple levels', 'paywallproject' ) . '</span>';
 		}
 
-		$url = add_query_arg( array( 'ppaccess_level' => $level_slug, 'ppaccess_coupon' => (string) $item['code'] ), $base_url );
+		$url = add_query_arg(
+			array(
+				'ppaccess_level'  => $level_slug,
+				'ppaccess_coupon' => (string) $item['code'],
+			),
+			$base_url
+		);
 
 		return sprintf(
 			'<div class="ppaccess-direct-link-cell"><textarea readonly rows="3" class="large-text code" onfocus="this.select()" data-ppaccess-direct-link>%1$s</textarea><button type="button" class="button button-small ppaccess-copy-link" data-ppaccess-copy-link data-copy-label="%2$s" data-copied-label="%3$s" aria-label="%4$s">%2$s</button></div>',

@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\Gateways\Stripe;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Gateways\Gateway;
+use PaywallProjectAccess\Subscriptions\CouponDuration;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -869,11 +870,10 @@ final class StripeGateway implements Gateway {
 		$value = (float) ( $coupon['value'] ?? 0 );
 		$body  = array(
 			'name'                  => (string) ( $coupon['code'] ?? '' ),
-			'duration'              => 'once',
 			'metadata[origin]'      => 'paywall-project',
 			'metadata[coupon_id]'   => (int) ( $coupon['id'] ?? 0 ),
 			'metadata[coupon_code]' => (string) ( $coupon['code'] ?? '' ),
-		);
+		) + CouponDuration::stripe_params( $coupon );
 
 		if ( 'fixed' === $type ) {
 			$body['amount_off'] = max( 0, (int) round( $value * 100 ) );

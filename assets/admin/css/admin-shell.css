@@ -650,6 +650,22 @@
 	pointer-events: auto;
 	transform: translate(-50%, -50%) scale(1);
 }
+/* Text meant to be read before it is copied: shown plainly, button underneath. */
+.ppaccess-direct-link-cell.is-static::before {
+	display: none;
+}
+.ppaccess-direct-link-cell.is-static [data-ppaccess-direct-link] {
+	overflow: auto;
+	filter: none;
+	opacity: 1;
+}
+.ppaccess-direct-link-cell.is-static .ppaccess-copy-link {
+	position: static;
+	margin-top: 6px;
+	opacity: 1;
+	pointer-events: auto;
+	transform: none;
+}
 
 @media (max-width: 980px) {
 	.ppaccess-admin { grid-template-columns: 1fr; }

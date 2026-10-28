@@ -293,7 +293,6 @@ final class SubscriptionCheckoutService {
 
 		// Update local records — same subscription, new level + period end.
 		$new_expires = SubscriptionPeriod::end( $updated );
-		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level->id );
 		if ( $new_expires > 0 ) {
 			update_user_meta( $user_id, Subscriber::META_EXPIRES, $new_expires );
 		}
@@ -301,6 +300,8 @@ final class SubscriptionCheckoutService {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( $subscriber ) {
 			$subscriber->set_status( Subscriber::STATUS_ACTIVE, 'self_service' );
+			// Last, so plan-changed listeners see the new period and status.
+			$subscriber->switch_level( $level->id, 'self_service' );
 		}
 
 		do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
@@ -529,14 +530,17 @@ final class SubscriptionCheckoutService {
 	}
 
 	/**
-	 * Ensure the level has a Stripe price ID, creating one if necessary.
+	 * Ensure the level has a Stripe product and price ID, creating them if necessary.
+	 *
+	 * Both are needed: pay-what-you-want levels bill through inline price_data,
+	 * which /v1/subscriptions only accepts with an existing product ID.
 	 *
 	 * @param Level $level Subscription level.
-	 * @return Level Level with stripe_price_id populated.
+	 * @return Level Level with stripe_product_id and stripe_price_id populated.
 	 * @throws OperationException When a Stripe price cannot be created.
 	 */
 	private function ensure_stripe_price( Level $level ): Level {
-		if ( ! empty( $level->stripe_price_id ) ) {
+		if ( ! empty( $level->stripe_price_id ) && ! empty( $level->stripe_product_id ) ) {
 			return $level;
 		}
 
@@ -1171,11 +1175,7 @@ final class SubscriptionCheckoutService {
 			$body['items[0][price_data][unit_amount]']               = $level->resolve_amount_cents( $custom_amount );
 			$body['items[0][price_data][recurring][interval]']       = $level->interval;
 			$body['items[0][price_data][recurring][interval_count]'] = max( 1, $level->interval_count );
-			if ( ! empty( $level->stripe_product_id ) ) {
-				$body['items[0][price_data][product]'] = $level->stripe_product_id;
-			} else {
-				$body['items[0][price_data][product_data][name]'] = $level->name;
-			}
+			$body['items[0][price_data][product]']                   = (string) $level->stripe_product_id;
 		} else {
 			$body['items[0][price]'] = $level->stripe_price_id;
 		}

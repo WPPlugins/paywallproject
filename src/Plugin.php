@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess;
 
 use PaywallProjectAccess\Admin\AdminMenu;
+use PaywallProjectAccess\AiShield\AiShield;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRepository;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
@@ -23,6 +24,7 @@ use PaywallProjectAccess\Emails\WelcomeEmail;
 use PaywallProjectAccess\Frontend\GroupDashboardShortcode;
 use PaywallProjectAccess\Frontend\GiftShortcodes;
 use PaywallProjectAccess\Frontend\PasswordlessLogin;
+use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Frontend\Schema as FrontendSchema;
 use PaywallProjectAccess\Frontend\ShortcodeRegistry;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
@@ -35,6 +37,14 @@ use PaywallProjectAccess\Groups\GroupRepository;
 use PaywallProjectAccess\Groups\GroupBackfill;
 use PaywallProjectAccess\Groups\GroupService;
 use PaywallProjectAccess\Migration\LeakyPaywallImporter;
+use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterGlueIntegration;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterPreferences;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterPreferencesCard;
+use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
+use PaywallProjectAccess\Integrations\NewsletterGlue\SubscriberFields as NewsletterGlueFields;
+use PaywallProjectAccess\Integrations\NewsletterGlue\SubscriberSync as NewsletterGlueSync;
+use PaywallProjectAccess\Integrations\NewsletterGlue\SyncQueue as NewsletterGlueQueue;
 use PaywallProjectAccess\Notifications\Slack;
 use PaywallProjectAccess\Notifications\Zapier;
 use PaywallProjectAccess\Registration\RegistrationFields;
@@ -221,7 +231,15 @@ final class Plugin {
 		$c->factory( SubscriberActivity::class, static fn( Container $cc ) => new SubscriberActivity( $cc->get( ReadingHistoryRepository::class ) ) );
 		$c->factory( DashboardStats::class, static fn( Container $cc ) => new DashboardStats( $cc->get( TransactionRepository::class ), $cc->get( ArticleGiftRepository::class ) ) );
 		$c->factory( Slack::class, static fn( Container $cc ) => new Slack( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
-		$c->factory( Zapier::class, static fn( Container $cc ) => new Zapier( $cc->get( Settings::class ) ) );
+		$c->factory( Zapier::class, static fn( Container $cc ) => new Zapier( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( NgEspClient::class, static fn() => new NgEspClient() );
+		$c->factory( NewsletterGlueFields::class, static fn( Container $cc ) => new NewsletterGlueFields( $cc->get( LevelRepository::class ) ) );
+		$c->factory( NewsletterGlueSync::class, static fn( Container $cc ) => new NewsletterGlueSync( $cc->get( NgEspClient::class ), $cc->get( NewsletterGlueFields::class ), $cc->get( Settings::class ) ) );
+		$c->factory( NewsletterGlueQueue::class, static fn( Container $cc ) => new NewsletterGlueQueue( $cc->get( NewsletterGlueSync::class ), $cc->get( Logger::class ) ) );
+		$c->factory( NewsletterGlueBackfill::class, static fn( Container $cc ) => new NewsletterGlueBackfill( $cc->get( NewsletterGlueSync::class ), $cc->get( NewsletterGlueQueue::class ) ) );
+		$c->factory( NewsletterPreferences::class, static fn( Container $cc ) => new NewsletterPreferences( $cc->get( NgEspClient::class ), $cc->get( Settings::class ) ) );
+		$c->factory( NewsletterPreferencesCard::class, static fn( Container $cc ) => new NewsletterPreferencesCard( $cc->get( NewsletterPreferences::class ) ) );
+		$c->factory( NewsletterGlueIntegration::class, static fn( Container $cc ) => new NewsletterGlueIntegration( $cc->get( NewsletterGlueQueue::class ), $cc->get( NewsletterGlueBackfill::class ), $cc->get( NewsletterPreferencesCard::class ), $cc->get( NewsletterPreferences::class ) ) );
 		$c->factory( PaywallCardDataBuilder::class, static fn( Container $cc ) => new PaywallCardDataBuilder( $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( ArticleGiftRepository::class, static fn() => new ArticleGiftRepository() );
 		$c->factory( ArticleGiftRedeemer::class, static fn( Container $cc ) => new ArticleGiftRedeemer( $cc->get( ArticleGiftRepository::class ) ) );
@@ -238,7 +256,9 @@ final class Plugin {
 		$c->factory( GiftShortcodes::class, static fn( Container $cc ) => new GiftShortcodes( $cc->get( Gifts::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( StripeGateway::class ), $cc->get( CurrencyFormatter::class ) ) );
 		$c->factory( FrontendSchema::class, static fn( Container $cc ) => new FrontendSchema( $cc->get( RestrictionEngine::class ) ) );
 		$c->factory( PasswordlessLogin::class, static fn() => new PasswordlessLogin() );
+		$c->factory( ProfilePhoto::class, static fn() => new ProfilePhoto() );
 		$c->factory( IpBlocker::class, static fn( Container $cc ) => new IpBlocker( $cc->get( Settings::class ) ) );
+		$c->factory( AiShield::class, static fn( Container $cc ) => new AiShield( $cc->get( Settings::class ) ) );
 		$c->factory( CommentGate::class, static fn( Container $cc ) => new CommentGate( $cc->get( Settings::class ) ) );
 		$c->factory( Captcha::class, static fn( Container $cc ) => new Captcha( $cc->get( Settings::class ) ) );
 		$c->factory( Redirects::class, static fn( Container $cc ) => new Redirects( $cc->get( Settings::class ) ) );
@@ -316,6 +336,7 @@ final class Plugin {
 		$this->container->get( FrontendSchema::class )->register();
 		$this->container->get( PasswordlessLogin::class )->register();
 		$this->container->get( IpBlocker::class )->register();
+		$this->container->get( AiShield::class )->register();
 		$this->container->get( CommentGate::class )->register();
 		$this->container->get( Captcha::class )->register();
 		$this->container->get( Redirects::class )->register();
@@ -368,6 +389,11 @@ final class Plugin {
 		// Notifications + cron tasks.
 		$this->container->get( Slack::class )->register();
 		$this->container->get( Zapier::class )->register();
+		// Off by default. Nothing in it runs, and Newsletter Glue is never
+		// contacted, until an administrator switches it on.
+		if ( 1 === (int) $this->container->get( Settings::class )->get( 'newsletter_glue_enabled', 0 ) ) {
+			$this->container->get( NewsletterGlueIntegration::class )->register();
+		}
 		$this->container->get( ExpirationCron::class )->register();
 		$this->container->get( RenewalReminder::class )->register();
 		$this->container->get( IpLogPruner::class )->register();
@@ -395,6 +421,7 @@ final class Plugin {
 		$this->container->get( GroupDashboardShortcode::class )->register();
 		$this->container->get( Gifts::class )->register();
 		$this->container->get( GiftShortcodes::class )->register();
+		$this->container->get( ProfilePhoto::class )->register();
 
 		// REST: register the authentication error filter early so it is in place
 		// before WP dispatches the request (rest_api_init fires too late for this).

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use PaywallProjectAccess\Registration\Redirects;
 use PaywallProjectAccess\Rest\RestController;
@@ -186,6 +187,24 @@ final class PublicAuthController extends RestController {
 						'type'     => 'string',
 					),
 				),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/public/account/profile-photo',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'upload_profile_photo' ),
+				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/public/account/profile-photo/remove',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'remove_profile_photo' ),
+				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
 			)
 		);
 		register_rest_route(
@@ -693,6 +712,46 @@ final class PublicAuthController extends RestController {
 	}
 
 	/**
+	 * Upload (or replace) the current user's profile photo. Expects a
+	 * multipart request with the image in the "photo" field.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error Response with the new photo URL, or error.
+	 */
+	public function upload_profile_photo( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		if ( $user_id <= 0 ) {
+			return new WP_Error( 'ppaccess_not_logged_in', __( 'You must be logged in.', 'paywallproject' ), array( 'status' => 401 ) );
+		}
+
+		$files = $request->get_file_params();
+		$file  = isset( $files['photo'] ) && is_array( $files['photo'] ) ? $files['photo'] : array();
+
+		$attachment_id = $this->profile_photo()->store( $user_id, $file );
+		if ( is_wp_error( $attachment_id ) ) {
+			return $attachment_id;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'updated' => true,
+				'url'     => $this->profile_photo()->url( $user_id ),
+			)
+		);
+	}
+
+	/**
+	 * Remove the current user's profile photo.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response Response with removed: true.
+	 */
+	public function remove_profile_photo( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- $request required by REST callback signature.
+		$this->profile_photo()->remove( get_current_user_id() );
+		return new WP_REST_Response( array( 'removed' => true ) );
+	}
+
+	/**
 	 * Permission check for the plan-change preview.
 	 *
 	 * The preview reads the current user's subscription, so it needs an
@@ -1126,18 +1185,23 @@ final class PublicAuthController extends RestController {
 			$level           = ( null !== $refreshed_level ) ? $refreshed_level : $level;
 		}
 
-		// Resolve coupon: if one was submitted, look up its Stripe ID. If none,
+		// Resolve coupon: if one was submitted, get or create its Stripe coupon —
+		// the cached ID is dropped whenever the coupon's terms are edited. If none,
 		// pass a sentinel so update_subscription_items explicitly removes any
 		// existing discount from the subscription.
 		$coupon_code      = sanitize_text_field( (string) ( $request->get_param( 'coupon' ) ?? '' ) );
 		$stripe_coupon_id = '';
 		if ( '' !== $coupon_code ) {
 			/** @var \PaywallProjectAccess\Subscriptions\CouponRepository $coupons */
-			$coupons          = $this->container->get( \PaywallProjectAccess\Subscriptions\CouponRepository::class );
-			$coupon_row       = $coupons->find_active_by_code( $coupon_code );
-			$stripe_coupon_id = ( $coupon_row && ! empty( $coupon_row['stripe_coupon_id'] ) )
-				? (string) $coupon_row['stripe_coupon_id']
-				: '';
+			$coupons    = $this->container->get( \PaywallProjectAccess\Subscriptions\CouponRepository::class );
+			$coupon_row = $coupons->find_active_by_code( $coupon_code );
+			if ( $coupon_row ) {
+				try {
+					$stripe_coupon_id = $service->stripe_coupon_id_for( $coupon_row, $level );
+				} catch ( \RuntimeException $e ) {
+					return new WP_Error( 'ppaccess_coupon_stripe_failed', $e->getMessage(), array( 'status' => 502 ) );
+				}
+			}
 		}
 
 		try {
@@ -1148,12 +1212,13 @@ final class PublicAuthController extends RestController {
 
 			// Update local records: same subscription ID, new level, new period end.
 			$new_expires = SubscriptionPeriod::end( $updated );
-			update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level->id );
 			if ( $new_expires > 0 ) {
 				update_user_meta( $user_id, Subscriber::META_EXPIRES, $new_expires );
 			}
 			// Subscription ID stays the same — no new sub created.
 			$subscriber->set_status( Subscriber::STATUS_ACTIVE, 'self_service' );
+			// Last, so plan-changed listeners see the new period and status.
+			$subscriber->switch_level( $level->id, 'self_service' );
 
 			do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
 
@@ -1293,6 +1358,15 @@ final class PublicAuthController extends RestController {
 	 */
 	private function feed(): SubscriberFeed {
 		return $this->container->get( SubscriberFeed::class );
+	}
+
+	/**
+	 * Resolve the ProfilePhoto service from the container.
+	 *
+	 * @return ProfilePhoto Profile photo service instance.
+	 */
+	private function profile_photo(): ProfilePhoto {
+		return $this->container->has( ProfilePhoto::class ) ? $this->container->get( ProfilePhoto::class ) : new ProfilePhoto();
 	}
 
 	/**

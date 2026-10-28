@@ -36,7 +36,7 @@ final class ArticleGiftUi {
 	/**
 	 * Per-request memo of the eligibility decision, keyed by post id.
 	 *
-	 * should_render() is asked twice on every subscriber's article view — once
+	 * The should_render() check runs twice on every subscriber's article view — once
 	 * when deciding whether to enqueue the script, once when rendering — and the
 	 * checks behind it read post meta, plugin settings and possibly the term
 	 * cache. The answer cannot change within a request.

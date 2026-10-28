@@ -127,6 +127,13 @@ abstract class BasePage {
 		<?php
 	}
 
+	/**
+	 * Print an admin notice.
+	 *
+	 * @param string $message Notice text.
+	 * @param string $type    Notice type (success, error, warning, info).
+	 * @return void
+	 */
 	protected function notice( string $message, string $type = 'success' ): void {
 		printf(
 			'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',

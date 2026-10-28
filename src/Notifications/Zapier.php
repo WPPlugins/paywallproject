@@ -10,8 +10,10 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Notifications;
 
 use PaywallProjectAccess\Domain\GroupAccount;
+use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
+use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -24,9 +26,10 @@ final class Zapier {
 	/**
 	 * Constructor.
 	 *
-	 * @param Settings $settings Settings.
+	 * @param Settings        $settings Settings.
+	 * @param LevelRepository $levels   Levels, to describe both sides of a plan change.
 	 */
-	public function __construct( private readonly Settings $settings ) {}
+	public function __construct( private readonly Settings $settings, private readonly LevelRepository $levels ) {}
 
 	/**
 	 * Register hooks.
@@ -44,6 +47,7 @@ final class Zapier {
 		add_action( 'ppaccess_group_invitation_accepted', array( $this, 'on_group_invitation_accepted' ), 20, 2 );
 		add_action( 'ppaccess_subscriber_status_changed', array( $this, 'fan_out_status' ), 20, 4 );
 		add_action( 'ppaccess_subscriber_status_changed', array( $this, 'fan_out_group_member_access' ), 25, 4 );
+		add_action( 'ppaccess_subscriber_plan_changed', array( $this, 'fan_out_plan_changed' ), 20, 4 );
 		add_action( 'ppaccess_group_member_removed', array( $this, 'on_group_member_removed' ), 20, 3 );
 		add_action( 'ppaccess_transaction_recorded', array( $this, 'fan_out_transaction' ), 20, 2 );
 	}
@@ -82,7 +86,7 @@ final class Zapier {
 	/**
 	 * Send subscriber.created only once the person is actually a subscriber.
 	 *
-	 * ppaccess_subscriber_created fires at three different moments. Free
+	 * The ppaccess_subscriber_created action fires at three different moments. Free
 	 * registration fires it after activate(), so the level, status and expiry
 	 * are all set. But a paid signup fires it at the checkout *account* step —
 	 * status 'pending', nothing paid, no expiry — and quick register fires it
@@ -199,8 +203,113 @@ final class Zapier {
 	}
 
 	/**
-	 * Subscription detail shared by subscriber.created and
-	 * subscriber.status_changed: where they are up to, until when, and where
+	 * Fan out plan changed event.
+	 *
+	 * Plan switches leave the status alone (active stays active), so without
+	 * this a consumer had no way to see an upgrade or downgrade at all.
+	 *
+	 * @param int    $user_id      User ID.
+	 * @param int    $new_level_id Level moved to.
+	 * @param int    $old_level_id Level moved from.
+	 * @param string $source       Source — self_service, stripe, admin or system.
+	 */
+	public function fan_out_plan_changed( int $user_id, int $new_level_id, int $old_level_id, string $source ): void {
+		$user      = get_user_by( 'id', $user_id );
+		$new_level = $this->levels->find( $new_level_id );
+		$old_level = $this->levels->find( $old_level_id );
+		$this->dispatch(
+			AnalyticsEventTypes::SUBSCRIBER_PLAN_CHANGED,
+			array_merge(
+				array(
+					'user_id'    => $user_id,
+					'email'      => $user ? $user->user_email : '',
+					'first_name' => $user ? $user->first_name : '',
+					'last_name'  => $user ? $user->last_name : '',
+					'new_level'  => $this->level_fields( $new_level_id, $new_level ),
+					'old_level'  => $this->level_fields( $old_level_id, $old_level ),
+					'direction'  => self::plan_change_direction( $new_level, $old_level ),
+					'source'     => $source,
+				),
+				$this->subscription_fields( $user_id )
+			)
+		);
+	}
+
+	/**
+	 * Describe one side of a plan change.
+	 *
+	 * The id is always sent, even for a level that has since been deleted, so a
+	 * consumer can still match it against what it stored at signup.
+	 *
+	 * @param int        $level_id Level ID.
+	 * @param Level|null $level    The level, if it still exists.
+	 * @return array<string,mixed>
+	 */
+	private function level_fields( int $level_id, ?Level $level ): array {
+		return array(
+			'id'             => $level_id,
+			'name'           => $level ? $level->name : '',
+			'slug'           => $level ? $level->slug : '',
+			'price'          => $level ? $level->price : 0.0,
+			'currency'       => $level ? $level->currency : '',
+			'interval'       => $level ? $level->interval : '',
+			'interval_count' => $level ? $level->interval_count : 0,
+			'recurring'      => $level ? $level->recurring : false,
+		);
+	}
+
+	/**
+	 * Whether a plan change is an upgrade or a downgrade, by yearly price.
+	 *
+	 * Compared per year rather than per charge, so $10/month to $100/year reads
+	 * as the downgrade it is. 'unknown' wherever no honest comparison exists: a
+	 * deleted level, a one-time plan, or two different currencies.
+	 *
+	 * @param Level|null $new_level Level moved to.
+	 * @param Level|null $old_level Level moved from.
+	 * @return string upgrade, downgrade, lateral or unknown.
+	 */
+	public static function plan_change_direction( ?Level $new_level, ?Level $old_level ): string {
+		if ( ! $new_level || ! $old_level || ! $new_level->recurring || ! $old_level->recurring || $new_level->currency !== $old_level->currency ) {
+			return 'unknown';
+		}
+		$new_yearly = self::yearly_price( $new_level );
+		$old_yearly = self::yearly_price( $old_level );
+		if ( null === $new_yearly || null === $old_yearly ) {
+			return 'unknown';
+		}
+		// Rounded to the cent so float noise from annualising cannot decide it.
+		$diff = round( $new_yearly - $old_yearly, 2 );
+		if ( $diff > 0 ) {
+			return 'upgrade';
+		}
+		return $diff < 0 ? 'downgrade' : 'lateral';
+	}
+
+	/**
+	 * A recurring level's price over a year.
+	 *
+	 * @param Level $level Level.
+	 * @return float|null Null for an interval this cannot annualise.
+	 */
+	private static function yearly_price( Level $level ): ?float {
+		$per_year = match ( $level->interval ) {
+			'day'   => 365,
+			'week'  => 52,
+			'month' => 12,
+			'year'  => 1,
+			default => null,
+		};
+		if ( null === $per_year ) {
+			return null;
+		}
+		return $level->price * $per_year / max( 1, $level->interval_count );
+	}
+
+	/**
+	 * Subscription detail shared by subscriber.created,
+	 * subscriber.status_changed and subscriber.plan_changed: where they are up
+	 * to, until when, and where
 	 * anything physical should be posted.
 	 *
 	 * Added as extra keys rather than by reshaping the payload, so a consumer
@@ -216,12 +325,12 @@ final class Zapier {
 		$shipping = is_array( $shipping ) ? $shipping : array();
 
 		return array(
-			'status'        => (string) get_user_meta( $user_id, Subscriber::META_STATUS, true ),
+			'status'       => (string) get_user_meta( $user_id, Subscriber::META_STATUS, true ),
 			// 0 is the plugin's "never expires" sentinel, so it is sent as-is
 			// rather than as an empty string a consumer might read as a date.
-			'expires'       => $expires,
-			'expires_date'  => $expires > 0 ? wp_date( 'Y-m-d', $expires ) : '',
-			'shipping'      => array(
+			'expires'      => $expires,
+			'expires_date' => $expires > 0 ? wp_date( 'Y-m-d', $expires ) : '',
+			'shipping'     => array(
 				'name'        => (string) ( $shipping['name'] ?? '' ),
 				'line1'       => (string) ( $shipping['line1'] ?? '' ),
 				'line2'       => (string) ( $shipping['line2'] ?? '' ),
@@ -230,7 +339,7 @@ final class Zapier {
 				'postal_code' => (string) ( $shipping['postal_code'] ?? '' ),
 				'country'     => (string) ( $shipping['country'] ?? '' ),
 			),
-			'phone'         => (string) get_user_meta( $user_id, '_ppaccess_phone', true ),
+			'phone'        => (string) get_user_meta( $user_id, '_ppaccess_phone', true ),
 		);
 	}
 

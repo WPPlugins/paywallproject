@@ -54,6 +54,7 @@ final class FormHandlerDispatcher {
 		CreateSubscriberSubscriptionHandler::class,
 		AdjustArticleGiftsHandler::class,
 		StripeConnectHandler::class,
+		NewsletterGlueBackfillHandler::class,
 		StripeDisconnectHandler::class,
 	);
 
