@@ -1325,6 +1325,39 @@ button.ppaccess-button--link:hover,
 .ppaccess-account-hint.error {
 	color: #b91c1c;
 }
+/* Default and hosted layouts: sign-in step for an email that has an account. */
+.ppaccess-existing-account .ppaccess-account-hint {
+	margin: 0 0 6px;
+}
+.ppaccess-existing-account .ppaccess-step-button {
+	margin-top: 6px;
+}
+.ppaccess-existing-account-links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px 16px;
+}
+.ppaccess-form-row + .ppaccess-existing-account {
+	margin-bottom: 16px;
+}
+.ppaccess-recovery-notice {
+	margin: 6px 0 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: #555;
+}
+.ppaccess-reminder-consent {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 8px 0 0;
+	font-size: 13px;
+	line-height: 1.4;
+}
+.ppaccess-reminder-consent input {
+	margin-top: 2px;
+}
 .ppaccess-payment-choice {
 	border: 1px solid #d1d5db;
 	border-radius: 3px;

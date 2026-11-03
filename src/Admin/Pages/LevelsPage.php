@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\Pages;
 
+use PaywallProjectAccess\ArticleGifts\ArticleGiftScope;
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -742,15 +743,19 @@ final class LevelsPage extends BasePage {
 					<p class="description"><?php esc_html_e( 'How many articles a subscriber can gift each calendar month. Sharing one article with a group means spending one gift per person, so set this to the total reach you are comfortable giving away.', 'paywallproject' ); ?></p>
 				</div>
 			</div>
+			<?php $this->render_gift_scope_row( $is_edit ? $level : null ); ?>
 			<?php
 			\PaywallProjectAccess\Support\InlineAssets::script(
 				<<<'PPACCESS_JS'
 			(function () {
 				var cb = document.getElementById('ppaccess_article_gifts');
-				var row = document.getElementById('ppaccess-article-gifts-quota-row');
-				if (!cb || !row) { return; }
+				var rows = [
+					document.getElementById('ppaccess-article-gifts-quota-row'),
+					document.getElementById('ppaccess-article-gifts-scope-row')
+				].filter(Boolean);
+				if (!cb || !rows.length) { return; }
 				cb.addEventListener('change', function () {
-					row.style.display = cb.checked ? '' : 'none';
+					rows.forEach(function (row) { row.style.display = cb.checked ? '' : 'none'; });
 				});
 			}());
 			PPACCESS_JS
@@ -865,6 +870,161 @@ final class LevelsPage extends BasePage {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Renders the "which articles can be gifted" row: a scope choice and a
+	 * searchable category checklist.
+	 *
+	 * @param \PaywallProjectAccess\Domain\Level|null $level Level being edited, or null for a new one.
+	 * @return void
+	 */
+	private function render_gift_scope_row( ?\PaywallProjectAccess\Domain\Level $level ): void {
+		$scope    = $level ? ArticleGiftScope::sanitize_scope( $level->article_gifts_scope ) : ArticleGiftScope::ALL;
+		$selected = $level ? array_map( 'intval', $level->article_gifts_terms ) : array();
+		$terms    = get_terms(
+			array(
+				'taxonomy'   => ArticleGiftScope::TAXONOMY,
+				'hide_empty' => false,
+				'orderby'    => 'name',
+			)
+		);
+		$terms    = is_array( $terms ) ? $terms : array();
+		$choices  = array(
+			ArticleGiftScope::ALL    => __( 'All articles', 'paywallproject' ),
+			ArticleGiftScope::ONLY   => __( 'Only these categories', 'paywallproject' ),
+			ArticleGiftScope::EXCEPT => __( 'All except these categories', 'paywallproject' ),
+		);
+		?>
+		<div class="ppaccess-form-row" id="ppaccess-article-gifts-scope-row" style="<?php echo ( $level && $level->article_gifts ) ? '' : 'display:none'; ?>">
+			<label><?php esc_html_e( 'Articles that can be gifted', 'paywallproject' ); ?></label>
+			<div>
+				<?php foreach ( $choices as $value => $label ) : ?>
+					<label style="display:block">
+						<input type="radio" name="article_gifts_scope" value="<?php echo esc_attr( $value ); ?>" <?php checked( $scope, $value ); ?>>
+						<?php echo esc_html( $label ); ?>
+					</label>
+				<?php endforeach; ?>
+				<div class="ppaccess-subfield ppaccess-term-picker" id="ppaccess-article-gifts-terms" <?php echo ArticleGiftScope::ALL === $scope ? 'hidden' : ''; ?>>
+					<?php if ( array() === $terms ) : ?>
+						<p class="description"><?php esc_html_e( 'This site has no categories yet.', 'paywallproject' ); ?></p>
+					<?php else : ?>
+						<input type="search" class="ppaccess-term-picker-search" data-ppaccess-term-search placeholder="<?php esc_attr_e( 'Search categories', 'paywallproject' ); ?>" aria-label="<?php esc_attr_e( 'Search categories', 'paywallproject' ); ?>">
+						<div class="ppaccess-term-picker-list" role="group" aria-label="<?php esc_attr_e( 'Categories', 'paywallproject' ); ?>">
+							<?php foreach ( self::terms_in_tree_order( $terms ) as $row ) : ?>
+								<label data-ppaccess-term="<?php echo esc_attr( strtolower( $row['term']->name ) ); ?>" style="padding-left:<?php echo (int) ( min( $row['depth'], 10 ) * 18 ); ?>px">
+									<input type="checkbox" name="article_gifts_terms[]" value="<?php echo esc_attr( (string) $row['term']->term_id ); ?>" <?php checked( in_array( (int) $row['term']->term_id, $selected, true ) ); ?>>
+									<?php echo esc_html( $row['term']->name ); ?>
+								</label>
+							<?php endforeach; ?>
+						</div>
+						<p class="ppaccess-term-picker-error" data-ppaccess-term-error hidden><?php esc_html_e( 'Choose at least one category, or choose All articles.', 'paywallproject' ); ?></p>
+					<?php endif; ?>
+					<p class="description"><?php esc_html_e( 'Subcategories are included: picking a category covers every category under it.', 'paywallproject' ); ?></p>
+					<p class="description"><?php esc_html_e( 'With "Only these categories", a post can be gifted if any of its categories is picked. Posts with no category cannot be gifted. With "All except these categories", a post in any picked category cannot be gifted, even if its other categories are not picked. Posts with no category, and post types without categories, can be gifted.', 'paywallproject' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Gift links already sent keep working until they expire.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+		</div>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		(function () {
+			var row = document.getElementById('ppaccess-article-gifts-scope-row');
+			var picker = document.getElementById('ppaccess-article-gifts-terms');
+			if (!row || !picker) { return; }
+			var radios = row.querySelectorAll('input[name="article_gifts_scope"]');
+			var search = picker.querySelector('[data-ppaccess-term-search]');
+			var error = picker.querySelector('[data-ppaccess-term-error]');
+			var scope = function () {
+				var picked = row.querySelector('input[name="article_gifts_scope"]:checked');
+				return picked ? picked.value : 'all';
+			};
+			var sync = function () {
+				picker.hidden = 'all' === scope();
+				if (error) { error.hidden = true; }
+			};
+			Array.prototype.forEach.call(radios, function (radio) { radio.addEventListener('change', sync); });
+			picker.addEventListener('change', function (e) {
+				if (error && e.target.matches('input[name="article_gifts_terms[]"]')) { error.hidden = true; }
+			});
+			if (search) {
+				search.addEventListener('input', function () {
+					var needle = search.value.trim().toLowerCase();
+					picker.querySelectorAll('[data-ppaccess-term]').forEach(function (label) {
+						label.hidden = '' !== needle && -1 === label.getAttribute('data-ppaccess-term').indexOf(needle);
+					});
+				});
+				// Enter in the search box would otherwise submit the whole level form.
+				search.addEventListener('keydown', function (e) {
+					if ('Enter' === e.key) { e.preventDefault(); }
+				});
+			}
+			// "Only" with nothing ticked would let this level gift nothing. The
+			// server refuses it too, but stopping here keeps the rest of the form.
+			var form = row.closest('form');
+			var gifts = document.getElementById('ppaccess_article_gifts');
+			if (form) {
+				form.addEventListener('submit', function (e) {
+					if (!gifts || !gifts.checked || 'only' !== scope()) { return; }
+					if (picker.querySelector('input[name="article_gifts_terms[]"]:checked')) { return; }
+					e.preventDefault();
+					if (error) { error.hidden = false; }
+					picker.scrollIntoView({ block: 'center' });
+				});
+			}
+		}());
+		PPACCESS_JS
+		);
+	}
+
+	/**
+	 * Order terms parent-first, each followed by its children, with their depth.
+	 *
+	 * @param array<int,\WP_Term> $terms Terms of one taxonomy, in display order.
+	 * @return list<array{term:\WP_Term,depth:int}>
+	 */
+	private static function terms_in_tree_order( array $terms ): array {
+		$ids      = array();
+		$children = array();
+		foreach ( $terms as $term ) {
+			$ids[ (int) $term->term_id ] = true;
+		}
+		foreach ( $terms as $term ) {
+			// A term whose parent is not in the list is shown at the top level.
+			$parent                = isset( $ids[ (int) $term->parent ] ) ? (int) $term->parent : 0;
+			$children[ $parent ][] = $term;
+		}
+		$out  = array();
+		$seen = array();
+		$walk = static function ( int $parent_id, int $depth ) use ( &$walk, &$out, &$seen, $children ): void {
+			foreach ( $children[ $parent_id ] ?? array() as $term ) {
+				$id = (int) $term->term_id;
+				if ( isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				$out[]       = array(
+					'term'  => $term,
+					'depth' => $depth,
+				);
+				$walk( $id, $depth + 1 );
+			}
+		};
+		$walk( 0, 0 );
+		// Terms in a corrupt parent loop never hang off the top level. List
+		// them anyway, so a picked one is not dropped on the next save.
+		foreach ( $terms as $term ) {
+			if ( ! isset( $seen[ (int) $term->term_id ] ) ) {
+				$seen[ (int) $term->term_id ] = true;
+				$out[]                        = array(
+					'term'  => $term,
+					'depth' => 0,
+				);
+				$walk( (int) $term->term_id, 1 );
+			}
+		}
+		return $out;
 	}
 
 	/**

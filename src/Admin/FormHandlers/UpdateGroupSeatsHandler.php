@@ -7,9 +7,10 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
-use PaywallProjectAccess\Domain\GroupAccount;
-use PaywallProjectAccess\Groups\GroupRepository;
+use PaywallProjectAccess\Groups\GroupService;
+use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\OperationException;
 
 /**
  * Changes a group account's seat count from the admin.
@@ -36,17 +37,13 @@ final class UpdateGroupSeatsHandler extends FormHandler {
 		}
 		check_admin_referer( 'ppaccess_update_group_seats' );
 		$group_id = absint( wp_unslash( $_POST['group_id'] ?? 0 ) );
+		$seats    = max( 1, absint( wp_unslash( $_POST['seats'] ?? 1 ) ) );
 
-		$seats = max( 1, absint( wp_unslash( $_POST['seats'] ?? 1 ) ) );
-
-		$group = GroupAccount::find( $group_id );
-		if ( ! $group ) {
-			$this->redirect_with_notice( 'ppaccess-groups', __( 'Group not found.', 'paywallproject' ), 'error' );
+		try {
+			$this->container->get( GroupService::class )->update_seats( $group_id, $seats, ActorContext::admin( get_current_user_id(), 'update_group_seats' ) );
+		} catch ( OperationException $e ) {
+			$this->redirect_with_notice( 'ppaccess-groups', $e->getMessage(), 'error', 'ppaccess_group_not_found' === $e->operation_code() ? array() : array( 'group_id' => $group_id ) );
 		}
-
-		/** @var GroupRepository $repo */
-		$repo = $this->container->get( GroupRepository::class );
-		$repo->update_seats( $group_id, $seats );
 
 		$this->redirect_with_notice(
 			'ppaccess-groups',

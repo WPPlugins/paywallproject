@@ -704,10 +704,17 @@
 		if ('inline' === mode && typeof Stripe !== 'undefined') {
 			initInlineSubscribe(subscribeForm);
 		} else {
+			var existingStep = bindExistingAccountStep(subscribeForm);
+			var sendLead = bindLeadCapture(subscribeForm, true);
 			subscribeForm.addEventListener('submit', function (event) {
 				event.preventDefault();
+				sendLead();
 				var box = subscribeForm.querySelector('.ppaccess-form-result');
 				var submit = subscribeForm.querySelector('button[type=submit]');
+				if (existingStep && existingStep.isActive()) {
+					existingStep.signIn();
+					return;
+				}
 				if (!checkTosAccepted(subscribeForm)) {
 					if (box) { box.classList.add('error'); box.textContent = 'Please agree to the terms above before continuing.'; }
 					return;
@@ -726,6 +733,7 @@
 				}).then(function (res) {
 					if (!res.ok || !res.body || !res.body.redirect) {
 						if (submit) { submit.disabled = false; }
+						if (existingStep && existingStep.handleRefusal(res.body, box)) { return; }
 						if (box) { box.classList.add('error'); box.textContent = (res.body && res.body.message) || 'Could not start checkout.'; }
 						return;
 					}
@@ -736,6 +744,251 @@
 				});
 			});
 		}
+	}
+
+	// Default and hosted layouts: when a signed-out reader types an email
+	// that already has an account, they sign in before anything else, as the
+	// stepped layout's account step does. The email is looked up when the
+	// reader leaves the field, so the step shows before any card is typed;
+	// checkout refusing the email (ppaccess_email_exists) is the fallback.
+	// The step sits right under the email field: a password with its own
+	// Sign in button, a sign-in link by email, and a way back to a different
+	// email. Everything after the email (payment, coupon, total, Subscribe)
+	// is put away until the reader signs in or changes the email.
+	// Returns null where the step does not apply.
+	function bindExistingAccountStep(form) {
+		if (form.getAttribute('data-layout') === 'stepped' || form.getAttribute('data-logged-in') === '1') { return null; }
+		var emailField = form.querySelector('[name="email"]');
+		if (!emailField) { return null; }
+		var panel = null;
+		var held = [];
+		var activeEmail = '';
+		var checkedEmail = '';
+		var checkTimer = null;
+		var checkSeq = 0;
+		var defaultHint = 'You already have an account with this email. Enter your password to sign in.';
+
+		function current() { return (emailField.value || '').trim(); }
+		function emailRow() { return emailField.closest('.ppaccess-form-field, .ppaccess-form-row') || emailField; }
+		function part(name) { return panel.querySelector('[data-ppaccess-existing-' + name + ']'); }
+
+		function setHint(message, isError) {
+			var hint = part('hint');
+			hint.classList.toggle('error', !!isError);
+			hint.textContent = message;
+		}
+
+		function buildPanel() {
+			panel = document.createElement('div');
+			panel.className = 'ppaccess-form-field ppaccess-full ppaccess-existing-account';
+			panel.setAttribute('data-ppaccess-existing-account-step', '');
+			panel.innerHTML =
+				'<p class="ppaccess-account-hint" role="status" aria-live="polite" data-ppaccess-existing-hint></p>' +
+				'<label for="ppaccess-signin-password">Password <span aria-hidden="true">*</span></label>' +
+				'<input type="password" id="ppaccess-signin-password" name="ppaccess_signin_password" autocomplete="current-password" data-ppaccess-existing-password>' +
+				'<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-existing-sign-in>Sign in</button>' +
+				'<p class="ppaccess-account-forgot ppaccess-existing-account-links">' +
+					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-link>Forgot your password? Email me a sign-in link</button>' +
+					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-reset>Use a different email</button>' +
+				'</p>';
+			emailRow().insertAdjacentElement('afterend', panel);
+
+			part('sign-in').addEventListener('click', signIn);
+			part('password').addEventListener('keydown', function (event) {
+				if (event.key === 'Enter') { event.preventDefault(); signIn(); }
+			});
+			var linkButton = part('link');
+			linkButton.addEventListener('click', function () {
+				linkButton.disabled = true;
+				setHint('Sending your sign-in link...', false);
+				sendSignInLink(form, current()).then(function (message) {
+					linkButton.disabled = false;
+					setHint(message, false);
+				}).catch(function () {
+					linkButton.disabled = false;
+					setHint('Could not send the sign-in link. Please try again.', true);
+				});
+			});
+			part('reset').addEventListener('click', function () {
+				leave();
+				emailField.value = '';
+				checkedEmail = '';
+				emailField.focus();
+			});
+		}
+
+		// Put away everything after the email's top-level block. Only what
+		// this step hid is shown again.
+		function hold() {
+			var top = emailRow();
+			while (top.parentNode && top.parentNode !== form) { top = top.parentNode; }
+			for (var el = top.nextElementSibling; el; el = el.nextElementSibling) {
+				if (el === panel || el.hidden || el.type === 'hidden') { continue; }
+				el.hidden = true;
+				held.push(el);
+			}
+		}
+
+		function enter(email) {
+			if (!panel) { buildPanel(); }
+			activeEmail = email.toLowerCase();
+			form.setAttribute('data-ppaccess-existing-account', '1');
+			panel.hidden = false;
+			if (!held.length) { hold(); }
+			part('password').value = '';
+			part('sign-in').disabled = false;
+			setHint(defaultHint, false);
+			part('password').focus();
+		}
+
+		function leave() {
+			activeEmail = '';
+			form.removeAttribute('data-ppaccess-existing-account');
+			if (panel) { panel.hidden = true; }
+			held.forEach(function (el) { el.hidden = false; });
+			held = [];
+		}
+
+		function check() {
+			var email = current();
+			var key = email.toLowerCase();
+			if (!email || !emailField.checkValidity() || key === checkedEmail || key === activeEmail) { return; }
+			checkedEmail = key;
+			var seq = ++checkSeq;
+			postJSON('/public/check-account-email', { email: email }, { skipToken: true }).then(function (res) {
+				if (seq !== checkSeq || current().toLowerCase() !== key) { return; }
+				if (!res.ok || !res.body) { checkedEmail = ''; return; }
+				if (res.body.exists && !res.body.logged_in) { enter(email); }
+			}).catch(function () { checkedEmail = ''; });
+		}
+
+		function scheduleCheck() {
+			clearTimeout(checkTimer);
+			checkTimer = setTimeout(check, 250);
+		}
+
+		emailField.addEventListener('blur', scheduleCheck);
+		emailField.addEventListener('change', scheduleCheck);
+		emailField.addEventListener('input', function () {
+			clearTimeout(checkTimer);
+			var key = current().toLowerCase();
+			// Forget the last lookup once the email changes, so restoring it
+			// looks it up again and reopens the sign-in step.
+			if (key !== checkedEmail) { checkedEmail = ''; checkSeq++; }
+			if (activeEmail && key !== activeEmail) { leave(); }
+		});
+
+		// Sign in with the password typed, then reload this checkout signed in.
+		function signIn() {
+			var password = part('password').value;
+			if (!password) {
+				setHint('Enter your password to sign in.', true);
+				part('password').focus();
+				return;
+			}
+			var button = part('sign-in');
+			button.disabled = true;
+			setHint('Signing in...', false);
+			// No CAPTCHA: the server checks none on /public/login, and hold()
+			// hides the checkout's widget, so an interactive one would never
+			// produce a token. The login throttle guards this endpoint.
+			postJSON('/public/login', { email: current(), password: password }, { skipToken: true }).then(function (res) {
+				if (res.ok) {
+					window.location.reload();
+					return;
+				}
+				button.disabled = false;
+				setHint((res.body && res.body.message) || 'Invalid email or password.', true);
+			}).catch(function () {
+				button.disabled = false;
+				setHint('Network error. Please try again.', true);
+			});
+		}
+
+		return {
+			isActive: function () { return !!activeEmail; },
+			signIn: signIn,
+			// Checkout refused the email: show the step. Returns false for
+			// any other reply.
+			handleRefusal: function (resBody, box) {
+				if (!resBody || resBody.code !== 'ppaccess_email_exists') { return false; }
+				if (box) { box.classList.remove('success', 'error'); box.textContent = ''; }
+				checkedEmail = current().toLowerCase();
+				enter(current());
+				return true;
+			}
+		};
+	}
+
+	// Email a sign-in link that returns the reader to this checkout. Resolves
+	// to the message to show; the server sends the same one whatever happened.
+	function sendSignInLink(form, email) {
+		var body = { email: email, redirect: window.location.href, level: form.getAttribute('data-level') || '' };
+		var coupon = form.querySelector('[name="coupon"]');
+		if (coupon && coupon.value) { body.coupon = coupon.value; }
+		// skipToken: a public endpoint — must not consume a pending checkout token.
+		return postJSON('/public/passwordless', body, { skipToken: true }).then(function (res) {
+			return (res.body && res.body.message) || 'Check your inbox. We sent a sign-in link to ' + email + '.';
+		});
+	}
+
+	// Abandoned-checkout leads: a signed-out reader's email is sent once it
+	// is valid, so a reader who leaves before paying can still be reminded.
+	// Nothing is shown; the server answers the same whatever it kept.
+	// Default and hosted layouts send when the email field changes. The
+	// stepped layout sends once its account check finds no account for the
+	// email (on blur or change), and again on the account step's Continue.
+	// Every layout sends again at submit, when the reminder checkbox is
+	// changed, and when the page is hidden or closed (a keepalive request,
+	// so it outlives the page). No layout sends while the email belongs to
+	// an existing account; the server refuses those too.
+	function bindLeadCapture(form, onField) {
+		if (form.getAttribute('data-logged-in') === '1') { return function () {}; }
+		var emailField = form.querySelector('[name="email"]');
+		if (!emailField) { return function () {}; }
+		var consentField = form.querySelector('[name="ppaccess_reminder_consent"]');
+		var sentKey = '';
+		var timer = null;
+
+		function send(leaving) {
+			var email = (emailField.value || '').trim();
+			if (!email || !emailField.checkValidity()) { return; }
+			if (form.getAttribute('data-ppaccess-existing-account') === '1') { return; }
+			var consent = !!(consentField && consentField.checked);
+			var key = email.toLowerCase() + '|' + (consent ? '1' : '0');
+			if (key === sentKey) { return; }
+			sentKey = key;
+			var url = window.location.href.replace(/([?&])ppaccess_lead=[^&#]*&?/, '$1').replace(/[?&]$/, '');
+			postJSON('/public/checkout-lead', {
+				email: email,
+				level_id: parseInt(form.getAttribute('data-level-id') || '0', 10),
+				return_url: url,
+				consent: consent
+			}, { skipToken: true, keepalive: true }).catch(function () { sentKey = ''; });
+		}
+
+		function leave() {
+			clearTimeout(timer);
+			send(true);
+		}
+
+		function later() {
+			clearTimeout(timer);
+			timer = setTimeout(send, 600);
+		}
+
+		if (onField) {
+			emailField.addEventListener('blur', later);
+			emailField.addEventListener('change', later);
+		}
+		if (consentField) {
+			consentField.addEventListener('change', function () { if (sentKey) { send(); } });
+		}
+		window.addEventListener('pagehide', leave);
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'hidden') { leave(); }
+		});
+		return send;
 	}
 
 	function formatMoneyCents(cents, currency) {
@@ -784,6 +1037,9 @@
 		attempt = attempt || 1;
 		var maxAttempts = 3;
 		var seq = ++previewSeq;
+		// The quote behind the current confirm button is about to be superseded;
+		// a fresh preview re-enables it with its own quote.
+		if (form._ppConfirmButton) { form._ppConfirmButton.disabled = true; }
 		// Retry a transient failure (e.g. a brief Stripe blip surfaced as a 5xx)
 		// with a short backoff, as long as no newer request has superseded us.
 		function retryIfTransient() {
@@ -806,7 +1062,11 @@
 			.then(function (res) {
 				if (seq !== previewSeq) { return; } // a newer request is in flight — discard
 				if (!res.ok || !res.body) {
-					retryIfTransient();
+					if (!retryIfTransient() && box) {
+						box.classList.remove('success');
+						box.classList.add('error');
+						box.textContent = (res.body && res.body.message) || 'Could not preview the plan change. Please reload and try again.';
+					}
 					return;
 				}
 				var b = res.body;
@@ -882,8 +1142,12 @@
 							var couponInputNR = form.querySelector('input[name="coupon"]');
 							postJSON('/public/account/change-plan', { level: levelSlug, coupon: couponInputNR ? (couponInputNR.value || '') : '' })
 								.then(function (res2) {
-									var dest = (res2.body && res2.body.redirect) ? res2.body.redirect : (b.checkout_url || window.location.href);
-									window.location = dest;
+									if (!res2.ok || !res2.body || !res2.body.redirect) {
+										confirmBtn.disabled = false;
+										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || 'Could not cancel your subscription.'; }
+										return;
+									}
+									window.location = res2.body.redirect;
 								}).catch(function () {
 									confirmBtn.disabled = false;
 									if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
@@ -932,8 +1196,10 @@
 							amountTargets(form).forEach(function (el) { el.textContent = '—'; });
 							form.setAttribute('data-ppaccess-amount-locked', '1');
 						} else {
-							// $0 proration with no credit (e.g. upgrading from a $0 plan).
-							return;
+							// $0 proration with no credit (a coupon that covers it, or a $0 plan).
+							amountText = 'No charge today.';
+							amountTargets(form).forEach(function (el) { el.textContent = '—'; });
+							form.setAttribute('data-ppaccess-amount-locked', '1');
 						}
 					} else {
 						// b.amount_due is the actual charge today (prorated), not the
@@ -990,9 +1256,11 @@
 					// Mark the form so the normal submit handler skips Stripe redirect.
 					form._ppPlanChange = true;
 
-					if (submit) {
-						submit.textContent = 'Confirm switch to ' + b.level_name;
-
+					var currentButton = form._ppConfirmButton || submit;
+					if (currentButton && !b.quote_id) {
+						// Nothing to commit (same plan, no coupon): no quote, so no confirm button.
+						currentButton.style.display = 'none';
+					} else if (currentButton) {
 						// Capture source_post_id before replacing the submit button.
 						var hiddenPid = form.querySelector('input[name="source_post_id"]');
 						var sourcePid = hiddenPid ? (parseInt(hiddenPid.value, 10) || 0) : 0;
@@ -1000,19 +1268,26 @@
 						// Replace the submit button with a plain button to avoid form submit entirely.
 						var confirmBtn = document.createElement('button');
 						confirmBtn.type = 'button';
-						confirmBtn.className = submit.className;
-						confirmBtn.textContent = submit.textContent;
-						submit.parentNode.replaceChild(confirmBtn, submit);
+						confirmBtn.className = submit ? submit.className : currentButton.className;
+						confirmBtn.textContent = 'Confirm switch to ' + b.level_name;
+						currentButton.parentNode.replaceChild(confirmBtn, currentButton);
+						form._ppConfirmButton = confirmBtn;
 
 						confirmBtn.addEventListener('click', function () {
 							confirmBtn.disabled = true;
 							if (box) { box.classList.remove('success', 'error'); box.textContent = 'Switching plan…'; }
-							var couponInput = form.querySelector('input[name="coupon"]');
-							var payload = { level: levelSlug, coupon: couponInput ? (couponInput.value || '') : '' };
+							var payload = { level: levelSlug, quote_id: b.quote_id };
 							if (sourcePid) { payload.source_post_id = sourcePid; }
 							postJSON('/public/account/change-plan', payload)
 								.then(function (res2) {
 									if (!res2.ok || !res2.body) {
+										var code = res2.body && res2.body.code ? String(res2.body.code) : '';
+										if (code.indexOf('ppaccess_quote_') === 0) {
+											// The quote is gone (used, expired, or stale): quote again before another try.
+											if (box) { box.classList.add('error'); box.textContent = (res2.body.message || 'The quote expired.') + ' Refreshing the quote…'; }
+											runPreview(postalCode);
+											return;
+										}
 										confirmBtn.disabled = false;
 										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || 'Could not switch plans.'; }
 										return;
@@ -1031,10 +1306,9 @@
 				// For inline mode, just show the banner - the normal inline checkout flow
 				// will handle the upgrade automatically when the form is submitted.
 			}).catch(function (err) {
-				// Network error — retry transiently before giving up.
 				if (retryIfTransient()) { return; }
-				// Log error for debugging but don't show to user
 				console.error('Plan change preview error:', err);
+				if (box) { box.classList.remove('success'); box.classList.add('error'); box.textContent = 'Could not preview the plan change. Please reload and try again.'; }
 			});
 		} // end runPreview
 
@@ -1159,6 +1433,8 @@
 		var paymentStepVisible = false;
 
 		bindSteppedCheckout();
+		var existingStep = bindExistingAccountStep(form);
+		var sendLead = bindLeadCapture(form, !isStepped);
 		if (!cfg.publishable_key) {
 			setStatus('Stripe is not configured.', true);
 			return;
@@ -1339,9 +1615,9 @@
 					setAccountHint('Sending your sign-in link...', false);
 					// Bake the current checkout URL in so the emailed link returns
 					// the user right back here, logged in, to finish paying.
-					postJSON('/public/passwordless', { email: email, redirect: window.location.href }).then(function () {
+					sendSignInLink(form, email).then(function (message) {
 						forgotButton.disabled = false;
-						setAccountHint('Check your email for a sign-in link. Open it on this device and you’ll come right back here to finish.', false);
+						setAccountHint(message, false);
 					}).catch(function () {
 						forgotButton.disabled = false;
 						setAccountHint('Could not send the sign-in link. Please try again.', true);
@@ -1361,6 +1637,14 @@
 						return false;
 						}
 						accountMode = res.body.exists ? 'existing' : 'new';
+						if (accountMode === 'existing') {
+							form.setAttribute('data-ppaccess-existing-account', '1');
+						} else {
+							form.removeAttribute('data-ppaccess-existing-account');
+							// No account yet: keep the email as a lead now, so a
+							// reader who leaves before Continue is still reminded.
+							sendLead();
+						}
 						showPasswordField(accountMode);
 						setAccountHint(
 							accountMode === 'existing' ? 'Enter your password to sign in.' : 'Create a password to finish your account.',
@@ -1377,6 +1661,7 @@
 					emailField.addEventListener('blur', checkEmail);
 					emailField.addEventListener('input', function () {
 						accountMode = '';
+						form.removeAttribute('data-ppaccess-existing-account');
 						hidePasswordField();
 						setAccountHint('We will check whether this email already has an account.', false);
 					});
@@ -1400,6 +1685,8 @@
 						if (!validateRequired(account)) { return; }
 						// For new accounts, just validate and move forward.
 						// Account will be created on payment submission (like default checkout).
+						// The email is kept now as a lead, so leaving here still brings a reminder.
+						if (accountMode === 'new') { sendLead(); }
 						if (accountMode === 'existing') {
 							// Existing user: verify password via API
 							accountButton.disabled = true;
@@ -1463,6 +1750,11 @@
 
 		form.addEventListener('submit', function (event) {
 			event.preventDefault();
+			sendLead();
+			if (existingStep && existingStep.isActive()) {
+				existingStep.signIn();
+				return;
+			}
 			if (isStepped && !accountComplete) {
 				setStatus('Please complete the account step first.', true);
 				setStep('account');
@@ -1557,8 +1849,9 @@
 					var retryToken = res.body && (res.body.retry_token || (res.body.data && res.body.data.retry_token));
 					if (!res.ok || !res.body) {
 						if (retryToken) { cfg.checkoutToken = retryToken; }
-						setStatus((res.body && res.body.message) || 'Could not start subscription.', true);
 						setLoading(false);
+						if (existingStep && existingStep.handleRefusal(res.body, box)) { return; }
+						setStatus((res.body && res.body.message) || 'Could not start subscription.', true);
 						return;
 					}
 					if (res.body.status === 'succeeded') {

@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.0.1
+Stable tag: 4.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,9 +20,19 @@ Learn more, read the documentation and get support at [paywallproject.com](https
 
 Payments go through Connect with Stripe. Connect your Stripe account in one click, with no API keys or webhooks to set up. PaywallProject charges a platform fee of 10% on each payment, on top of Stripe's own fees. The fee is shown on the Connect button before you agree to it.
 
+= Gift articles =
+
+Let subscribers share single stories with people who don't subscribe. Turn it on per level under Levels → Gift articles and set how many gifts each subscriber gets a month. Each gift is a link that unlocks one article for one reader, once, and expires after 72 hours. A level gifts every article by default. You can limit it to some categories, or allow every category except some. A category includes its subcategories. When a level is limited to some categories, posts with no category can't be gifted. When it allows every category except some, posts with no category can be gifted, and so can post types without categories. Gift links already sent keep working until they expire, even if you change the categories.
+
 = AI Shield =
 
 Keep AI companies from crawling your stories while Google, Bing and other search engines index your site as before. Turn it on under Settings → AI Shield and PaywallProject adds a rule for each AI crawler to your robots.txt — training crawlers such as GPTBot, ClaudeBot and CCBot, and AI search and assistant fetchers such as ChatGPT-User and PerplexityBot. robots.txt only stops crawlers that respect it, so the tab also gives you a ready-to-copy Cloudflare WAF rule that blocks the same crawlers at the edge, which works even when your pages are served from a full-page cache. Untick any crawler you want to let in. Googlebot, Bingbot, Applebot and DuckDuckBot are never blocked. Off by default.
+
+= AI and MCP =
+
+Connect your staff's MCP client to your own site to read subscriber data and run support actions. MCP needs WordPress 6.9 or newer and the separate MCP Adapter plugin. Tested with MCP Adapter 0.7.1. Each staff member connects with an Application Password and the permissions of their WordPress account. Write tools allow 30 attempts per minute per Application Password. Read tools do not use the write allowance.
+
+Open PaywallProject → Settings → AI and MCP to set it up in three steps: install the MCP Adapter with one click, connect, and copy the ready-made setup for Claude Code, Cursor, or Claude Desktop. A Test connection button checks it works. Support staff connect from their own Profile page. The bundled MCP connection guide covers manual setup.
 
 == External services ==
 
@@ -98,28 +108,24 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.1.0 =
+* Feature: Connect AI assistants over MCP — set it up in one click (installs the MCP Adapter, connects, copies the config and tests it), then let Claude or another assistant look up and manage subscribers, subscriptions, levels, coupons, groups, gifts, post access, settings and emails, with a write limit and an audit log of every change.
+* Feature: Refund a Stripe charge from the transaction page — in full or in part, with a required reason and a preview of the amount before it goes through.
+* Feature: Staff can cancel, resume, reactivate and change a reader's plan from wp-admin, with a price preview first; partial refunds now show as partially refunded.
+* Feature: Abandoned-checkout reminders — readers who leave checkout, even before an account exists, get reminder emails that can each carry their own coupon and a secure link back to their checkout. A reader is only reminded when Stripe shows they never paid.
+* Feature: Protect e-edition PDFs and dFlip flipbooks behind the paywall, or protect a single PDF from the media library. Refused readers see an on-brand access page whose wording, links and cover you can edit.
+* Feature: A level can limit gift articles to some categories, or to all categories except some.
+* Improvement: Reconcile with Stripe now also fixes subscribers whose Stripe subscription has ended, pages through large Stripe accounts and skips lifetime levels.
+* Improvement: A reader who enters an existing account's email at checkout now gets a sign-in step right under the email field, with sign-in attempts throttled.
+* Improvement: The abandoned-checkout notice is hidden by default, with a setting to show it.
+* Improvement: The email editor says who gets each template, and when.
+* Improvement: New wordpress.org banner.
+
 = 4.0.1 =
 * Security: Hardened the 3-D Secure checkout finalization.
 * Security: Hardened how REST requests from logged-in members are authenticated.
 * Security: Removed the endpoint that revealed whether an email address has an account, and finishing a free signup now requires the verified one-time code.
 * Security: Every public route, admin form and database query is now checked, sanitized, prepared and escaped, following the WordPress.org plugin review.
 * Fix: The Newsletter Glue "Sync all subscribers" button in Tools no longer crashes.
-
-= 4.0.0 =
-* Breaking: The `PPACCESS_MANAGED_INSTALL` constant and the `ppaccess_managed_install` and `ppaccess_offer_own_stripe_keys` filters were removed. Payments now go through Connect with Stripe only. Sites already charging with stored keys keep working.
-* Feature: AI Shield — a new Settings → AI Shield tab, off by default, adds robots.txt rules that turn away AI training crawlers and AI search fetchers while Google, Bing and other search engines keep indexing. Pick the bots one by one, and copy a ready-made Cloudflare WAF rule for pages a CDN cache serves before WordPress sees them. The tab warns when a physical robots.txt file or an SEO plugin's rules still let a blocked crawler in.
-* Feature: Newsletter Glue integration — keep a Newsletter Glue list in step with your subscribers, with their status, access, plan and expiry date as custom fields and ready-made "has access" / "no access" segments. It never unsubscribes anyone, and a Tools card backfills existing subscribers. Readers can also join and leave your newsletters and topics from a new Newsletters card in My Account. Off until you enable it.
-* Feature: Coupons can now discount recurring payments — choose the first payment only, a number of months, or every payment. Existing coupons keep discounting the first payment only, and editing a coupon now applies to the next checkout or plan change.
-* Feature: A `subscriber.plan_changed` webhook is sent when a subscriber upgrades or downgrades — from the admin, My Account or Stripe — carrying both plans.
-* Feature: Subscribers can upload, change or remove a profile photo on the My Account page. It becomes their avatar across the site.
-* Improvement: Free plans now use the site's checkout layout, including the standalone checkout, and email domains restrict free plans as well as paid ones. Each restricted plan can say who it is for, such as "Free for Meeker School District staff".
-* Improvement: A post that names a free level can now turn off the free sign-up form on its paywall and show the plans instead. Subscribers on the free level still read it.
-* Improvement: The own-key Stripe fields, the webhook setup button and the managed-install mode are gone from Settings; Connect with Stripe is the one way to take payments.
-* Improvement: Ready for WordPress.org: the text domain is now `paywallproject`, the "Secure checkout powered by Stripe" line is removed, and readme.txt lists every external service the plugin contacts. Tested up to WordPress 7.1.
-* Security: Content inside the gating shortcodes is now sanitized, paywall container selectors are validated before they reach CSS, and request input, cookies and inline scripts are sanitized and escaped throughout.
-* Fix: A subscriber who bought the plan they already held was charged again for the same period. Checkout now refuses it.
-* Fix: A Stripe key saved in the wrong mode — a live key in the test slot, for example — is now refused, so a site set to test mode can never charge a real card.
-* Fix: Checkout failed for a recurring pay-what-you-want level that had no Stripe product.
-* Fix: The coupon field on the stepped checkout no longer sits flush against the fields above it.
 
 Older releases are listed in changelog.txt.

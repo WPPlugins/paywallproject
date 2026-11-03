@@ -78,7 +78,7 @@ final class SaveEmailTemplateHandler extends FormHandler {
 				array(
 					'enabled' => ! empty( $post['enabled'] ),
 					'subject' => sanitize_text_field( (string) ( $post['subject'] ?? '' ) ),
-					'body'    => $this->sanitize_email_body( (string) ( $post['body'] ?? '' ) ),
+					'body'    => $emails->sanitize_body( (string) ( $post['body'] ?? '' ) ),
 				)
 			);
 			$this->redirect_with_notice( 'ppaccess-emails', __( 'Custom template saved.', 'paywallproject' ), 'success', $redirect_args );
@@ -87,7 +87,7 @@ final class SaveEmailTemplateHandler extends FormHandler {
 		$data = array(
 			'enabled' => ! empty( $post['enabled'] ),
 			'subject' => sanitize_text_field( (string) ( $post['subject'] ?? '' ) ),
-			'body'    => $this->sanitize_email_body( (string) ( $post['body'] ?? '' ) ),
+			'body'    => $emails->sanitize_body( (string) ( $post['body'] ?? '' ) ),
 		);
 
 		// The new-subscriber admin notice can be limited to chosen levels, so a
@@ -112,27 +112,5 @@ final class SaveEmailTemplateHandler extends FormHandler {
 
 		$emails->update_template( $key, $data );
 		$this->redirect_with_notice( 'ppaccess-emails', __( 'Template saved.', 'paywallproject' ), 'success', array( 'template' => $key ) );
-	}
-
-	/**
-	 * Sanitize an email template body.
-	 *
-	 * Email templates are legitimately full HTML documents — they need
-	 * <!DOCTYPE>, <html>, <head>, <style> (media queries, @import), and inline
-	 * VML for Outlook. wp_kses_post() strips all of that and dumps <style>
-	 * contents out as visible text, so a pasted responsive email is mangled.
-	 *
-	 * Mirror WordPress core's own post-content policy: trust the raw HTML when
-	 * the editor has the unfiltered_html capability (admins on single-site,
-	 * super admins on multisite), and fall back to wp_kses_post otherwise.
-	 *
-	 * @param string $body Raw submitted body.
-	 * @return string Sanitized body.
-	 */
-	private function sanitize_email_body( string $body ): string {
-		if ( current_user_can( 'unfiltered_html' ) ) {
-			return $body;
-		}
-		return wp_kses_post( $body );
 	}
 }

@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\Subscriptions;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Custom plugin tables and reporting queries intentionally use wpdb with sanitized values.
 
 use PaywallProjectAccess\Domain\Level;
+use PaywallProjectAccess\Domain\Subscriber;
 
 /**
  * Repository for managing subscription levels.
@@ -74,7 +75,7 @@ final class LevelRepository {
 	 * Save a level.
 	 *
 	 * @param array $data Level data.
-	 * @return int Level ID.
+	 * @return int Level ID, or 0 when the write failed.
 	 */
 	public function save( array $data ): int {
 		global $wpdb;
@@ -104,8 +105,7 @@ final class LevelRepository {
 		if ( $id > 0 ) {
 			unset( $data['id'] );
 			$data['updated_at'] = $now;
-			$wpdb->update( $this->table(), $data, array( 'id' => $id ) );
-			return $id;
+			return false === $wpdb->update( $this->table(), $data, array( 'id' => $id ) ) ? 0 : $id;
 		}
 
 		$data['created_at'] = $now;
@@ -154,6 +154,23 @@ final class LevelRepository {
 	}
 
 	/**
+	 * Count the users on a level whose status is one of the given statuses.
+	 *
+	 * @param int      $id       Level ID.
+	 * @param string[] $statuses Subscriber statuses.
+	 * @return int
+	 */
+	public function count_subscribers( int $id, array $statuses ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(DISTINCT l.user_id) FROM %i l INNER JOIN %i s ON s.user_id = l.user_id AND s.meta_key = %s WHERE l.meta_key = %s AND l.meta_value = %s AND s.meta_value IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')',
+				...array_merge( array( $wpdb->usermeta, $wpdb->usermeta, Subscriber::META_STATUS, Subscriber::META_LEVEL_ID, (string) $id ), array_values( $statuses ) )
+			)
+		);
+	}
+
+	/**
 	 * Set the position of a level.
 	 *
 	 * @param int $id       Level ID.
@@ -177,12 +194,12 @@ final class LevelRepository {
 	 */
 	private function prepare_for_db( array $data ): array {
 		$out = array();
-		foreach ( array( 'id', 'slug', 'name', 'description', 'price', 'currency', 'interval', 'interval_count', 'trial_days', 'trial_type', 'trial_amount', 'trial_period_count', 'trial_period_unit', 'trial_discount_amount', 'post_types', 'taxonomies', 'access_rules', 'recurring', 'form_fields', 'checkout_form_layout', 'checkout_page_template', 'stripe_product_id', 'stripe_price_id', 'group_accounts', 'group_seats', 'article_gifts', 'article_gifts_quota', 'surcharge_enabled', 'surcharge_amount_cents', 'surcharge_postal_codes', 'tos_enabled', 'tos_text', 'hidden_from_subscribe', 'disable_direct_signup', 'free_email_domains', 'domain_notice', 'subscribe_button_label', 'custom_amount_enabled', 'custom_amount_min', 'custom_amount_max', 'custom_amount_default', 'position', 'status' ) as $k ) {
+		foreach ( array( 'id', 'slug', 'name', 'description', 'price', 'currency', 'interval', 'interval_count', 'trial_days', 'trial_type', 'trial_amount', 'trial_period_count', 'trial_period_unit', 'trial_discount_amount', 'post_types', 'taxonomies', 'access_rules', 'recurring', 'form_fields', 'checkout_form_layout', 'checkout_page_template', 'stripe_product_id', 'stripe_price_id', 'group_accounts', 'group_seats', 'article_gifts', 'article_gifts_quota', 'article_gifts_scope', 'article_gifts_terms', 'surcharge_enabled', 'surcharge_amount_cents', 'surcharge_postal_codes', 'tos_enabled', 'tos_text', 'hidden_from_subscribe', 'disable_direct_signup', 'free_email_domains', 'domain_notice', 'subscribe_button_label', 'custom_amount_enabled', 'custom_amount_min', 'custom_amount_max', 'custom_amount_default', 'position', 'status' ) as $k ) {
 			if ( ! array_key_exists( $k, $data ) ) {
 				continue;
 			}
 			$v = $data[ $k ];
-			if ( in_array( $k, array( 'post_types', 'taxonomies', 'access_rules', 'form_fields', 'surcharge_postal_codes', 'free_email_domains' ), true ) && is_array( $v ) ) {
+			if ( in_array( $k, array( 'post_types', 'taxonomies', 'access_rules', 'form_fields', 'surcharge_postal_codes', 'free_email_domains', 'article_gifts_terms' ), true ) && is_array( $v ) ) {
 				$v = wp_json_encode( $v );
 			}
 			$out[ $k ] = $v;

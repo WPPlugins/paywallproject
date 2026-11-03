@@ -9,8 +9,12 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\Pages;
 
+use PaywallProjectAccess\Admin\FormHandlers\RefundTransactionHandler;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\RefundService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -110,6 +114,12 @@ final class TransactionDetailPage extends BasePage {
 				<div class="ppaccess-eyebrow"><?php esc_html_e( 'Amount', 'paywallproject' ); ?></div>
 				<div class="ppaccess-txn-amount"><?php echo esc_html( $amount ); ?></div>
 			</div>
+			<?php if ( (float) ( $txn['amount_refunded'] ?? 0 ) > 0 ) : ?>
+				<div class="ppaccess-txn-hero-stat">
+					<div class="ppaccess-eyebrow"><?php esc_html_e( 'Refunded', 'paywallproject' ); ?></div>
+					<div class="ppaccess-txn-amount"><?php echo esc_html( $currency_formatter->format( (float) $txn['amount_refunded'], $currency ) . ' ' . $currency ); ?></div>
+				</div>
+			<?php endif; ?>
 			<div class="ppaccess-txn-hero-stat">
 				<div class="ppaccess-eyebrow"><?php esc_html_e( 'Status', 'paywallproject' ); ?></div>
 				<span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( $badge['slug'] ); ?>"><?php echo esc_html( $badge['label'] ); ?></span>
@@ -159,6 +169,8 @@ final class TransactionDetailPage extends BasePage {
 			</div>
 		</div>
 
+		<?php $this->render_refund_form( $txn, $currency_formatter ); ?>
+
 		<?php if ( ! empty( $metadata ) ) : ?>
 		<div class="ppaccess-card" style="margin-top:16px">
 			<h3 class="ppaccess-card-title"><?php esc_html_e( 'Metadata', 'paywallproject' ); ?></h3>
@@ -182,6 +194,82 @@ final class TransactionDetailPage extends BasePage {
 	}
 
 	/**
+	 * The Refund card. The maximum comes from the local row so rendering never
+	 * calls Stripe; the handler reads the charge on submit.
+	 *
+	 * @param array<string,mixed> $txn       Transaction row.
+	 * @param CurrencyFormatter   $formatter Currency formatter.
+	 * @return void
+	 */
+	private function render_refund_form( array $txn, CurrencyFormatter $formatter ): void {
+		if ( ! current_user_can( Capabilities::ISSUE_REFUNDS ) || '' === RefundService::refundable_reference( $txn ) ) {
+			return;
+		}
+		/** @var StripeGateway $stripe */
+		$stripe = $this->container->get( StripeGateway::class );
+		if ( ! $stripe->is_configured() ) {
+			?>
+			<div class="ppaccess-card ppaccess-refund-unavailable" style="margin-top:16px">
+				<h3 class="ppaccess-card-title"><?php esc_html_e( 'Refund', 'paywallproject' ); ?></h3>
+				<p class="description" style="margin:0">
+					<?php
+					printf(
+						/* translators: %s: Stripe mode, test or live. */
+						esc_html__( 'Stripe is not configured for %s mode, so refunds cannot be issued from here. Add the keys under Settings, or refund in the Stripe dashboard.', 'paywallproject' ),
+						esc_html( $stripe->mode() )
+					);
+					?>
+				</p>
+			</div>
+			<?php
+			return;
+		}
+		$currency  = strtoupper( (string) $txn['currency'] );
+		$remaining = RefundService::local_remaining( $txn ) / 100;
+		$max_input = number_format( $remaining, 2, '.', '' );
+		$max_label = $formatter->format( $remaining, $currency ) . ' ' . $currency;
+		$labels    = array(
+			'requested_by_customer' => __( 'Requested by customer', 'paywallproject' ),
+			'duplicate'             => __( 'Duplicate', 'paywallproject' ),
+			'fraudulent'            => __( 'Fraudulent', 'paywallproject' ),
+		);
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-card ppaccess-refund-form" style="margin-top:16px" onsubmit="return window.confirm( this.dataset.confirm.replace( '%s', this.elements.amount.value + ' <?php echo esc_js( $currency ); ?>' ) );" data-confirm="<?php /* translators: %s: amount with currency. */ esc_attr_e( 'Refund %s in Stripe? This cannot be undone. Access and the subscription are not changed.', 'paywallproject' ); ?>">
+			<?php wp_nonce_field( RefundTransactionHandler::ACTION ); ?>
+			<input type="hidden" name="action" value="<?php echo esc_attr( RefundTransactionHandler::ACTION ); ?>">
+			<input type="hidden" name="transaction_id" value="<?php echo (int) $txn['id']; ?>">
+			<input type="hidden" name="refunded_before" value="<?php echo (int) round( (float) ( $txn['amount_refunded'] ?? 0 ) * 100 ); ?>">
+			<h3 class="ppaccess-card-title"><?php esc_html_e( 'Refund', 'paywallproject' ); ?></h3>
+			<p class="description" style="margin-top:0">
+				<?php
+				printf(
+					/* translators: %s: maximum refundable amount with currency. */
+					esc_html__( 'Up to %s can still be refunded. The refund is issued in Stripe only; the subscriber keeps their access and subscription.', 'paywallproject' ),
+					esc_html( $max_label )
+				);
+				?>
+			</p>
+			<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+				<div>
+					<label for="ppaccess-refund-amount"><?php esc_html_e( 'Amount', 'paywallproject' ); ?> (<?php echo esc_html( $currency ); ?>)</label><br>
+					<input id="ppaccess-refund-amount" name="amount" type="number" inputmode="decimal" required min="0.01" max="<?php echo esc_attr( $max_input ); ?>" step="0.01" value="<?php echo esc_attr( $max_input ); ?>" style="width:120px">
+				</div>
+				<div>
+					<label for="ppaccess-refund-reason"><?php esc_html_e( 'Reason', 'paywallproject' ); ?></label><br>
+					<select id="ppaccess-refund-reason" name="reason" required>
+						<option value=""><?php esc_html_e( 'Choose a reason', 'paywallproject' ); ?></option>
+						<?php foreach ( RefundService::REASONS as $value ) : ?>
+							<option value="<?php echo esc_attr( $value ); ?>"><?php echo esc_html( $labels[ $value ] ?? $value ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Refund', 'paywallproject' ); ?></button>
+			</div>
+		</form>
+		<?php
+	}
+
+	/**
 	 * Resolve the display badge (slug + label) for a transaction's status,
 	 * splitting "succeeded" into Paid/Free on amount (mirrors the list table).
 	 *
@@ -195,6 +283,12 @@ final class TransactionDetailPage extends BasePage {
 			return array(
 				'slug'  => $is_paid ? 'paid' : 'free',
 				'label' => $is_paid ? __( 'Paid', 'paywallproject' ) : __( 'Free', 'paywallproject' ),
+			);
+		}
+		if ( 'partially_refunded' === $status ) {
+			return array(
+				'slug'  => 'partially_refunded',
+				'label' => __( 'Partially refunded', 'paywallproject' ),
 			);
 		}
 		return array(

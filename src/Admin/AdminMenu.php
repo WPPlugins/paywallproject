@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin;
 
 use PaywallProjectAccess\Admin\Pages\DashboardPage;
+use PaywallProjectAccess\Admin\Pages\McpSettingsPanel;
 use PaywallProjectAccess\Admin\Pages\OnboardingPage;
 use PaywallProjectAccess\Admin\Pages\SubscriberDetailPage;
 use PaywallProjectAccess\Admin\Pages\TransactionDetailPage;
@@ -49,6 +50,18 @@ final class AdminMenu {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'in_admin_header', array( $this, 'suppress_third_party_notices' ), 1000 );
 		add_action( 'admin_init', array( $this, 'redirect_legacy_insights_page' ) );
+		add_action( 'show_user_profile', array( $this, 'render_profile_mcp' ) );
+	}
+
+	/**
+	 * Support staff have no PaywallProject screens, so they connect an MCP
+	 * client from their own profile.
+	 *
+	 * @param \WP_User $user Profile being shown.
+	 * @return void
+	 */
+	public function render_profile_mcp( \WP_User $user ): void {
+		( new McpSettingsPanel( $this->container ) )->render_profile_section( $user );
 	}
 
 	/**
@@ -162,6 +175,7 @@ final class AdminMenu {
 		);
 		if ( $hook ) {
 			$this->page_map[ $hook ] = $detail;
+			$this->title_hidden_page( $hook, __( 'Subscriber Detail', 'paywallproject' ) );
 		}
 
 		$transaction_detail = $this->page( TransactionDetailPage::class );
@@ -175,6 +189,7 @@ final class AdminMenu {
 		);
 		if ( $hook ) {
 			$this->page_map[ $hook ] = $transaction_detail;
+			$this->title_hidden_page( $hook, __( 'Transaction', 'paywallproject' ) );
 		}
 
 		// Visible, not hidden behind a URL. A site set up months ago that is
@@ -190,6 +205,62 @@ final class AdminMenu {
 		);
 		if ( $hook ) {
 			$this->page_map[ $hook ] = $onboarding;
+		}
+	}
+
+	/**
+	 * Assets for the one-click MCP setup steps.
+	 *
+	 * @return void
+	 */
+	private function enqueue_mcp_setup(): void {
+		wp_enqueue_style(
+			'ppaccess-admin-mcp',
+			PPACCESS_PLUGIN_URL . 'assets/admin/css/admin-mcp.css',
+			array(),
+			PPACCESS_VERSION
+		);
+		wp_enqueue_script(
+			'ppaccess-admin-mcp',
+			PPACCESS_PLUGIN_URL . 'assets/admin/js/admin-mcp.js',
+			array(),
+			PPACCESS_VERSION,
+			true
+		);
+		wp_localize_script( 'ppaccess-admin-mcp', 'ppaccessMcp', McpSettingsPanel::script_config() );
+	}
+
+	/**
+	 * Give a hidden page a browser title before the admin header prints it.
+	 *
+	 * A page registered without a parent is in no menu, so
+	 * get_admin_page_title() finds nothing and leaves the global `$title`
+	 * null. admin-header.php then passes it to strip_tags(), which PHP 8.1+
+	 * reports as deprecated on every load of the page.
+	 *
+	 * @param string $hook  Hook suffix returned by add_submenu_page().
+	 * @param string $label Title to show.
+	 * @return void
+	 */
+	private function title_hidden_page( string $hook, string $label ): void {
+		add_action(
+			'load-' . $hook,
+			static function () use ( $label ): void {
+				self::prime_page_title( $label );
+			}
+		);
+	}
+
+	/**
+	 * Set the global admin page title when WordPress has none.
+	 *
+	 * @param string $label Title to use.
+	 * @return void
+	 */
+	public static function prime_page_title( string $label ): void {
+		global $title;
+		if ( ! is_string( $title ) || '' === $title ) {
+			$title = $label; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Core reads this global for the page's <title>; hidden pages leave it null.
 		}
 	}
 
@@ -225,6 +296,11 @@ final class AdminMenu {
 			}
 		'
 		);
+
+		if ( 'profile.php' === $hook && McpSettingsPanel::shows_on_profile() ) {
+			$this->enqueue_mcp_setup();
+			return;
+		}
 
 		if ( ! isset( $this->page_map[ $hook ] ) && ! str_contains( isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : '', self::SLUG ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page routing, no state change.
 			return;
@@ -266,6 +342,10 @@ final class AdminMenu {
 				PPACCESS_VERSION,
 				true
 			);
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab routing, no state change.
+		if ( self::SLUG . '-settings' === $page && isset( $_GET['tab'] ) && 'ai-mcp' === sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) ) {
+			$this->enqueue_mcp_setup();
 		}
 		if ( self::SLUG . '-levels' === $page ) {
 			wp_enqueue_script(

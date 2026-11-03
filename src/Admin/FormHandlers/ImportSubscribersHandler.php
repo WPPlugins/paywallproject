@@ -13,6 +13,7 @@ namespace PaywallProjectAccess\Admin\FormHandlers;
 
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Subscriptions\PaymentHistory;
 use PaywallProjectAccess\Support\Settings;
 use PaywallProjectAccess\Support\Capabilities;
 
@@ -70,6 +71,8 @@ final class ImportSubscribersHandler extends FormHandler {
 				}
 				$user = get_user_by( 'id', $user_id );
 			}
+			// An imported reader may have paid somewhere this site never saw.
+			PaymentHistory::mark_outside_checkout( $user->ID, 'csv_import' );
 			$first_name = isset( $record['first_name'] ) ? sanitize_text_field( (string) $record['first_name'] ) : '';
 			$last_name  = isset( $record['last_name'] ) ? sanitize_text_field( (string) $record['last_name'] ) : '';
 			if ( '' !== $first_name || '' !== $last_name ) {

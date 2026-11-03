@@ -71,15 +71,9 @@ final class PaywallCardDataBuilder {
 		$data = array(
 			'variant'                 => $free_registration ? 'register' : $variant,
 			'reason'                  => $reason,
-			'preset'                  => (string) ( $context['preset'] ?? $this->settings->get( 'paywall_preset', 'default' ) ),
+			'preset'                  => (string) ( $context['preset'] ?? $this->preset() ),
 			'layout'                  => (string) ( $context['layout'] ?? $layout ),
-			'custom_colors'           => array(
-				'box_bg'      => (string) $this->settings->get( 'paywall_box_bg', '' ),
-				'text'        => (string) $this->settings->get( 'paywall_box_text', '' ),
-				'button_bg'   => (string) $this->settings->get( 'paywall_box_button_bg', '' ),
-				'button_text' => (string) $this->settings->get( 'paywall_box_button_text', '' ),
-				'terms_text'  => (string) $this->settings->get( 'paywall_box_terms_text', '' ),
-			),
+			'custom_colors'           => $this->custom_colors(),
 			'heading'                 => $copy['heading'],
 			'subhead'                 => $copy['subhead'],
 			'cta_label'               => $copy['cta_label'],
@@ -106,6 +100,40 @@ final class PaywallCardDataBuilder {
 	}
 
 	/**
+	 * The paywall colours set under Paywall → Design ('' when unset).
+	 *
+	 * @return array{box_bg:string,text:string,button_bg:string,button_text:string,terms_text:string}
+	 */
+	public function custom_colors(): array {
+		return array(
+			'box_bg'      => (string) $this->settings->get( 'paywall_box_bg', '' ),
+			'text'        => (string) $this->settings->get( 'paywall_box_text', '' ),
+			'button_bg'   => (string) $this->settings->get( 'paywall_box_button_bg', '' ),
+			'button_text' => (string) $this->settings->get( 'paywall_box_button_text', '' ),
+			'terms_text'  => (string) $this->settings->get( 'paywall_box_terms_text', '' ),
+		);
+	}
+
+	/**
+	 * The paywall style preset (Paywall → Design).
+	 *
+	 * @return string Preset slug.
+	 */
+	public function preset(): string {
+		return (string) $this->settings->get( 'paywall_preset', 'default' );
+	}
+
+	/**
+	 * Where "Upgrade" goes: the configured upgrade link, else the subscribe page.
+	 *
+	 * @return string URL.
+	 */
+	public function upgrade_url(): string {
+		$url = (string) $this->settings->get( 'paywall_upgrade_cta_url', '' );
+		return '' !== $url ? $url : $this->subscribe_url();
+	}
+
+	/**
 	 * Build the "Log in here" URL for the paywall.
 	 *
 	 * Prefers the configured [ppaccess_login] page so readers land on the themed
@@ -117,7 +145,16 @@ final class PaywallCardDataBuilder {
 	 * @return string Login URL.
 	 */
 	private function login_url( WP_Post $post ): string {
-		$article       = get_permalink( $post ) ? get_permalink( $post ) : home_url( '/' );
+		return $this->login_url_to( get_permalink( $post ) ? get_permalink( $post ) : home_url( '/' ) );
+	}
+
+	/**
+	 * The "Log in" URL that brings the reader back to a given address.
+	 *
+	 * @param string $article Where to return after signing in.
+	 * @return string Login URL.
+	 */
+	public function login_url_to( string $article ): string {
 		$login_page_id = (int) $this->settings->get( 'page_for_login', 0 );
 		$login_page    = $login_page_id ? (string) get_permalink( $login_page_id ) : '';
 		if ( '' !== $login_page ) {
@@ -271,7 +308,7 @@ final class PaywallCardDataBuilder {
 	 *
 	 * @return string Subscribe URL.
 	 */
-	private function subscribe_url(): string {
+	public function subscribe_url(): string {
 		$page_id = (int) $this->settings->get( 'page_for_subscribe', 0 );
 		if ( $page_id ) {
 			$link = get_permalink( $page_id );

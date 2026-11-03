@@ -165,6 +165,10 @@ final class ArticleGiftUi {
 		if ( ! $this->restrictions->post_is_in_scope( $post ) ) {
 			return false;
 		}
+		// The reader's level may only gift some categories.
+		if ( ! $this->gifts->can_gift_post( get_current_user_id(), (int) $post->ID ) ) {
+			return false;
+		}
 		// The plugin's own pages can be inside the paywall's scope on sites that
 		// gate pages, but gifting My Account or the subscribe form is nonsense.
 		return ! $this->is_plugin_page( (int) $post->ID );

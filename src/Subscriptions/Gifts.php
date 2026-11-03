@@ -606,21 +606,31 @@ final class Gifts {
 	 *
 	 * @param int    $limit  Maximum number of results.
 	 * @param string $status Optional status filter.
+	 * @param int    $offset Rows to skip.
+	 * @param int[]  $exclude_sender_ids Purchaser accounts to leave out.
 	 * @return array<int,array<string,mixed>> List of gift subscription rows.
 	 */
-	public function recent( int $limit = 50, string $status = '' ): array {
+	public function recent( int $limit = 50, string $status = '', int $offset = 0, array $exclude_sender_ids = array() ): array {
 		global $wpdb;
 
-		$limit = max( 1, min( 200, $limit ) );
+		$limit   = max( 1, min( 200, $limit ) );
+		$offset  = max( 0, $offset );
+		$exclude = array_merge( array( -1 ), array_map( 'intval', $exclude_sender_ids ) );
 		if ( '' !== $status && in_array( $status, self::statuses(), true ) ) {
 			return (array) $wpdb->get_results(
-				$wpdb->prepare( 'SELECT * FROM %i WHERE status = %s ORDER BY created_at DESC LIMIT %d', $this->table(), $status, $limit ),
+				$wpdb->prepare(
+					'SELECT * FROM %i WHERE status = %s AND sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ') ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
+					...array_merge( array( $this->table(), $status ), $exclude, array( $limit, $offset ) )
+				),
 				ARRAY_A
 			);
 		}
 
 		return (array) $wpdb->get_results(
-			$wpdb->prepare( 'SELECT * FROM %i ORDER BY created_at DESC LIMIT %d', $this->table(), $limit ),
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ') ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
+				...array_merge( array( $this->table() ), $exclude, array( $limit, $offset ) )
+			),
 			ARRAY_A
 		);
 	}

@@ -41,22 +41,28 @@ final class RestrictedContentShortcode {
 	 * @return string The rendered content.
 	 */
 	public function restricted_content( array $atts, ?string $content = null ): string {
-		$atts    = shortcode_atts( array( 'level' => '' ), $atts );
-		$user_id = get_current_user_id();
-		if ( 0 === $user_id ) {
+		$atts = shortcode_atts( array( 'level' => '' ), $atts );
+		if ( ! self::visible_to( get_current_user_id(), (string) $atts['level'], $this->levels ) ) {
 			return $this->paywall_block();
-		}
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return $this->paywall_block();
-		}
-		if ( '' !== $atts['level'] ) {
-			$level = $this->levels->find_by_slug( $atts['level'] );
-			if ( $level && $subscriber->level_id() !== $level->id ) {
-				return $this->paywall_block();
-			}
 		}
 		return EnclosedContent::render( $content );
+	}
+
+	/**
+	 * Whether a user sees a restricted section: an active subscriber, on the
+	 * named level when the shortcode names one that exists.
+	 *
+	 * @param int             $user_id    The user ID, or 0 for a visitor.
+	 * @param string          $level_slug The shortcode's `level` attribute.
+	 * @param LevelRepository $levels     Levels.
+	 */
+	public static function visible_to( int $user_id, string $level_slug, LevelRepository $levels ): bool {
+		$subscriber = $user_id > 0 ? Subscriber::for_user( $user_id ) : null;
+		if ( ! $subscriber || ! $subscriber->is_active() ) {
+			return false;
+		}
+		$level = '' !== $level_slug ? $levels->find_by_slug( $level_slug ) : null;
+		return ! $level || $subscriber->level_id() === $level->id;
 	}
 
 	/**

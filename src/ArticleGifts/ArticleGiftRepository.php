@@ -177,11 +177,13 @@ final class ArticleGiftRepository {
 	 *
 	 * @param string $from_gmt Inclusive start (Y-m-d H:i:s, GMT).
 	 * @param string $to_gmt   Inclusive end (Y-m-d H:i:s, GMT).
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array{sent:int,opened:int,revoked:int,senders:int,posts:int}
 	 */
-	public function stats_between( string $from_gmt, string $to_gmt ): array {
+	public function stats_between( string $from_gmt, string $to_gmt, array $exclude_sender_ids = array() ): array {
 		global $wpdb;
-		$row = $wpdb->get_row(
+		$exclude = array_merge( array( -1 ), array_map( 'intval', $exclude_sender_ids ) );
+		$row     = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT
 					COUNT(*) AS sent,
@@ -190,11 +192,9 @@ final class ArticleGiftRepository {
 					COUNT( DISTINCT sender_user_id ) AS senders,
 					COUNT( DISTINCT post_id ) AS posts
 				FROM %i
-				WHERE created_at BETWEEN %s AND %s',
-				self::STATUS_REVOKED,
-				$this->table(),
-				$from_gmt,
-				$to_gmt
+				WHERE created_at BETWEEN %s AND %s
+				  AND sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')',
+				...array_merge( array( self::STATUS_REVOKED, $this->table(), $from_gmt, $to_gmt ), $exclude )
 			),
 			ARRAY_A
 		);
@@ -213,11 +213,13 @@ final class ArticleGiftRepository {
 	 * @param string $from_gmt Inclusive start (Y-m-d H:i:s, GMT).
 	 * @param string $to_gmt   Inclusive end (Y-m-d H:i:s, GMT).
 	 * @param int    $limit    Maximum rows.
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array<int,array{post_id:int,sent:int,opened:int}>
 	 */
-	public function top_posts_between( string $from_gmt, string $to_gmt, int $limit = 10 ): array {
+	public function top_posts_between( string $from_gmt, string $to_gmt, int $limit = 10, array $exclude_sender_ids = array() ): array {
 		global $wpdb;
-		$rows = $wpdb->get_results(
+		$exclude = array_merge( array( -1 ), array_map( 'intval', $exclude_sender_ids ) );
+		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT
 					post_id,
@@ -225,13 +227,11 @@ final class ArticleGiftRepository {
 					SUM( CASE WHEN redeemed_at IS NOT NULL THEN 1 ELSE 0 END ) AS opened
 				FROM %i
 				WHERE created_at BETWEEN %s AND %s
+				  AND sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
 				GROUP BY post_id
 				ORDER BY sent DESC, opened DESC, post_id ASC
 				LIMIT %d',
-				$this->table(),
-				$from_gmt,
-				$to_gmt,
-				max( 1, $limit )
+				...array_merge( array( $this->table(), $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
 			),
 			ARRAY_A
 		);
@@ -282,11 +282,13 @@ final class ArticleGiftRepository {
 	 * @param string $from_gmt Inclusive lower bound (Y-m-d H:i:s, GMT).
 	 * @param string $to_gmt   Inclusive upper bound (Y-m-d H:i:s, GMT).
 	 * @param int    $limit    Maximum rows.
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public function top_senders_between( string $from_gmt, string $to_gmt, int $limit = 10 ): array {
+	public function top_senders_between( string $from_gmt, string $to_gmt, int $limit = 10, array $exclude_sender_ids = array() ): array {
 		global $wpdb;
-		$rows = $wpdb->get_results(
+		$exclude = array_merge( array( -1 ), array_map( 'intval', $exclude_sender_ids ) );
+		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT
 					g.sender_user_id,
@@ -298,14 +300,11 @@ final class ArticleGiftRepository {
 				FROM %i g
 				INNER JOIN %i u ON u.ID = g.sender_user_id
 				WHERE g.created_at BETWEEN %s AND %s
+				  AND g.sender_user_id NOT IN (" . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
 				GROUP BY g.sender_user_id, u.user_email
 				ORDER BY sent DESC, opened DESC, g.sender_user_id ASC
-				LIMIT %d",
-				$this->table(),
-				$wpdb->users,
-				$from_gmt,
-				$to_gmt,
-				max( 1, $limit )
+				LIMIT %d',
+				...array_merge( array( $this->table(), $wpdb->users, $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
 			),
 			ARRAY_A
 		);

@@ -48,11 +48,12 @@ final class DashboardStats {
 	 *
 	 * @param string $from Start date (Y-m-d).
 	 * @param string $to   End date (Y-m-d).
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array{sent:int,opened:int,revoked:int,senders:int,posts:int,open_rate:float}
 	 */
-	public function article_gifts( string $from, string $to ): array {
+	public function article_gifts( string $from, string $to, array $exclude_sender_ids = array() ): array {
 		return $this->with_open_rate(
-			$this->article_gifts->stats_between( $from . ' 00:00:00', $to . ' 23:59:59' )
+			$this->article_gifts->stats_between( $from . ' 00:00:00', $to . ' 23:59:59', $exclude_sender_ids )
 		);
 	}
 
@@ -77,10 +78,11 @@ final class DashboardStats {
 	 * @param string $from  Start date (Y-m-d).
 	 * @param string $to    End date (Y-m-d).
 	 * @param int    $limit Maximum rows.
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array<int,array{post_id:int,sent:int,opened:int}>
 	 */
-	public function top_gifted_content( string $from, string $to, int $limit = 10 ): array {
-		return $this->article_gifts->top_posts_between( $from . ' 00:00:00', $to . ' 23:59:59', $limit );
+	public function top_gifted_content( string $from, string $to, int $limit = 10, array $exclude_sender_ids = array() ): array {
+		return $this->article_gifts->top_posts_between( $from . ' 00:00:00', $to . ' 23:59:59', $limit, $exclude_sender_ids );
 	}
 
 	/**
@@ -89,10 +91,11 @@ final class DashboardStats {
 	 * @param string $from  Start date (Y-m-d).
 	 * @param string $to    End date (Y-m-d).
 	 * @param int    $limit Maximum rows.
+	 * @param int[]  $exclude_sender_ids Senders to leave out.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public function top_gift_senders( string $from, string $to, int $limit = 10 ): array {
-		return $this->article_gifts->top_senders_between( $from . ' 00:00:00', $to . ' 23:59:59', $limit );
+	public function top_gift_senders( string $from, string $to, int $limit = 10, array $exclude_sender_ids = array() ): array {
+		return $this->article_gifts->top_senders_between( $from . ' 00:00:00', $to . ' 23:59:59', $limit, $exclude_sender_ids );
 	}
 
 	/**
@@ -172,9 +175,10 @@ final class DashboardStats {
 		);
 		$mrr = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'",
+				"SELECT COALESCE(SUM(amount - amount_refunded), 0) FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS )
 			)
@@ -201,18 +205,20 @@ final class DashboardStats {
 
 		$revenue_today     = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'",
+				"SELECT COALESCE(SUM(amount - amount_refunded), 0) FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$today_start
 			)
 		);
 		$revenue_yesterday = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
+				"SELECT COALESCE(SUM(amount - amount_refunded), 0) FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$yesterday_start,
 				$yesterday_end
@@ -254,9 +260,10 @@ final class DashboardStats {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DATE(created_at) AS day, SUM(amount) AS total FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded' GROUP BY DATE(created_at) ORDER BY day ASC",
+				"SELECT DATE(created_at) AS day, SUM(amount - amount_refunded) AS total FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded' GROUP BY DATE(created_at) ORDER BY day ASC",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				gmdate( 'Y-m-d', time() - $days * DAY_IN_SECONDS )
 			),
@@ -276,12 +283,13 @@ final class DashboardStats {
 		$from = $this->range_start_datetime( $days );
 		$rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DATE(created_at) AS day, COALESCE(SUM(amount), 0) AS total
+				"SELECT DATE(created_at) AS day, COALESCE(SUM(amount - amount_refunded), 0) AS total
 				 FROM %i
-				 WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'
+				 WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at >= %s AND status != 'refunded'
 				 GROUP BY DATE(created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$from
 			),
@@ -310,7 +318,7 @@ final class DashboardStats {
 				 AND u.ID NOT IN (
 				     SELECT DISTINCT user_id
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND user_id > 0
 				 )
 				 GROUP BY DATE(u.user_registered)',
 				$wpdb->users,
@@ -321,7 +329,8 @@ final class DashboardStats {
 				Subscriber::STATUS_PENDING_CANCEL,
 				$from,
 				$wpdb->prefix . 'ppaccess_transactions',
-				'succeeded'
+				'succeeded',
+				'partially_refunded'
 			),
 			ARRAY_A
 		);
@@ -333,7 +342,7 @@ final class DashboardStats {
 				 FROM (
 				     SELECT user_id, MIN(created_at) AS created_at
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
 				     GROUP BY user_id
 				 ) AS first_txn
 				 INNER JOIN %i u ON u.ID = first_txn.user_id
@@ -345,6 +354,7 @@ final class DashboardStats {
 				 GROUP BY DATE(first_txn.created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				$wpdb->users,
 				$wpdb->usermeta,
 				Subscriber::META_STATUS,
@@ -366,7 +376,7 @@ final class DashboardStats {
 				 FROM (
 				     SELECT user_id, MIN(created_at) AS created_at
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
 				     GROUP BY user_id
 				 ) AS first_txn
 				 INNER JOIN %i u ON u.ID = first_txn.user_id
@@ -376,6 +386,7 @@ final class DashboardStats {
 				 GROUP BY DATE(first_txn.created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				$wpdb->users,
 				$wpdb->usermeta,
 				Subscriber::META_STATUS,
@@ -602,12 +613,15 @@ final class DashboardStats {
 	 *
 	 * @param string $from  Start date (Y-m-d).
 	 * @param string $to    End date (Y-m-d).
-	 * @param int    $limit Maximum rows.
+	 * @param int    $limit  Maximum rows.
+	 * @param int    $offset Rows to skip.
+	 * @param int[]  $exclude_user_ids Readers to leave out.
 	 * @return array<int,array<string,mixed>> Leads, strongest first.
 	 */
-	public function warm_leads( string $from, string $to, int $limit = 25 ): array {
+	public function warm_leads( string $from, string $to, int $limit = 25, int $offset = 0, array $exclude_user_ids = array() ): array {
 		global $wpdb;
-		$rows = $wpdb->get_results(
+		$exclude = array_merge( array( 0 ), array_map( 'intval', $exclude_user_ids ) );
+		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT
 					d.user_id,
@@ -623,18 +637,17 @@ final class DashboardStats {
 				   AND d.created_at BETWEEN %s AND %s
 				   AND u.ID NOT IN (
 				       SELECT user_id FROM %i
-				       WHERE status = %s AND amount > 0 AND user_id > 0
+				       WHERE status IN (%s, %s) AND amount > 0 AND user_id > 0
 				   )
+				   AND d.user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
 				 GROUP BY d.user_id, u.user_email, u.user_registered
 				 ORDER BY score DESC, hits DESC, d.user_id ASC
-				 LIMIT %d',
-				$wpdb->prefix . 'ppaccess_paywall_displays',
-				$wpdb->users,
-				$from . ' 00:00:00',
-				$to . ' 23:59:59',
-				$wpdb->prefix . 'ppaccess_transactions',
-				'succeeded',
-				max( 1, $limit )
+				 LIMIT %d OFFSET %d',
+				...array_merge(
+					array( $wpdb->prefix . 'ppaccess_paywall_displays', $wpdb->users, $from . ' 00:00:00', $to . ' 23:59:59', $wpdb->prefix . 'ppaccess_transactions', 'succeeded', 'partially_refunded' ),
+					$exclude,
+					array( max( 1, $limit ), max( 0, $offset ) )
+				)
 			),
 			ARRAY_A
 		);
@@ -882,9 +895,10 @@ final class DashboardStats {
 
 		$revenue           = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
+				"SELECT COALESCE(SUM(amount - amount_refunded), 0) FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$from_datetime,
 				$to_datetime
@@ -892,9 +906,10 @@ final class DashboardStats {
 		);
 		$transactions      = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
+				"SELECT COUNT(*) FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded'",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$from_datetime,
 				$to_datetime
@@ -984,9 +999,10 @@ final class DashboardStats {
 		);
 		$conversions   = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				'SELECT COUNT(*) FROM %i WHERE status = %s AND created_at BETWEEN %s AND %s',
+				'SELECT COUNT(*) FROM %i WHERE status IN (%s, %s) AND created_at BETWEEN %s AND %s',
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				$from . ' 00:00:00',
 				$to . ' 23:59:59'
 			)
@@ -1018,9 +1034,10 @@ final class DashboardStats {
 		// Revenue by day.
 		$revenue_rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DATE(created_at) AS day, COALESCE(SUM(amount), 0) AS total FROM %i WHERE status = %s AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded' GROUP BY DATE(created_at)",
+				"SELECT DATE(created_at) AS day, COALESCE(SUM(amount - amount_refunded), 0) AS total FROM %i WHERE status IN (%s, %s) AND gateway = %s AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND created_at BETWEEN %s AND %s AND status != 'refunded' GROUP BY DATE(created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				'stripe',
 				$from_datetime,
 				$to_datetime
@@ -1038,7 +1055,7 @@ final class DashboardStats {
 				 AND u.ID NOT IN (
 				     SELECT DISTINCT user_id
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND user_id > 0
 				 )
 				 GROUP BY DATE(u.user_registered)',
 				$wpdb->users,
@@ -1050,7 +1067,8 @@ final class DashboardStats {
 				$from_datetime,
 				$to_datetime,
 				$wpdb->prefix . 'ppaccess_transactions',
-				'succeeded'
+				'succeeded',
+				'partially_refunded'
 			),
 			ARRAY_A
 		);
@@ -1062,7 +1080,7 @@ final class DashboardStats {
 				 FROM (
 				     SELECT user_id, MIN(created_at) AS created_at
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
 				     GROUP BY user_id
 				 ) AS first_txn
 				 INNER JOIN %i u ON u.ID = first_txn.user_id
@@ -1074,6 +1092,7 @@ final class DashboardStats {
 				 GROUP BY DATE(first_txn.created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				$wpdb->users,
 				$wpdb->usermeta,
 				Subscriber::META_STATUS,
@@ -1096,7 +1115,7 @@ final class DashboardStats {
 				 FROM (
 				     SELECT user_id, MIN(created_at) AS created_at
 				     FROM %i
-				     WHERE status = %s AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
+				     WHERE status IN (%s, %s) AND amount > 0 AND gateway_txn_id IS NOT NULL AND gateway_txn_id != '' AND user_id > 0
 				     GROUP BY user_id
 				 ) AS first_txn
 				 INNER JOIN %i u ON u.ID = first_txn.user_id
@@ -1106,6 +1125,7 @@ final class DashboardStats {
 				 GROUP BY DATE(first_txn.created_at)",
 				$wpdb->prefix . 'ppaccess_transactions',
 				'succeeded',
+				'partially_refunded',
 				$wpdb->users,
 				$wpdb->usermeta,
 				Subscriber::META_STATUS,
@@ -1167,15 +1187,16 @@ final class DashboardStats {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT t.level_id, l.name, COUNT(*) AS conversions, COALESCE(SUM(t.amount), 0) AS revenue
+				'SELECT t.level_id, l.name, COUNT(*) AS conversions, COALESCE(SUM(t.amount - t.amount_refunded), 0) AS revenue
 				 FROM %i t
 				 LEFT JOIN %i l ON l.id = t.level_id
-				 WHERE t.status = %s AND t.level_id > 0 AND t.created_at BETWEEN %s AND %s
+				 WHERE t.status IN (%s, %s) AND t.level_id > 0 AND t.created_at BETWEEN %s AND %s
 				 GROUP BY t.level_id
 				 ORDER BY conversions DESC',
 				$wpdb->prefix . 'ppaccess_transactions',
 				$wpdb->prefix . 'ppaccess_levels',
 				'succeeded',
+				'partially_refunded',
 				$from . ' 00:00:00',
 				$to . ' 23:59:59'
 			),
@@ -1301,9 +1322,10 @@ final class DashboardStats {
 				$wpdb->prepare(
 					'SELECT metadata
 					 FROM %i
-					 WHERE status = %s AND amount > 0 AND created_at BETWEEN %s AND %s',
+					 WHERE status IN (%s, %s) AND amount > 0 AND created_at BETWEEN %s AND %s',
 					$wpdb->prefix . 'ppaccess_transactions',
 					'succeeded',
+					'partially_refunded',
 					$from_dt,
 					$to_dt
 				),
@@ -1358,9 +1380,10 @@ final class DashboardStats {
 				$wpdb->prepare(
 					'SELECT metadata
 					 FROM %i
-					 WHERE status = %s AND amount > 0 AND created_at >= %s',
+					 WHERE status IN (%s, %s) AND amount > 0 AND created_at >= %s',
 					$wpdb->prefix . 'ppaccess_transactions',
 					'succeeded',
+					'partially_refunded',
 					$from
 				),
 				ARRAY_A

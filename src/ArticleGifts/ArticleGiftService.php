@@ -134,6 +134,19 @@ final class ArticleGiftService {
 	}
 
 	/**
+	 * Whether a user can gift this particular post: their plan includes gifting
+	 * and the post is inside their level's gift scope.
+	 *
+	 * @param int $user_id User id.
+	 * @param int $post_id Post id.
+	 * @return bool
+	 */
+	public function can_gift_post( int $user_id, int $post_id ): bool {
+		$level = $this->gifting_level( $user_id );
+		return null !== $level && ArticleGiftScope::allows( $level, $post_id );
+	}
+
+	/**
 	 * The user's monthly allowance, used count, and what is left.
 	 *
 	 * Includes any admin adjustments: a bonus grant raises the allowance for the
@@ -317,6 +330,16 @@ final class ArticleGiftService {
 				'ppaccess_gift_invalid_post',
 				__( 'That article cannot be gifted.', 'paywallproject' ),
 				404
+			);
+		}
+
+		// Checked before the quota, so an article outside the scope never
+		// reports "no gifts left" and never costs one.
+		if ( ! ArticleGiftScope::allows( $level, (int) $post->ID ) ) {
+			throw new OperationException(
+				'ppaccess_gift_out_of_scope',
+				__( 'Your plan does not include gifting articles in this category.', 'paywallproject' ),
+				403
 			);
 		}
 

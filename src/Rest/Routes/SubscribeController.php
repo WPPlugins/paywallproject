@@ -118,6 +118,7 @@ final class SubscribeController extends RestController {
 						'shipping_postal_code' => $request->get_param( 'shipping_postal_code' ),
 						'shipping_country'     => $request->get_param( 'shipping_country' ),
 						'source_post_id'       => $this->source_post_id_from_request( $request ),
+						'return_url'           => $request->get_param( 'redirect_to' ),
 					)
 				)
 			);

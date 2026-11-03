@@ -9,12 +9,16 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\Pages;
 
+use PaywallProjectAccess\Admin\FormHandlers\SubscriptionActionHandler;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
 use PaywallProjectAccess\Database\DatabasePruner;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\ReadingHistoryRepository;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\SubscriptionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Support\AuditLog;
+use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -300,6 +304,8 @@ final class SubscriberDetailPage extends BasePage {
 			?>
 			<?php endif; ?>
 
+			<div class="ppaccess-detail-side" style="display:flex;flex-direction:column;gap:16px">
+			<?php $this->render_subscription_actions( $subscriber ); ?>
 			<div class="ppaccess-card ppaccess-status-history">
 				<h3 style="margin-top:0"><?php esc_html_e( 'Status history', 'paywallproject' ); ?></h3>
 				<?php if ( empty( $history ) ) : ?>
@@ -329,7 +335,10 @@ final class SubscriberDetailPage extends BasePage {
 					</ul>
 				<?php endif; ?>
 			</div>
+			</div>
 		</div>
+
+		<?php $this->render_audit_history( $user_id ); ?>
 
 		<div class="ppaccess-card" style="margin-top:16px">
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -351,7 +360,7 @@ final class SubscriberDetailPage extends BasePage {
 						<tr>
 							<td><?php echo esc_html( (string) $t['created_at'] ); ?></td>
 								<td><?php echo esc_html( $currency_formatter->format( (float) $t['amount'], (string) $t['currency'] ) . ' ' . (string) $t['currency'] ); ?></td>
-							<td><span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( (string) $t['status'] ); ?>"><?php echo esc_html( (string) $t['status'] ); ?></span></td>
+							<td><span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( (string) $t['status'] ); ?>"><?php echo esc_html( 'partially_refunded' === $t['status'] ? __( 'Partially refunded', 'paywallproject' ) : (string) $t['status'] ); ?></span></td>
 							<td><code style="font-size:11px"><?php $ref = $t['gateway_txn_id'] ? $t['gateway_txn_id'] : ( $t['gateway_session_id'] ? $t['gateway_session_id'] : '' ); ?>
 								<?php echo esc_html( (string) $ref ); ?></code></td>
 						</tr>
@@ -373,6 +382,139 @@ final class SubscriberDetailPage extends BasePage {
 			<p style="font-size:13px;color:#1f2937;margin:0"><?php echo esc_html( $phone ); ?></p>
 		</div>
 		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Render the Cancel at period end, Cancel now, and Resume buttons that
+	 * apply to the subscriber's status.
+	 *
+	 * @param Subscriber $subscriber Subscriber.
+	 * @return void
+	 */
+	private function render_subscription_actions( Subscriber $subscriber ): void {
+		if ( ! current_user_can( Capabilities::MANAGE_SUBSCRIPTIONS ) ) {
+			return;
+		}
+		if ( $this->container->get( SubscriptionService::class )->is_external_subscription( $subscriber ) ) {
+			?>
+			<div class="ppaccess-card ppaccess-subscription-actions">
+				<h3 style="margin-top:0"><?php esc_html_e( 'Subscription', 'paywallproject' ); ?></h3>
+				<p class="description" style="margin:0"><?php esc_html_e( 'This subscription is managed in WooCommerce. Change it in WooCommerce.', 'paywallproject' ); ?></p>
+			</div>
+			<?php
+			return;
+		}
+		$status  = $subscriber->status();
+		$billing = in_array( $status, array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PAST_DUE ), true );
+		$pending = Subscriber::STATUS_PENDING_CANCEL === $status;
+		$ops     = array();
+		if ( $pending && '' !== $subscriber->subscription_id() ) {
+			$ops[ SubscriptionActionHandler::RESUME ] = __( 'Resume', 'paywallproject' );
+		}
+		if ( $billing ) {
+			$ops[ SubscriptionActionHandler::CANCEL_PERIOD_END ] = __( 'Cancel at period end', 'paywallproject' );
+		}
+		if ( $billing || $pending ) {
+			$ops[ SubscriptionActionHandler::CANCEL_NOW ] = __( 'Cancel now', 'paywallproject' );
+		}
+		if ( array() === $ops ) {
+			return;
+		}
+		?>
+		<div class="ppaccess-card ppaccess-subscription-actions">
+			<h3 style="margin-top:0"><?php esc_html_e( 'Subscription', 'paywallproject' ); ?></h3>
+			<?php if ( $pending ) : ?>
+				<p class="description" style="margin-top:0">
+					<?php
+					echo $subscriber->expires_at()
+						/* translators: %s: date the subscription ends. */
+						? esc_html( sprintf( __( 'Set to cancel at the end of the paid period, on %s.', 'paywallproject' ), wp_date( 'Y-m-d', $subscriber->expires_at() ) ) )
+						: esc_html__( 'Set to cancel at the end of the paid period.', 'paywallproject' );
+					?>
+				</p>
+			<?php endif; ?>
+			<div style="display:flex;gap:8px;flex-wrap:wrap">
+				<?php foreach ( $ops as $op => $label ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0">
+						<?php wp_nonce_field( SubscriptionActionHandler::nonce_action( $subscriber->id() ) ); ?>
+						<input type="hidden" name="action" value="ppaccess_subscription_action">
+						<input type="hidden" name="user_id" value="<?php echo (int) $subscriber->id(); ?>">
+						<input type="hidden" name="op" value="<?php echo esc_attr( $op ); ?>">
+						<button type="submit" class="button"<?php echo SubscriptionActionHandler::CANCEL_NOW === $op ? ' data-ppaccess-confirm="' . esc_attr__( 'Cancel this subscription now? Access and billing end at once, in Stripe and here.', 'paywallproject' ) . '"' : ''; ?>><?php echo esc_html( $label ); ?></button>
+					</form>
+				<?php endforeach; ?>
+			</div>
+			<?php
+			\PaywallProjectAccess\Support\InlineAssets::script(
+				<<<'PPACCESS_JS'
+			document.querySelectorAll( '[data-ppaccess-confirm]' ).forEach( function ( button ) {
+				button.closest( 'form' ).addEventListener( 'submit', function ( e ) {
+					if ( ! window.confirm( button.getAttribute( 'data-ppaccess-confirm' ) ) ) {
+						e.preventDefault();
+					}
+				} );
+			} );
+			PPACCESS_JS
+			);
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the subscriber's audit rows.
+	 *
+	 * @param int $user_id Subscriber user id.
+	 * @return void
+	 */
+	private function render_audit_history( int $user_id ): void {
+		$rows = $this->container->get( AuditLog::class )->for_target( 'subscriber', (string) $user_id, 20 );
+		cache_users( array_unique( array_filter( array_map( static fn( array $row ): int => (int) $row['actor_user_id'], $rows ) ) ) );
+		?>
+		<div class="ppaccess-card ppaccess-audit-history" style="margin-top:16px">
+			<h3 style="margin-top:0"><?php esc_html_e( 'History', 'paywallproject' ); ?></h3>
+			<?php if ( array() === $rows ) : ?>
+				<p class="description"><?php esc_html_e( 'No staff or account actions recorded yet.', 'paywallproject' ); ?></p>
+			<?php else : ?>
+				<table class="wp-list-table widefat striped">
+					<thead><tr>
+						<th><?php esc_html_e( 'Date', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Action', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'By', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Via', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Result', 'paywallproject' ); ?></th>
+					</tr></thead>
+					<tbody>
+					<?php foreach ( $rows as $row ) : ?>
+						<?php
+						$input = json_decode( (string) $row['input_json'], true );
+						$actor = (int) $row['actor_user_id'] > 0 ? get_userdata( (int) $row['actor_user_id'] ) : false;
+						if ( is_array( $input ) && isset( $input['at_period_end'] ) ) {
+							$action = $input['at_period_end'] ? __( 'Cancel at period end', 'paywallproject' ) : __( 'Cancel now', 'paywallproject' );
+						} elseif ( str_contains( (string) $row['operation'], 'resume' ) ) {
+							$action = __( 'Resume', 'paywallproject' );
+						} else {
+							$action = (string) $row['operation'];
+						}
+						?>
+						<tr>
+							<td><?php echo esc_html( (string) wp_date( 'Y-m-d H:i', (int) strtotime( $row['created_at'] . ' UTC' ) ) ); ?></td>
+							<td><?php echo esc_html( $action ); ?></td>
+							<td><?php echo esc_html( $actor ? $actor->display_name : __( 'System', 'paywallproject' ) ); ?></td>
+							<td><?php echo esc_html( (string) $row['channel'] ); ?></td>
+							<td>
+								<span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( (string) $row['result'] ); ?>"><?php echo esc_html( (string) $row['result'] ); ?></span>
+								<?php if ( ! empty( $row['error'] ) ) : ?>
+									<div style="font-size:12px;color:#6b7280;margin-top:4px"><?php echo esc_html( (string) $row['error'] ); ?></div>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
 		<?php
 	}
 

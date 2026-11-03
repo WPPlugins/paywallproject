@@ -9,8 +9,8 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin;
 
+use PaywallProjectAccess\Restrictions\ContentAccessService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
-use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -28,6 +28,13 @@ final class VisibilityMetabox {
 	private readonly LevelRepository $levels;
 
 	/**
+	 * Writes the saved settings.
+	 *
+	 * @var ContentAccessService
+	 */
+	private readonly ContentAccessService $access;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LevelRepository|null $levels Optional level repository; defaults to a new instance.
@@ -35,6 +42,7 @@ final class VisibilityMetabox {
 	public function __construct( ?LevelRepository $levels = null ) {
 		// Will be injected via container in practice.
 		$this->levels = $levels ?? new LevelRepository();
+		$this->access = new ContentAccessService( $this->levels );
 	}
 
 	/**
@@ -53,8 +61,7 @@ final class VisibilityMetabox {
 	 * @return void
 	 */
 	public function add(): void {
-		$post_types = (array) apply_filters( 'ppaccess_visibility_metabox_post_types', array( 'post', 'page' ) );
-		foreach ( $post_types as $type ) {
+		foreach ( ContentAccessService::post_types() as $type ) {
 			add_meta_box(
 				'ppaccess-visibility',
 				__( 'Paywall visibility', 'paywallproject' ),
@@ -218,45 +225,25 @@ final class VisibilityMetabox {
 	 * @return void
 	 */
 	public function save( int $post_id, \WP_Post $post ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP callback signature.
-		if ( ! current_user_can( 'edit_post', $post_id ) && ! current_user_can( Capabilities::MANAGE ) ) {
+		if ( ! ContentAccessService::can_edit( $post_id ) ) {
 			return;
 		}
 		if ( ! isset( $_POST['ppaccess_visibility_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( (string) $_POST['ppaccess_visibility_nonce'] ) ), 'ppaccess_visibility' ) ) {
 			return;
 		}
-		$value = isset( $_POST['ppaccess_visibility'] ) ? sanitize_key( wp_unslash( (string) $_POST['ppaccess_visibility'] ) ) : '';
-		if ( in_array( $value, array( 'always_free', 'always_require', 'require_specific_levels' ), true ) ) {
-			update_post_meta( $post_id, '_ppaccess_visibility', $value );
-		} else {
-			delete_post_meta( $post_id, '_ppaccess_visibility' );
-		}
-
-		// Save allowed levels.
-		if ( 'require_specific_levels' === $value && isset( $_POST['ppaccess_allowed_levels'] ) ) {
-			$levels = array_map( 'absint', (array) wp_unslash( $_POST['ppaccess_allowed_levels'] ) );
-			update_post_meta( $post_id, '_ppaccess_allowed_levels', array_filter( $levels ) );
-		} else {
-			delete_post_meta( $post_id, '_ppaccess_allowed_levels' );
-		}
+		$value  = isset( $_POST['ppaccess_visibility'] ) ? sanitize_key( wp_unslash( (string) $_POST['ppaccess_visibility'] ) ) : '';
+		$levels = isset( $_POST['ppaccess_allowed_levels'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ppaccess_allowed_levels'] ) ) : null;
+		$this->access->set_visibility( $post_id, $value, $levels );
 
 		// Save the free sign-up opt-out, but only when the editor was actually
 		// shown it. The control is left out entirely where the offer could not
 		// appear, and an absent checkbox must not be read as "unticked" — that
 		// would quietly discard the choice on the next save.
 		if ( ! empty( $_POST['ppaccess_free_signup_option_present'] ) ) {
-			if ( ! empty( $_POST['ppaccess_no_free_registration'] ) ) {
-				update_post_meta( $post_id, '_ppaccess_no_free_registration', 1 );
-			} else {
-				delete_post_meta( $post_id, '_ppaccess_no_free_registration' );
-			}
+			$this->access->set_free_signup_opt_out( $post_id, ! empty( $_POST['ppaccess_no_free_registration'] ) );
 		}
 
-		// Save lead-in word-count override.
 		$lead_in = isset( $_POST['ppaccess_lead_in_words'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['ppaccess_lead_in_words'] ) ) : '';
-		if ( '' !== $lead_in ) {
-			update_post_meta( $post_id, '_ppaccess_lead_in_words', max( 0, (int) $lead_in ) );
-		} else {
-			delete_post_meta( $post_id, '_ppaccess_lead_in_words' );
-		}
+		$this->access->set_lead_in_words( $post_id, '' === $lead_in ? null : (int) $lead_in );
 	}
 }

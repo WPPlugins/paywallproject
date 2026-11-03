@@ -58,19 +58,19 @@ final class ShippingSurchargeService {
 	 * Get or create a recurring Stripe price for just the surcharge amount.
 	 *
 	 * Added as a second subscription item alongside the base price so the
-	 * surcharge shows as a separate line item on the invoice. Upgrades and
-	 * downgrades only update items[0] (base price), leaving this item in place,
-	 * which is correct — the surcharge continues while the customer's postal
-	 * code is still out-of-area.
+	 * surcharge shows as a separate line item on the invoice. A genuine plan
+	 * change drops this item (update_subscription_items() with an empty
+	 * surcharge), and the plan-change preview mirrors that.
 	 *
 	 * Cached in wp_options keyed on level_id + surcharge_amount_cents so the
 	 * cache self-invalidates when the surcharge amount is changed in admin.
 	 *
-	 * @param Level $level Level being purchased.
+	 * @param Level       $level           Level being purchased.
+	 * @param string|null $idempotency_key Stripe idempotency key for the price it creates.
 	 * @return string Stripe price ID for the surcharge.
 	 * @throws OperationException When the Stripe price cannot be created.
 	 */
-	public function surcharge_stripe_price_id( Level $level ): string {
+	public function surcharge_stripe_price_id( Level $level, ?string $idempotency_key = null ): string {
 		// Key includes product ID so the cache self-invalidates when the Stripe
 		// product is replaced (e.g. after archiving and re-saving the level), and
 		// the billing interval so it self-invalidates when the level's interval
@@ -100,7 +100,8 @@ final class ShippingSurchargeService {
 				'nickname'                  => 'Shipping surcharge',
 				'metadata[level_id]'        => $level->id,
 				'metadata[type]'            => 'shipping_surcharge',
-			)
+			),
+			$idempotency_key
 		);
 
 		if ( empty( $price['id'] ) ) {

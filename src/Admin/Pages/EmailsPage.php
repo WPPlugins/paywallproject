@@ -65,6 +65,9 @@ final class EmailsPage extends BasePage {
 		'gift_purchaser'              => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_link}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}' ),
 		'admin_gift_subscription'     => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}', '{stripe_payment_intent_id}' ),
 		'renewal_reminder'            => array( '{renewal_amount}', '{manage_url}', '{days_remaining}' ),
+		'checkout_resume'             => array( '{resume_link}', '{link_expires}' ),
+		'abandoned_checkout'          => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
+		'abandoned_checkout_second'   => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
 		'payment_failed'              => array( '{update_card_url}', '{retry_date}' ),
 		'cancellation'                => array( '{end_date}' ),
 		'admin_new_subscriber'        => array( '{subscriber_url}' ),
@@ -83,6 +86,7 @@ final class EmailsPage extends BasePage {
 	private function template_groups(): array {
 		return array(
 			__( 'Subscriber emails', 'paywallproject' )   => array( 'new_subscriber', 'renewal_reminder', 'payment_failed', 'cancellation', 'double_opt_in', 'otp_code' ),
+			__( 'Checkout recovery', 'paywallproject' )   => array( 'checkout_resume', 'abandoned_checkout', 'abandoned_checkout_second' ),
 			__( 'Admin notifications', 'paywallproject' ) => array( 'admin_new_subscriber', 'admin_payment_succeeded', 'admin_subscription_canceled', 'admin_subscription_expired', 'admin_gift_subscription' ),
 			__( 'Gift emails', 'paywallproject' )         => array( 'gift_subscription', 'gift_recipient', 'gift_purchaser' ),
 			__( 'Group accounts', 'paywallproject' )      => array( 'group_invitation', 'group_removal' ),
@@ -181,6 +185,12 @@ final class EmailsPage extends BasePage {
 			'payment_date'             => wp_date( get_option( 'date_format' ), time() ),
 			'transaction_ref'          => 'ch_sample123',
 			'gateway'                  => 'stripe',
+			'resume_link'              => $site_url . '/?ppaccess_resume=sample',
+			'link_expires'             => __( '1 hour', 'paywallproject' ),
+			'coupon_code'              => 'WELCOME10',
+			'coupon_line'              => __( 'Use code WELCOME10 for a discount. It’s already applied when you use the link above.', 'paywallproject' ),
+			'unsubscribe_link'         => $site_url . '/?ppaccess_unsubscribe=sample',
+			'business_address'         => nl2br( esc_html( "The Daily Example\n123 Main St\nSpringfield, IL 62701" ) ),
 		);
 		$sample_vars      = array();
 		foreach ( $sample_send_vars as $tag => $value ) {
@@ -229,11 +239,14 @@ final class EmailsPage extends BasePage {
 								),
 								admin_url( 'admin.php' )
 							);
+							$about = EmailService::description( $tpl_key );
 							printf(
-								'<option value="%1$s" %2$s>%3$s</option>',
+								'<option value="%1$s" title="%4$s" %2$s>%3$s</option>',
 								esc_url( $url ),
 								selected( $tpl_key, $key, false ),
-								esc_html( (string) EmailService::TEMPLATES[ $tpl_key ] )
+								esc_html( (string) EmailService::TEMPLATES[ $tpl_key ] ),
+								/* translators: 1: who gets the email, 2: when it is sent. */
+								esc_attr( sprintf( __( 'Who gets this: %1$s When: %2$s', 'paywallproject' ), $about['who'], $about['when'] ) )
 							);
 						};
 						$grouped       = array();
@@ -305,7 +318,12 @@ final class EmailsPage extends BasePage {
 			<div class="ppaccess-emails-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start">
 				<div>
 					<div class="ppaccess-card" style="padding:20px;margin-bottom:16px">
-						<h3 style="margin:0 0 14px 0;font-size:15px;font-weight:600;color:#1f2937"><?php echo esc_html( $label ); ?></h3>
+						<h3 style="margin:0 0 6px 0;font-size:15px;font-weight:600;color:#1f2937"><?php echo esc_html( $label ); ?></h3>
+						<?php $about = EmailService::description( $key ); ?>
+						<div class="ppaccess-email-audience" style="margin:0 0 14px 0;font-size:13px;line-height:1.5;color:#4b5563">
+							<p style="margin:0"><strong><?php esc_html_e( 'Who gets this:', 'paywallproject' ); ?></strong> <?php echo esc_html( $about['who'] ); ?></p>
+							<p style="margin:0"><strong><?php esc_html_e( 'When:', 'paywallproject' ); ?></strong> <?php echo esc_html( $about['when'] ); ?></p>
+						</div>
 
 					<?php if ( $level_id > 0 && $active_level ) : ?>
 						<?php $banner_level = '<strong>' . esc_html( $active_level->name ) . '</strong>'; ?>
@@ -412,6 +430,23 @@ final class EmailsPage extends BasePage {
 								<div>
 									<input id="renewal_reminder_days" name="renewal_reminder_days" type="text" class="regular-text" value="<?php echo esc_attr( implode( ', ', $reminder_days ) ); ?>" placeholder="30, 14, 1">
 									<p class="description"><?php esc_html_e( 'Comma-separated days before a non-recurring subscription expires — one reminder per day, e.g. "30, 14, 1". Blank disables reminders. Recurring (auto-renewing) plans never receive these. Use {days_remaining} in the body to show the countdown.', 'paywallproject' ); ?></p>
+								</div>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( in_array( $key, array( 'abandoned_checkout', 'abandoned_checkout_second' ), true ) ) : ?>
+							<div class="ppaccess-form-row">
+								<label><?php esc_html_e( 'When it sends', 'paywallproject' ); ?></label>
+								<div>
+									<p class="description" style="margin-top:0">
+										<?php
+										printf(
+											/* translators: %s: link to the Abandoned checkout settings tab. */
+											esc_html__( 'Timing, the number of reminders and the coupon for each reminder are on the %s settings tab. {coupon_line} is a whole sentence, and it and {coupon_code} are empty when this reminder carries no coupon, so write the offer with {coupon_line}. If this body leaves out {unsubscribe_link} or {business_address}, they are added at the bottom automatically.', 'paywallproject' ),
+											'<a href="' . esc_url( admin_url( 'admin.php?page=ppaccess-settings&tab=abandoned-checkout' ) ) . '">' . esc_html__( 'Abandoned checkout', 'paywallproject' ) . '</a>'
+										);
+										?>
+									</p>
 								</div>
 							</div>
 						<?php endif; ?>

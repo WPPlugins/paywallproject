@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Domain;
 
+use PaywallProjectAccess\ArticleGifts\ArticleGiftScope;
 use PaywallProjectAccess\Subscriptions\FormFields;
 
 /**
@@ -66,6 +67,8 @@ final class Level {
 	 * @param string      $updated_at Updated date.
 	 * @param array       $free_email_domains Email domains this level is free to, for new accounts only.
 	 * @param string      $domain_notice What the sign-up form says about who this level is for; blank uses the default wording.
+	 * @param string      $article_gifts_scope Which articles can be gifted: all, only (these categories), or except (these categories).
+	 * @param array       $article_gifts_terms Category term ids the gift scope names.
 	 */
 	public function __construct(
 		public int $id,
@@ -115,6 +118,8 @@ final class Level {
 		// positional construction of a Level keeps working.
 		public array $free_email_domains = array(),
 		public string $domain_notice = '',
+		public string $article_gifts_scope = 'all',
+		public array $article_gifts_terms = array(),
 	) {}
 
 	/**
@@ -170,6 +175,8 @@ final class Level {
 			updated_at: (string) ( $row['updated_at'] ?? '' ),
 			free_email_domains: self::decode_array( $row['free_email_domains'] ?? null, array() ),
 			domain_notice: (string) ( $row['domain_notice'] ?? '' ),
+			article_gifts_scope: ArticleGiftScope::sanitize_scope( $row['article_gifts_scope'] ?? ArticleGiftScope::ALL ),
+			article_gifts_terms: array_values( array_filter( array_map( 'intval', self::decode_array( $row['article_gifts_terms'] ?? null, array() ) ) ) ),
 		);
 	}
 
@@ -249,6 +256,8 @@ final class Level {
 			'group_seats'            => $this->group_seats,
 			'article_gifts'          => $this->article_gifts,
 			'article_gifts_quota'    => $this->article_gifts_quota,
+			'article_gifts_scope'    => $this->article_gifts_scope,
+			'article_gifts_terms'    => $this->article_gifts_terms,
 			'surcharge_enabled'      => $this->surcharge_enabled,
 			'surcharge_amount_cents' => $this->surcharge_amount_cents,
 			'surcharge_postal_codes' => $this->surcharge_postal_codes,

@@ -23,12 +23,10 @@ if ( is_readable( $autoload ) ) {
 	require_once __DIR__ . '/src/Database/TableRegistry.php';
 	require_once __DIR__ . '/src/Gateways/Stripe/PlatformConnection.php';
 	require_once __DIR__ . '/src/Gateways/Stripe/ConnectService.php';
+	require_once __DIR__ . '/src/Support/Capabilities.php';
 }
 
-$admin_role = get_role( 'administrator' );
-if ( $admin_role ) {
-	$admin_role->remove_cap( 'manage_ppaccess' );
-}
+\PaywallProjectAccess\Support\Capabilities::remove_all();
 
 // Revoke each hub credential before removing its local record. If the hub is
 // unavailable, keep that record so a reinstall or support intervention can
@@ -50,6 +48,8 @@ if ( empty( get_option( 'ppaccess_stripe_platform_connection', array() ) ) ) {
 delete_transient( 'ppaccess_connect_rate_checked' );
 delete_transient( 'ppaccess_connect_quoted_rate' );
 
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'ppaccess_mcp_write_' ) . '%' ) );
+
 $drop_tables = get_option( 'ppaccess_drop_tables_on_uninstall', false );
 if ( $drop_tables ) {
 	foreach ( \PaywallProjectAccess\Database\TableRegistry::names() as $table ) {
@@ -57,5 +57,6 @@ if ( $drop_tables ) {
 	}
 	delete_option( 'ppaccess_settings' );
 	delete_option( 'ppaccess_db_version' );
+	delete_option( 'ppaccess_db_migrating' );
 	delete_option( 'ppaccess_drop_tables_on_uninstall' );
 }

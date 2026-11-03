@@ -9,8 +9,10 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
-use PaywallProjectAccess\Subscriptions\CouponRepository;
+use PaywallProjectAccess\Subscriptions\CouponService;
+use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\OperationException;
 
 /**
  * Delete coupon handler.
@@ -38,7 +40,11 @@ final class DeleteCouponHandler extends FormHandler {
 		check_admin_referer( 'ppaccess_delete_coupon' );
 		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
 		if ( $id ) {
-			$this->container->get( CouponRepository::class )->delete( $id );
+			try {
+				$this->container->get( CouponService::class )->delete( $id, ActorContext::admin( get_current_user_id(), 'delete_coupon' ) );
+			} catch ( OperationException $e ) {
+				$this->redirect_with_notice( 'ppaccess-coupons', $e->getMessage(), 'error' );
+			}
 		}
 		$this->redirect_with_notice( 'ppaccess-coupons', __( 'Coupon deleted.', 'paywallproject' ) );
 	}

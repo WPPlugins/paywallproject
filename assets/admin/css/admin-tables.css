@@ -18,6 +18,7 @@
 .ppaccess-admin .ppaccess-status-pending { background: #fef3c7; color: #92400e; }
 .ppaccess-admin .ppaccess-status-failed { background: #fee2e2; color: #991b1b; }
 .ppaccess-admin .ppaccess-status-refunded { background: #f3f4f6; color: #4b5563; }
+.ppaccess-admin .ppaccess-status-partially_refunded { background: #fef3c7; color: #92400e; }
 
 /* Transaction detail page */
 .ppaccess-admin .ppaccess-txn-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }

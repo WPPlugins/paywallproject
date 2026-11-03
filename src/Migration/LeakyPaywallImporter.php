@@ -16,6 +16,7 @@ use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Groups\GroupService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\PaymentHistory;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
 use PaywallProjectAccess\Support\Settings;
 use WP_Post;
@@ -339,6 +340,7 @@ final class LeakyPaywallImporter {
 				$plan = '';
 			}
 
+			PaymentHistory::mark_outside_checkout( $user_id, 'leaky_paywall' );
 			update_user_meta( $user_id, Subscriber::META_LEVEL_ID, (int) $new_level_id );
 			update_user_meta( $user_id, Subscriber::META_STATUS, $status );
 			update_user_meta( $user_id, Subscriber::META_EXPIRES, $expires );

@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess;
 
+use PaywallProjectAccess\Abilities\AbilitiesModule;
 use PaywallProjectAccess\Admin\AdminMenu;
 use PaywallProjectAccess\AiShield\AiShield;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
@@ -33,6 +34,14 @@ use PaywallProjectAccess\Insights\DashboardStats;
 use PaywallProjectAccess\Insights\ReadingHistoryPrivacy;
 use PaywallProjectAccess\Insights\ReadingHistoryRepository;
 use PaywallProjectAccess\Insights\SubscriberActivity;
+use PaywallProjectAccess\EEdition\AccessPage as EEditionAccessPage;
+use PaywallProjectAccess\EEdition\EEditionIntegration;
+use PaywallProjectAccess\EEdition\FileAccessPolicy as EEditionPolicy;
+use PaywallProjectAccess\EEdition\FileEndpoint;
+use PaywallProjectAccess\EEdition\MediaControl as EEditionMediaControl;
+use PaywallProjectAccess\EEdition\Migrator as EEditionMigrator;
+use PaywallProjectAccess\EEdition\PrivateStorage as EEditionStorage;
+use PaywallProjectAccess\EEdition\ProtectedFiles as EEditionFiles;
 use PaywallProjectAccess\Groups\GroupRepository;
 use PaywallProjectAccess\Groups\GroupBackfill;
 use PaywallProjectAccess\Groups\GroupService;
@@ -52,6 +61,7 @@ use PaywallProjectAccess\Registration\Redirects;
 use PaywallProjectAccess\Registration\Captcha;
 use PaywallProjectAccess\Database\DatabasePruner;
 use PaywallProjectAccess\Restrictions\CommentGate;
+use PaywallProjectAccess\Restrictions\ContentAccessService;
 use PaywallProjectAccess\Restrictions\IpBlocker;
 use PaywallProjectAccess\Restrictions\IpExceptionRepository;
 use PaywallProjectAccess\Restrictions\IpLogPruner;
@@ -65,15 +75,32 @@ use PaywallProjectAccess\Subscriptions\Gifts;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\ExpirationCron;
 use PaywallProjectAccess\Subscriptions\RenewalReminder;
+use PaywallProjectAccess\Subscriptions\CheckoutResume;
+use PaywallProjectAccess\Subscriptions\AbandonedCheckouts;
+use PaywallProjectAccess\Subscriptions\AbandonedCheckoutRepository;
+use PaywallProjectAccess\Subscriptions\CheckoutLeadRepository;
+use PaywallProjectAccess\Subscriptions\CheckoutLeads;
+use PaywallProjectAccess\Subscriptions\PaymentHistory;
+use PaywallProjectAccess\Emails\EmailUnsubscribes;
 use PaywallProjectAccess\Subscriptions\ShippingSurchargeService;
 use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
+use PaywallProjectAccess\Subscriptions\QuoteStore;
+use PaywallProjectAccess\Subscriptions\RefundService;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Subscriptions\SubscriberAdminService;
+use PaywallProjectAccess\Subscriptions\ReconcileService;
+use PaywallProjectAccess\Subscriptions\StripeStatusReconciler;
+use PaywallProjectAccess\Subscriptions\SupportActionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Subscriptions\LevelService;
+use PaywallProjectAccess\Subscriptions\CouponService;
+use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\Cron;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Logger;
 use PaywallProjectAccess\Support\Settings;
+use PaywallProjectAccess\Support\SettingsService;
 
 /**
  * Main plugin class. Bootstraps services and wires WordPress hooks.
@@ -161,7 +188,7 @@ final class Plugin {
 		$c->factory( Capabilities::class, static fn() => new Capabilities() );
 		$c->factory( Cron::class, static fn() => new Cron() );
 		$c->factory( DbSchema::class, static fn() => new DbSchema() );
-		$c->factory( Migrator::class, static fn( Container $cc ) => new Migrator( $cc->get( DbSchema::class ) ) );
+		$c->factory( Migrator::class, static fn( Container $cc ) => new Migrator( $cc->get( DbSchema::class ), $cc->get( Capabilities::class ) ) );
 		$c->factory( LevelRepository::class, static fn() => new LevelRepository() );
 		$c->factory(
 			\PaywallProjectAccess\Setup\SetupStatus::class,
@@ -175,15 +202,29 @@ final class Plugin {
 		$c->factory( IpExceptionRepository::class, static fn() => new IpExceptionRepository() );
 		$c->factory( LeakyPaywallImporter::class, static fn( Container $cc ) => new LeakyPaywallImporter( $cc->get( LevelRepository::class ), $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( GroupService::class ) ) );
 		$c->factory( StripeGateway::class, static fn( Container $cc ) => new StripeGateway( $cc->get( Settings::class ) ) );
+		$c->factory( AuditLog::class, static fn() => new AuditLog() );
+		$c->factory( QuoteStore::class, static fn() => new QuoteStore() );
+		$c->factory(
+			RefundService::class,
+			static fn( Container $cc ) => new RefundService(
+				$cc->get( StripeGateway::class ),
+				$cc->get( TransactionRepository::class ),
+				$cc->get( QuoteStore::class ),
+				$cc->get( AuditLog::class )
+			)
+		);
 		$c->factory(
 			SubscriptionService::class,
 			static fn( Container $cc ) => new SubscriptionService(
 				$cc->get( LevelRepository::class ),
 				$cc->get( StripeGateway::class ),
 				$cc->get( TransactionRepository::class ),
-				$cc->get( CouponRepository::class )
+				$cc->get( CouponRepository::class ),
+				$cc->get( AuditLog::class ),
+				$cc->get( QuoteStore::class )
 			)
 		);
+		$c->factory( SubscriberAdminService::class, static fn( Container $cc ) => new SubscriberAdminService( $cc->get( SubscriptionService::class ), $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ), $cc->get( QuoteStore::class ) ) );
 		$c->factory(
 			ShippingSurchargeService::class,
 			static fn( Container $cc ) => new ShippingSurchargeService(
@@ -199,9 +240,47 @@ final class Plugin {
 				$cc->get( TransactionRepository::class ),
 				$cc->get( AnalyticsEvents::class ),
 				$cc->get( Settings::class ),
-				$cc->get( ShippingSurchargeService::class )
+				$cc->get( ShippingSurchargeService::class ),
+				$cc->get( CheckoutResume::class )
 			)
 		);
+		$c->factory( AbandonedCheckoutRepository::class, static fn() => new AbandonedCheckoutRepository() );
+		$c->factory( EmailUnsubscribes::class, static fn() => new EmailUnsubscribes() );
+		$c->factory(
+			AbandonedCheckouts::class,
+			static fn( Container $cc ) => new AbandonedCheckouts(
+				$cc->get( AbandonedCheckoutRepository::class ),
+				$cc->get( EmailUnsubscribes::class ),
+				$cc->get( EmailService::class ),
+				$cc->get( CheckoutResume::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( CouponRepository::class ),
+				$cc->get( SubscriptionService::class ),
+				$cc->get( TransactionRepository::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( Settings::class ),
+				$cc->get( Cron::class ),
+				$cc->get( CurrencyFormatter::class ),
+				$cc->get( Logger::class ),
+				new PaymentHistory()
+			)
+		);
+		$c->factory( CheckoutLeadRepository::class, static fn() => new CheckoutLeadRepository() );
+		$c->factory(
+			CheckoutLeads::class,
+			static fn( Container $cc ) => new CheckoutLeads(
+				$cc->get( CheckoutLeadRepository::class ),
+				$cc->get( AbandonedCheckouts::class ),
+				$cc->get( AbandonedCheckoutRepository::class ),
+				$cc->get( EmailUnsubscribes::class ),
+				$cc->get( LevelRepository::class ),
+				$cc->get( EmailService::class ),
+				$cc->get( Settings::class ),
+				$cc->get( Cron::class ),
+				new PaymentHistory()
+			)
+		);
+		$c->factory( CheckoutResume::class, static fn( Container $cc ) => new CheckoutResume( $cc->get( EmailService::class ), $cc->get( TransactionRepository::class ) ) );
 		$c->factory( EmailService::class, static fn( Container $cc ) => new EmailService( $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
 		$c->factory(
 			Gifts::class,
@@ -239,6 +318,23 @@ final class Plugin {
 		$c->factory( NewsletterGlueBackfill::class, static fn( Container $cc ) => new NewsletterGlueBackfill( $cc->get( NewsletterGlueSync::class ), $cc->get( NewsletterGlueQueue::class ) ) );
 		$c->factory( NewsletterPreferences::class, static fn( Container $cc ) => new NewsletterPreferences( $cc->get( NgEspClient::class ), $cc->get( Settings::class ) ) );
 		$c->factory( NewsletterPreferencesCard::class, static fn( Container $cc ) => new NewsletterPreferencesCard( $cc->get( NewsletterPreferences::class ) ) );
+		$c->factory( EEditionStorage::class, static fn() => new EEditionStorage() );
+		$c->factory( EEditionFiles::class, static fn( Container $cc ) => new EEditionFiles( $cc->get( EEditionStorage::class ) ) );
+		$c->factory( EEditionPolicy::class, static fn( Container $cc ) => new EEditionPolicy( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( EEditionMigrator::class, static fn( Container $cc ) => new EEditionMigrator( $cc->get( EEditionFiles::class ), $cc->get( AuditLog::class ) ) );
+		$c->factory( EEditionMediaControl::class, static fn( Container $cc ) => new EEditionMediaControl( $cc->get( Settings::class ), $cc->get( EEditionFiles::class ), $cc->get( EEditionMigrator::class ) ) );
+		$c->factory(
+			EEditionIntegration::class,
+			static fn( Container $cc ) => new EEditionIntegration(
+				$cc->get( Settings::class ),
+				$cc->get( EEditionFiles::class ),
+				$cc->get( EEditionPolicy::class ),
+				new FileEndpoint( $cc->get( EEditionFiles::class ), $cc->get( EEditionPolicy::class ), new EEditionAccessPage( $cc->get( PaywallCardDataBuilder::class ), $cc->get( EEditionFiles::class ), $cc->get( Settings::class ) ) ),
+				$cc->get( EEditionMigrator::class ),
+				$cc->get( RestrictionEngine::class ),
+				$cc->get( Logger::class )
+			)
+		);
 		$c->factory( NewsletterGlueIntegration::class, static fn( Container $cc ) => new NewsletterGlueIntegration( $cc->get( NewsletterGlueQueue::class ), $cc->get( NewsletterGlueBackfill::class ), $cc->get( NewsletterPreferencesCard::class ), $cc->get( NewsletterPreferences::class ) ) );
 		$c->factory( PaywallCardDataBuilder::class, static fn( Container $cc ) => new PaywallCardDataBuilder( $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( ArticleGiftRepository::class, static fn() => new ArticleGiftRepository() );
@@ -270,10 +366,12 @@ final class Plugin {
 		$c->factory( WelcomeEmail::class, static fn( Container $cc ) => new WelcomeEmail( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( AdminNotifications::class, static fn( Container $cc ) => new AdminNotifications( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( CurrencyFormatter::class ) ) );
 		$c->factory( GroupRepository::class, static fn() => new GroupRepository() );
-		$c->factory( GroupService::class, static fn( Container $cc ) => new GroupService( $cc->get( GroupRepository::class ), $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( SubscriptionService::class ) ) );
+		$c->factory( GroupService::class, static fn( Container $cc ) => new GroupService( $cc->get( GroupRepository::class ), $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( SubscriptionService::class ), $cc->get( AuditLog::class ), $cc->get( StripeGateway::class ) ) );
 		$c->factory( GroupBackfill::class, static fn( Container $cc ) => new GroupBackfill( $cc->get( GroupService::class ), $cc->get( LevelRepository::class ) ) );
 		$c->factory( GroupDashboardShortcode::class, static fn( Container $cc ) => new GroupDashboardShortcode( $cc->get( GroupService::class ) ) );
 		$c->factory( VisibilityMetabox::class, static fn() => new VisibilityMetabox() );
+		$c->factory( ContentAccessService::class, static fn( Container $cc ) => new ContentAccessService( $cc->get( LevelRepository::class ) ) );
+		$c->factory( SettingsService::class, static fn( Container $cc ) => new SettingsService( $cc->get( Settings::class ), $cc->get( Zapier::class ), $cc->get( NgEspClient::class ), $cc->get( CouponRepository::class ) ) );
 		$c->factory( SubscriberFeed::class, static fn( Container $cc ) => new SubscriberFeed( $cc->get( Settings::class ), $cc->get( RestrictionEngine::class ) ) );
 		$c->factory(
 			ShortcodeRegistry::class,
@@ -290,6 +388,37 @@ final class Plugin {
 		$c->factory( RestRouter::class, static fn( Container $cc ) => new RestRouter( $cc ) );
 		$c->factory( AdminMenu::class, static fn( Container $cc ) => new AdminMenu( $cc ) );
 		$c->factory( FormHandlerDispatcher::class, static fn( Container $cc ) => new FormHandlerDispatcher( $cc ) );
+		$c->factory( AbilitiesModule::class, static fn( Container $cc ) => new AbilitiesModule( $cc ) );
+		$c->factory( ReconcileService::class, static fn( Container $cc ) => new ReconcileService( $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ) ) );
+		$c->factory( StripeStatusReconciler::class, static fn( Container $cc ) => new StripeStatusReconciler( $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory(
+			SupportActionService::class,
+			static fn( Container $cc ) => new SupportActionService(
+				$cc->get( StripeGateway::class ),
+				$cc->get( AuditLog::class ),
+				$cc->get( SubscriptionService::class ),
+				$cc->get( Settings::class ),
+				$cc->get( ArticleGiftService::class ),
+				$cc->get( Gifts::class ),
+				$cc->get( WelcomeEmail::class ),
+				$cc->get( GroupService::class ),
+				$cc->get( EmailService::class ),
+				$cc->get( CouponRepository::class )
+			)
+		);
+		$c->factory(
+			LevelService::class,
+			static fn( Container $cc ) => new LevelService(
+				$cc->get( LevelRepository::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( ShippingSurchargeService::class ),
+				$cc->get( GroupBackfill::class ),
+				$cc->get( EmailService::class ),
+				$cc->get( Settings::class ),
+				$cc->get( AuditLog::class )
+			)
+		);
+		$c->factory( CouponService::class, static fn( Container $cc ) => new CouponService( $cc->get( CouponRepository::class ), $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ) ) );
 	}
 
 	/**
@@ -318,6 +447,9 @@ final class Plugin {
 			$this->container->get( $woo_class )->register();
 		}
 
+		$this->container->get( Capabilities::class )->register_filter();
+		$this->container->get( AbilitiesModule::class )->register();
+
 		// Cron / Action Scheduler bootstrap.
 		$this->container->get( Cron::class )->register();
 		add_action(
@@ -335,8 +467,13 @@ final class Plugin {
 		$this->container->get( ShortcodeRegistry::class )->register();
 		$this->container->get( FrontendSchema::class )->register();
 		$this->container->get( PasswordlessLogin::class )->register();
+		$this->container->get( CheckoutResume::class )->register();
+		$this->container->get( AbandonedCheckouts::class )->register();
+		$this->container->get( CheckoutLeads::class )->register();
 		$this->container->get( IpBlocker::class )->register();
 		$this->container->get( AiShield::class )->register();
+		$this->container->get( EEditionIntegration::class )->register();
+		$this->container->get( EEditionMediaControl::class )->register();
 		$this->container->get( CommentGate::class )->register();
 		$this->container->get( Captcha::class )->register();
 		$this->container->get( Redirects::class )->register();
@@ -435,6 +572,8 @@ final class Plugin {
 			}
 		);
 
+		$this->container->get( Migrator::class )->register();
+
 		// Admin: menu, form dispatcher, assets, metaboxes.
 		if ( is_admin() ) {
 			$this->container->get( AdminMenu::class )->register();
@@ -448,17 +587,6 @@ final class Plugin {
 			( new \PaywallProjectAccess\Setup\SetupNotice(
 				$this->container->get( \PaywallProjectAccess\Setup\SetupStatus::class )
 			) )->register();
-
-			// Run pending DB migrations on every admin page load. maybe_run() is
-			// a no-op once the stored version matches Migrator::VERSION, so the
-			// cost is one option lookup; the benefit is that schema bumps land
-			// without needing a plugin deactivate/reactivate.
-			add_action(
-				'admin_init',
-				function (): void {
-					$this->container->get( Migrator::class )->maybe_run();
-				}
-			);
 		}
 	}
 

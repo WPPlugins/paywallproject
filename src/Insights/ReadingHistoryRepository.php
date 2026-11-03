@@ -343,6 +343,39 @@ final class ReadingHistoryRepository {
 	}
 
 	/**
+	 * One page of recorded views in a period, newest first.
+	 *
+	 * @param string $from             Start date (Y-m-d).
+	 * @param string $to               End date (Y-m-d).
+	 * @param int    $limit            Rows per page.
+	 * @param int    $offset           Rows to skip.
+	 * @param int[]  $exclude_user_ids Readers to leave out.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function activity_page( string $from, string $to, int $limit, int $offset, array $exclude_user_ids = array() ): array {
+		global $wpdb;
+		$exclude = array_merge( array( 0 ), array_map( 'intval', $exclude_user_ids ) );
+		$rows    = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT e.user_id, e.post_id, e.viewed_at, u.user_email
+				 FROM %i e
+				 INNER JOIN %i u ON u.ID = e.user_id
+				 WHERE e.viewed_at BETWEEN %s AND %s
+				   AND e.user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
+				 ORDER BY e.viewed_at DESC, e.id DESC
+				 LIMIT %d OFFSET %d',
+				...array_merge(
+					array( $this->table(), $wpdb->users, $from . ' 00:00:00', $to . ' 23:59:59' ),
+					$exclude,
+					array( max( 1, $limit ), max( 0, $offset ) )
+				)
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * Every recorded view in a period, for export.
 	 *
 	 * @param string $from  Start date (Y-m-d).

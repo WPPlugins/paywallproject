@@ -2,6 +2,23 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.0.0 =
+* Breaking: The `PPACCESS_MANAGED_INSTALL` constant and the `ppaccess_managed_install` and `ppaccess_offer_own_stripe_keys` filters were removed. Payments now go through Connect with Stripe only. Sites already charging with stored keys keep working.
+* Feature: AI Shield — a new Settings → AI Shield tab, off by default, adds robots.txt rules that turn away AI training crawlers and AI search fetchers while Google, Bing and other search engines keep indexing. Pick the bots one by one, and copy a ready-made Cloudflare WAF rule for pages a CDN cache serves before WordPress sees them. The tab warns when a physical robots.txt file or an SEO plugin's rules still let a blocked crawler in.
+* Feature: Newsletter Glue integration — keep a Newsletter Glue list in step with your subscribers, with their status, access, plan and expiry date as custom fields and ready-made "has access" / "no access" segments. It never unsubscribes anyone, and a Tools card backfills existing subscribers. Readers can also join and leave your newsletters and topics from a new Newsletters card in My Account. Off until you enable it.
+* Feature: Coupons can now discount recurring payments — choose the first payment only, a number of months, or every payment. Existing coupons keep discounting the first payment only, and editing a coupon now applies to the next checkout or plan change.
+* Feature: A `subscriber.plan_changed` webhook is sent when a subscriber upgrades or downgrades — from the admin, My Account or Stripe — carrying both plans.
+* Feature: Subscribers can upload, change or remove a profile photo on the My Account page. It becomes their avatar across the site.
+* Improvement: Free plans now use the site's checkout layout, including the standalone checkout, and email domains restrict free plans as well as paid ones. Each restricted plan can say who it is for, such as "Free for Meeker School District staff".
+* Improvement: A post that names a free level can now turn off the free sign-up form on its paywall and show the plans instead. Subscribers on the free level still read it.
+* Improvement: The own-key Stripe fields, the webhook setup button and the managed-install mode are gone from Settings; Connect with Stripe is the one way to take payments.
+* Improvement: Ready for WordPress.org: the text domain is now `paywallproject`, the "Secure checkout powered by Stripe" line is removed, and readme.txt lists every external service the plugin contacts. Tested up to WordPress 7.1.
+* Security: Content inside the gating shortcodes is now sanitized, paywall container selectors are validated before they reach CSS, and request input, cookies and inline scripts are sanitized and escaped throughout.
+* Fix: A subscriber who bought the plan they already held was charged again for the same period. Checkout now refuses it.
+* Fix: A Stripe key saved in the wrong mode — a live key in the test slot, for example — is now refused, so a site set to test mode can never charge a real card.
+* Fix: Checkout failed for a recurring pay-what-you-want level that had no Stripe product.
+* Fix: The coupon field on the stepped checkout no longer sits flush against the fields above it.
+
 = 3.1.0 =
 * Feature: Free access for listed email domains — a subscription level can now name the email domains it is free to, so everyone at a university, employer or association gets the paid plan at no charge without a coupon each. The address must be verified by one-time code first, and the grant applies only while a new account is being created, so it can never cancel an existing paid subscription. Levels with no domains listed are unchanged: readers see the same checkout as before.
 * Improvement: Connecting Stripe now connects a live account by default, with a secondary button for a test account, and the site moves onto the mode it connected — so a new publisher no longer lands on "Stripe is not configured" straight after connecting. A publisher already selling live who tries a test account keeps their working checkout.

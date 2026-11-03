@@ -14,9 +14,13 @@ namespace PaywallProjectAccess\Groups;
 use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Emails\EmailService;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Support\AuditLog;
+use PaywallProjectAccess\Support\AuditUnavailableException;
 use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Support\ActorContext;
 
 /**
  * Handles group account creation, member management, and access grants.
@@ -32,12 +36,16 @@ final class GroupService {
 	 * @param EmailService        $emails     Email service.
 	 * @param LevelRepository     $levels     Level repository.
 	 * @param SubscriptionService $subscriptions Subscription service.
+	 * @param AuditLog            $audit      Audit log, for staff writes.
+	 * @param StripeGateway       $stripe     Stripe gateway, for the audit row's mode.
 	 */
 	public function __construct(
 		private readonly GroupRepository $repository,
 		private readonly EmailService $emails,
 		private readonly LevelRepository $levels,
 		private readonly SubscriptionService $subscriptions,
+		private readonly AuditLog $audit,
+		private readonly StripeGateway $stripe,
 	) {}
 
 	/**
@@ -140,7 +148,7 @@ final class GroupService {
 
 		$group_id = $this->repository->create( $name, $owner_id, $level_id, $seats );
 		if ( ! $group_id ) {
-			throw new OperationException( __( 'Failed to create group account.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_create_failed', __( 'Failed to create group account.', 'paywallproject' ), 500 );
 		}
 
 		$this->set_owner( $group_id, $owner_id );
@@ -149,7 +157,7 @@ final class GroupService {
 
 		$group = GroupAccount::find( $group_id );
 		if ( ! $group ) {
-			throw new OperationException( __( 'Failed to load group account after creation.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_create_failed', __( 'Failed to load group account after creation.', 'paywallproject' ), 500 );
 		}
 		return $group;
 	}
@@ -163,16 +171,16 @@ final class GroupService {
 	 * @param string       $first_name First name.
 	 * @param string       $last_name  Last name.
 	 * @param bool         $send_invite Whether to email an invitation.
-	 * @return void
+	 * @return int Member user ID.
 	 * @throws OperationException When the operation is not permitted.
 	 */
-	public function add_member( GroupAccount $group, int $owner_id, string $email, string $first_name, string $last_name, bool $send_invite = true ): void {
+	public function add_member( GroupAccount $group, int $owner_id, string $email, string $first_name, string $last_name, bool $send_invite = true ): int {
 		if ( get_user_meta( $owner_id, GroupAccount::USER_META_ROLE, true ) !== GroupAccount::ROLE_OWNER ) {
-			throw new OperationException( __( 'Only the group owner can add members.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_owner_only', __( 'Only the group owner can add members.', 'paywallproject' ), 403 );
 		}
 
 		if ( ! $group->has_open_seats() ) {
-			throw new OperationException( __( 'No seats available in this group.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_full', __( 'No seats available in this group.', 'paywallproject' ), 409 );
 		}
 
 		$user = get_user_by( 'email', $email );
@@ -189,7 +197,7 @@ final class GroupService {
 				)
 			);
 			if ( is_wp_error( $user_id ) ) {
-				throw new OperationException( $user_id->get_error_message() );
+				throw new OperationException( 'ppaccess_group_member_user_failed', $user_id->get_error_message(), 400 );
 			}
 		}
 
@@ -224,6 +232,7 @@ final class GroupService {
 		}
 
 		do_action( 'ppaccess_group_member_added', $user_id, $group->id );
+		return (int) $user_id;
 	}
 
 	/**
@@ -280,11 +289,15 @@ final class GroupService {
 	 */
 	public function remove_member( GroupAccount $group, int $owner_id, int $user_id ): void {
 		if ( get_user_meta( $owner_id, GroupAccount::USER_META_ROLE, true ) !== GroupAccount::ROLE_OWNER ) {
-			throw new OperationException( __( 'Only the group owner can remove members.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_owner_only', __( 'Only the group owner can remove members.', 'paywallproject' ), 403 );
 		}
 
 		if ( $user_id === $owner_id ) {
-			throw new OperationException( __( 'The group owner cannot be removed.', 'paywallproject' ) );
+			throw new OperationException( 'ppaccess_group_owner_not_removable', __( 'The group owner cannot be removed.', 'paywallproject' ), 409 );
+		}
+
+		if ( (int) get_user_meta( $user_id, GroupAccount::USER_META_GROUP_ID, true ) !== $group->id ) {
+			throw new OperationException( 'ppaccess_not_group_member', __( 'This user is not a member of the group.', 'paywallproject' ), 404 );
 		}
 
 		$previous_status = (string) get_user_meta( $user_id, GroupAccount::USER_META_STATUS, true );
@@ -368,7 +381,7 @@ final class GroupService {
 			$subscriber = Subscriber::for_user( $user_id );
 			if ( $subscriber && ( $subscriber->is_active() || '' !== $subscriber->subscription_id() ) ) {
 				try {
-					$this->subscriptions->cancel( $user_id, false );
+					$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'accept_group_invitation' ) );
 				} catch ( \Throwable $e ) {
 					error_log( 'ppaccess: failed to cancel personal subscription on group invite acceptance — ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 					return false;
@@ -431,17 +444,17 @@ final class GroupService {
 	 *
 	 * @param GroupAccount $group   Group.
 	 * @param int          $user_id Member user ID.
-	 * @return void
+	 * @return bool Whether the mail provider accepted the email.
 	 */
-	public function resend_invitation( GroupAccount $group, int $user_id ): void {
+	public function resend_invitation( GroupAccount $group, int $user_id ): bool {
 		$user = get_user_by( 'id', $user_id );
 		if ( ! $user ) {
-			return;
+			return false;
 		}
 
 		$invite_key = (string) get_user_meta( $user_id, GroupAccount::USER_META_INVITE_KEY, true );
 
-		$this->emails->send(
+		return $this->emails->send(
 			'group_invitation',
 			$user->user_email,
 			array(
@@ -472,5 +485,162 @@ final class GroupService {
 		update_user_meta( $user_id, GroupAccount::USER_META_ROLE, GroupAccount::ROLE_OWNER );
 		update_user_meta( $user_id, GroupAccount::USER_META_STATUS, GroupAccount::MEMBER_STATUS_ACTIVE );
 		update_user_meta( $user_id, GroupAccount::USER_META_ADDED, time() );
+	}
+
+	/**
+	 * Change a group's seat count. Seats never drop below the people already in the group.
+	 *
+	 * @param int          $group_id Group post ID.
+	 * @param int          $seats    New seat count.
+	 * @param ActorContext $actor    Who is changing it.
+	 * @return GroupAccount The group with its new seat count.
+	 * @throws OperationException When the group is missing or the count is below the members; AuditUnavailableException when the audit log cannot record it.
+	 */
+	public function update_seats( int $group_id, int $seats, ActorContext $actor ): GroupAccount {
+		$group = GroupAccount::find( $group_id );
+		if ( ! $group ) {
+			throw new OperationException( 'ppaccess_group_not_found', __( 'Group not found.', 'paywallproject' ), 404 );
+		}
+		$used = $group->used_seats();
+		if ( $seats < max( 1, $used ) ) {
+			throw new OperationException(
+				'ppaccess_seats_below_members',
+				/* translators: 1: requested seats, 2: people in the group. */
+				sprintf( __( 'This group has %2$d people in it, so it needs at least %2$d seats. %1$d is too few. Remove members first.', 'paywallproject' ), $seats, $used ),
+				409,
+				array( 'used_seats' => $used )
+			);
+		}
+		if ( $seats === $group->seats ) {
+			return $group;
+		}
+		$this->as_staff(
+			$actor,
+			(string) $group_id,
+			array(
+				'seats'    => $seats,
+				'previous' => $group->seats,
+			),
+			fn() => $this->repository->update_seats( $group_id, $seats )
+		);
+		return new GroupAccount( $group->id, $group->name, $group->owner_id, $group->level_id, $seats );
+	}
+
+	/**
+	 * Create a group for an owner. An owner who already has a group keeps it,
+	 * and it is returned unchanged.
+	 *
+	 * @param int          $owner_id Owner user ID.
+	 * @param string       $name     Group name.
+	 * @param int          $level_id Level ID, or 0.
+	 * @param int          $seats    Seat count.
+	 * @param ActorContext $actor    Who is creating it.
+	 * @return array{group:GroupAccount,created:bool}
+	 * @throws OperationException When the person is a member of another group or creation fails; AuditUnavailableException when the audit log cannot record it.
+	 */
+	public function create_group_as_staff( int $owner_id, string $name, int $level_id, int $seats, ActorContext $actor ): array {
+		$existing = GroupAccount::for_user( $owner_id );
+		if ( $existing && $existing->owner_id !== $owner_id ) {
+			throw new OperationException(
+				'ppaccess_owner_in_other_group',
+				/* translators: %s: group name. */
+				sprintf( __( 'This person is a member of the group "%s". Remove them from it before making them the owner of a new group.', 'paywallproject' ), $existing->name ),
+				409
+			);
+		}
+		if ( $existing ) {
+			return array(
+				'group'   => $existing,
+				'created' => false,
+			);
+		}
+		$group = $this->as_staff(
+			$actor,
+			'new',
+			array(
+				'owner_id' => $owner_id,
+				'name'     => $name,
+				'level_id' => $level_id,
+				'seats'    => $seats,
+			),
+			fn() => $this->create_group( $owner_id, $name, $level_id, $seats )
+		);
+		return array(
+			'group'   => $group,
+			'created' => true,
+		);
+	}
+
+	/**
+	 * Add a member to the group on its owner's behalf.
+	 *
+	 * @param GroupAccount $group       Group.
+	 * @param string       $email       Member email.
+	 * @param string       $first_name  First name.
+	 * @param string       $last_name   Last name.
+	 * @param bool         $send_invite Email an invitation and leave the member pending.
+	 * @param ActorContext $actor       Who is adding them.
+	 * @return int Member user ID.
+	 * @throws OperationException When the person is already in a group, the group is full, or the user cannot be created; AuditUnavailableException when the audit log cannot record it.
+	 */
+	public function add_member_as_staff( GroupAccount $group, string $email, string $first_name, string $last_name, bool $send_invite, ActorContext $actor ): int {
+		$user = get_user_by( 'email', $email );
+		if ( $user && (int) get_user_meta( (int) $user->ID, GroupAccount::USER_META_GROUP_ID, true ) > 0 ) {
+			throw new OperationException( 'ppaccess_already_in_group', __( 'This person already belongs to a group. Remove them from it first.', 'paywallproject' ), 409 );
+		}
+		return $this->as_staff(
+			$actor,
+			(string) $group->id,
+			array(
+				'email'       => $email,
+				'send_invite' => $send_invite,
+			),
+			fn() => $this->add_member( $group, $group->owner_id, $email, $first_name, $last_name, $send_invite )
+		);
+	}
+
+	/**
+	 * Remove a member from the group on its owner's behalf.
+	 *
+	 * @param GroupAccount $group   Group.
+	 * @param int          $user_id Member user ID.
+	 * @param ActorContext $actor   Who is removing them.
+	 * @return void
+	 * @throws OperationException When the user is not in this group or is its owner; AuditUnavailableException when the audit log cannot record it.
+	 */
+	public function remove_member_as_staff( GroupAccount $group, int $user_id, ActorContext $actor ): void {
+		$this->as_staff(
+			$actor,
+			(string) $group->id,
+			array( 'user_id' => $user_id ),
+			fn() => $this->remove_member( $group, $group->owner_id, $user_id )
+		);
+	}
+
+	/**
+	 * Run a staff write behind an audit row.
+	 *
+	 * @param ActorContext        $actor     Who is acting.
+	 * @param string              $target_id Group ID, or `new`.
+	 * @param array<string,mixed> $input     What is being written.
+	 * @param callable            $write     The write.
+	 * @return mixed What the write returned.
+	 * @throws AuditUnavailableException When the row cannot be written.
+	 * @throws \Throwable Whatever the write threw, after the row is closed as failed.
+	 */
+	private function as_staff( ActorContext $actor, string $target_id, array $input, callable $write ): mixed {
+		try {
+			$key = $this->audit->begin( $actor, 'group', $target_id, $input, $this->stripe->mode() );
+		} catch ( AuditUnavailableException $e ) {
+			throw AuditUnavailableException::for_staff();
+		}
+		try {
+			$result = $write();
+		} catch ( \Throwable $e ) {
+			$this->audit->fail( $key, $e->getMessage() );
+			throw $e;
+		}
+		$this->audit->succeed( $key );
+		return $result;
 	}
 }

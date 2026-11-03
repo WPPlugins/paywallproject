@@ -10,20 +10,29 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Frontend\PasswordlessLogin;
 use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use PaywallProjectAccess\Registration\Redirects;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Rss\SubscriberFeed;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
-use PaywallProjectAccess\Subscriptions\ProrationCalculator;
+use PaywallProjectAccess\Subscriptions\PaymentHistory;
+use PaywallProjectAccess\Subscriptions\CheckoutResume;
+use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Support\LoginThrottle;
 use PaywallProjectAccess\Support\Logger;
+use PaywallProjectAccess\Support\RateBucket;
+use PaywallProjectAccess\Support\Request;
 use Throwable;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
+use PaywallProjectAccess\Support\ActorContext;
+use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Support\AuditUnavailableException;
 
 /**
  * REST controller for public authentication actions (register, login, account management).
@@ -31,6 +40,9 @@ use WP_REST_Server;
  * @package PaywallProjectAccess\Rest\Routes
  */
 final class PublicAuthController extends RestController {
+
+	/** Option name prefix of the sign-in link email rate buckets. */
+	public const SIGN_IN_MAIL_PREFIX = 'ppaccess_signin_mail_';
 
 	/**
 	 * Register all public auth REST routes.
@@ -234,7 +246,7 @@ final class PublicAuthController extends RestController {
 						'required' => true,
 						'type'     => 'string',
 					),
-					'coupon'         => array(
+					'quote_id'       => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
@@ -359,10 +371,14 @@ final class PublicAuthController extends RestController {
 
 		$existing = get_user_by( 'email', $email );
 		if ( $existing ) {
+			if ( ! LoginThrottle::reserve( $email ) ) {
+				return LoginThrottle::error();
+			}
 			$user = wp_authenticate( $email, $password );
 			if ( is_wp_error( $user ) ) {
 				return new WP_Error( 'ppaccess_login_failed', __( 'Invalid email or password.', 'paywallproject' ), array( 'status' => 401 ) );
 			}
+			LoginThrottle::record_success( $email );
 
 			// Do NOT set the auth cookie here. Setting it inside a REST callback causes
 			// wp_create_nonce() to generate a nonce without a session token, which then
@@ -378,6 +394,7 @@ final class PublicAuthController extends RestController {
 		}
 
 		update_user_meta( (int) $user_id, Subscriber::META_STATUS, Subscriber::STATUS_PENDING );
+		PaymentHistory::mark_checkout_account( (int) $user_id );
 		do_action( 'ppaccess_subscriber_created', $user_id, array( 'source' => 'checkout_account_step' ) );
 
 		// Same reason as above: do not set auth cookie mid-REST-request.
@@ -447,6 +464,11 @@ final class PublicAuthController extends RestController {
 		// sanitize_email() would mangle it, so normalise by type first.
 		$identifier = self::normalize_login_identifier( (string) $request->get_param( 'email' ) );
 		$password   = (string) $request->get_param( 'password' );
+		// Reserve the attempt before checking the password, so overlapping
+		// requests cannot all slip under the cap.
+		if ( ! LoginThrottle::reserve( $identifier ) ) {
+			return LoginThrottle::error();
+		}
 
 		// wp_signon() runs the 'authenticate' filters (so security / 2FA / lockout
 		// plugins apply), sets the auth cookie and fires 'wp_login'.
@@ -461,6 +483,7 @@ final class PublicAuthController extends RestController {
 		if ( is_wp_error( $user ) ) {
 			return new WP_Error( 'ppaccess_login_failed', __( 'Invalid username or password.', 'paywallproject' ), array( 'status' => 401 ) );
 		}
+		LoginThrottle::record_success( $identifier );
 
 		wp_set_current_user( $user->ID );
 
@@ -482,13 +505,43 @@ final class PublicAuthController extends RestController {
 	 * Send a passwordless sign-in link to the user's email address.
 	 *
 	 * @param WP_REST_Request $request REST request.
-	 * @return WP_REST_Response Always returns sent: true to avoid revealing account existence.
+	 * Every reply is the same, whether a link went out or not, so it never
+	 * reveals an account, its role, or a rate limit. Staff and site managers
+	 * get no link (PasswordlessLogin::allowed_for()).
+	 *
+	 * @return WP_REST_Response Always sent: true and the same message.
 	 */
 	public function passwordless( WP_REST_Request $request ) {
 		$email = sanitize_email( (string) $request->get_param( 'email' ) );
 		$user  = $email ? get_user_by( 'email', $email ) : null;
-		if ( ! $user ) {
-			return new WP_REST_Response( array( 'sent' => true ), 200 ); // do not reveal account existence.
+		$reply = new WP_REST_Response(
+			array(
+				'sent'    => true,
+				/* translators: %s: email address the link was sent to. */
+				'message' => sprintf( __( 'Check your inbox. We sent a sign-in link to %s.', 'paywallproject' ), $email ),
+			),
+			200
+		);
+		if ( ! $user || ! PasswordlessLogin::allowed_for( (int) $user->ID ) || ! $this->may_send_sign_in_link( (int) $user->ID ) ) {
+			return $reply;
+		}
+		// From a checkout, an unfinished checkout account (no password ever
+		// chosen) gets the resume link instead: it returns to that level's
+		// checkout and carries the resume limits and click-time checks.
+		if ( '' !== (string) $request->get_param( 'level' ) ) {
+			/** @var SubscriptionCheckoutService $checkout */
+			$checkout = $this->container->get( SubscriptionCheckoutService::class );
+			$message  = $checkout->send_sign_in_link(
+				array(
+					'level'      => $request->get_param( 'level' ),
+					'email'      => $email,
+					'coupon'     => $request->get_param( 'coupon' ),
+					'return_url' => $request->get_param( 'redirect' ),
+				)
+			);
+			if ( null !== $message ) {
+				return $reply;
+			}
 		}
 		$token   = wp_generate_password( 32, false );
 		$expires = time() + 30 * MINUTE_IN_SECONDS;
@@ -514,7 +567,21 @@ final class PublicAuthController extends RestController {
 			__( 'Your sign-in link', 'paywallproject' ),
 			sprintf( "%s\n\n%s", __( 'Click below to sign in:', 'paywallproject' ), $link )
 		);
-		return new WP_REST_Response( array( 'sent' => true ), 200 );
+		return $reply;
+	}
+
+	/**
+	 * Reserve one sign-in link email: one per account per cooldown, and an
+	 * hourly cap per IP address, the same caps as checkout resume links.
+	 *
+	 * @param int $user_id Account the link is for.
+	 * @return bool Whether both limits had room.
+	 */
+	private function may_send_sign_in_link( int $user_id ): bool {
+		RateBucket::sweep( self::SIGN_IN_MAIL_PREFIX, time() - DAY_IN_SECONDS );
+		$ip = Request::remote_ip();
+		return RateBucket::take( self::SIGN_IN_MAIL_PREFIX . 'u_' . $user_id, 1, CheckoutResume::SEND_COOLDOWN )
+			&& ( '' === $ip || RateBucket::take( self::SIGN_IN_MAIL_PREFIX . 'ip_' . hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ), (int) apply_filters( 'ppaccess_sign_in_link_ip_limit', CheckoutResume::MAIL_PER_IP ), HOUR_IN_SECONDS ) );
 	}
 
 	/**
@@ -807,19 +874,7 @@ final class PublicAuthController extends RestController {
 			? add_query_arg( 'ppaccess_level', $level->slug, (string) get_permalink( $subscribe_id ) )
 			: add_query_arg( 'ppaccess_level', $level->slug, home_url( '/' ) );
 
-		// No active subscription — either no sub on file, or the subscription is
-		// cancelled/expired. Either way treat as fresh checkout; there's nothing to
-		// prorate and a new subscription will be created when they complete checkout.
-		$active_statuses = array(
-			Subscriber::STATUS_ACTIVE,
-			Subscriber::STATUS_TRIALING,
-			Subscriber::STATUS_PENDING_CANCEL,
-			Subscriber::STATUS_PAST_DUE,
-		);
-		if ( '' === $sub_id || ! in_array( $subscriber->status(), $active_statuses, true ) ) {
-			// If the subscriber already has a Stripe customer, their balance
-			// (negative = credit) will reduce the first invoice automatically.
-			// Surface it so the checkout can show the correct amount due.
+		if ( ! \PaywallProjectAccess\Subscriptions\UpgradePathResolver::is_upgrade_candidate( $sub_id, $subscriber->status() ) ) {
 			$customer_balance_cents = 0;
 			$customer_id            = $subscriber->customer_id();
 			if ( '' !== $customer_id ) {
@@ -842,9 +897,8 @@ final class PublicAuthController extends RestController {
 			);
 		}
 
-		// Target has a trial, is non-recurring, or the current subscription is
-		// trialing: the checkout flow cancels the old sub and starts fresh, so
-		// proration preview is not applicable — redirect to fresh checkout instead.
+		// A trial on either side means the checkout flow cancels the old
+		// subscription and starts fresh, so there is no proration to preview.
 		$level_has_trial  = \PaywallProjectAccess\Subscriptions\UpgradePathResolver::level_has_trial( $level );
 		$stripe           = $this->stripe_gateway();
 		$current_stripe   = $stripe->retrieve_subscription( $sub_id );
@@ -875,11 +929,6 @@ final class PublicAuthController extends RestController {
 			);
 		}
 
-		// Pay-what-you-want target: the amount is chosen per-checkout and not a fixed
-		// price, so there is no proration to preview here. The checkout flow cancels
-		// the current subscription and starts a fresh one at the entered amount, so
-		// route to re-checkout rather than previewing against the level's $0 price
-		// (which would wrongly show a credit).
 		if ( $level->custom_amount_active() ) {
 			return new WP_REST_Response(
 				array(
@@ -891,70 +940,23 @@ final class PublicAuthController extends RestController {
 			);
 		}
 
-		// Same plan: normally skip the proration preview (always_invoice with same price
-		// would show the full plan price). But if a surcharge is being added, we DO need
-		// a real preview so the subscriber sees the $5 charge coming.
-		//
-		// Use the Stripe subscription's actual base price ID as the authoritative signal
-		// rather than local level_id meta, which can be stale after multiple plan switches.
 		$current_base_price_id = (string) ( $current_stripe['items']['data'][0]['price']['id'] ?? '' );
 		$is_same_plan          = $subscriber->level_id() === $level->id
 			|| ( '' !== $current_base_price_id && $current_base_price_id === (string) $level->stripe_price_id );
 		$shipping_postal_code  = sanitize_text_field( (string) ( $request->get_param( 'shipping_postal_code' ) ?? '' ) );
-		// Resolve coupon for the preview.
-		// When a coupon is submitted in the form we always apply it locally to the
-		// new plan's prorated charge only — never pass it to Stripe's preview API.
-		// Passing it to Stripe produces inconsistent results: Stripe may ignore it
-		// when the subscription already has that coupon, or may double-discount the
-		// old plan credit by applying the coupon to both sides.
-		// The old plan credit in Stripe's preview already reflects what the customer
-		// actually paid (with any existing discount baked in), so applying the form
-		// coupon locally to the new plan portion is always correct.
-		// When there is NO form coupon, pass the subscription's existing discount
-		// coupon to Stripe so both sides of the proration preview are consistently
-		// discounted (the old credit and new charge both reflect the same coupon rate).
-		$preview_coupon_code      = sanitize_text_field( (string) ( $request->get_param( 'coupon' ) ?? '' ) );
-		$preview_stripe_coupon_id = '';
-		$preview_local_coupon     = null; // Form coupon to apply locally after preview.
-
-		if ( '' !== $preview_coupon_code ) {
-			/** @var \PaywallProjectAccess\Subscriptions\CouponRepository $coupons */
-			$coupons    = $this->container->get( \PaywallProjectAccess\Subscriptions\CouponRepository::class );
-			$coupon_row = $coupons->find_active_by_code( $preview_coupon_code );
-			if ( $coupon_row ) {
-				// Always apply form coupons locally (see comment above).
-				$preview_local_coupon = $coupon_row;
-			}
-		}
-
-		if ( null === $preview_local_coupon ) {
-			// No form coupon — use the existing subscription's discount coupon so
-			// Stripe applies it consistently to both sides of the proration preview.
-			$existing_coupon_id = (string) ( $current_stripe['discount']['coupon']['id']
-				?? $current_stripe['discounts'][0]['coupon']['id']
-				?? '' );
-			if ( '' !== $existing_coupon_id ) {
-				$preview_stripe_coupon_id = $existing_coupon_id;
-			}
-		}
-		$surcharge_svc      = $this->container->get( \PaywallProjectAccess\Subscriptions\ShippingSurchargeService::class );
-		$surcharge_price_id = ( '' !== $shipping_postal_code && $surcharge_svc->applies( $level, $shipping_postal_code ) )
+		$preview_coupon_code   = sanitize_text_field( (string) ( $request->get_param( 'coupon' ) ?? '' ) );
+		$surcharge_svc         = $this->container->get( \PaywallProjectAccess\Subscriptions\ShippingSurchargeService::class );
+		$surcharge_price_id    = ( '' !== $shipping_postal_code && $surcharge_svc->applies( $level, $shipping_postal_code ) )
 			? $surcharge_svc->surcharge_stripe_price_id( $level )
 			: '';
 
-		// If no postal code was provided but the current subscription already has a
-		// surcharge item, preserve it in the proration preview. Without this, the
-		// preview deletes the existing surcharge item while the actual invoice keeps
-		// it — causing the preview credit/charge amount to differ from the real one.
 		if ( '' === $surcharge_price_id && ! empty( $current_stripe['items']['data'][1]['price']['id'] ) ) {
 			$surcharge_price_id = (string) $current_stripe['items']['data'][1]['price']['id'];
 		}
 
-		// Same plan + surcharge: check whether the subscription already has that
-		// surcharge item. If it does, this is a true no-charge same-plan visit.
-		// If not, the surcharge is being newly added — compute the prorated amount
-		// directly rather than relying on invoices/create_preview, which returns
-		// the full plan price instead of just the surcharge delta.
+		// Same plan with no coupon and no surcharge change: nothing to commit, so no quote.
+		// With a coupon, the service quotes zero now and the commit applies the coupon.
+		$same_plan_no_charge = $is_same_plan && '' === $surcharge_price_id && '' === $preview_coupon_code;
 		if ( $is_same_plan && '' !== $surcharge_price_id ) {
 			$existing_price_ids       = array_column(
 				array_column( (array) ( $current_stripe['items']['data'] ?? array() ), 'price' ),
@@ -984,11 +986,10 @@ final class PublicAuthController extends RestController {
 					)
 				);
 			}
-			// Surcharge already present — treat as a no-charge same-plan visit.
-			$is_same_plan_no_charge = true;
+			$same_plan_no_charge = '' === $preview_coupon_code;
 		}
 
-		if ( $is_same_plan && ( '' === $surcharge_price_id || ! empty( $is_same_plan_no_charge ) ) ) {
+		if ( $same_plan_no_charge ) {
 			$same_plan_balance = 0;
 			$same_plan_cid     = $subscriber->customer_id();
 			if ( '' !== $same_plan_cid ) {
@@ -1010,116 +1011,13 @@ final class PublicAuthController extends RestController {
 			);
 		}
 
-		// Ensure the new level has a Stripe price ID.
-		if ( empty( $level->stripe_price_id ) ) {
-			$ids = $stripe->ensure_product_and_price( $level );
-			if ( empty( $ids['price'] ) ) {
-				return new WP_Error( 'ppaccess_no_price', __( 'Could not determine price for this level.', 'paywallproject' ), array( 'status' => 502 ) );
-			}
-			$levels->set_stripe_ids( $level->id, $ids['product'], $ids['price'] );
-			$refreshed = $levels->find( $level->id );
-			$level     = ( null !== $refreshed ) ? $refreshed : $level;
-		}
-
-		// Only a genuine plan change reaches this point (every same-plan case has
-		// already returned). A genuine plan change swaps the base price and drops
-		// any existing shipping-surcharge item — that is exactly what change_plan
-		// does via update_subscription_items() with an empty surcharge. The preview
-		// must mirror that: carrying the current subscription's surcharge price into
-		// the preview both disagrees with what actually happens AND, when the old
-		// surcharge and the new base plan have different billing intervals (e.g. a
-		// yearly surcharge against a new monthly base), makes Stripe reject the
-		// preview for mixing intervals — leaving the customer with no proration
-		// figure at all. So drop the surcharge from the plan-change preview.
-		$surcharge_price_id = '';
-
-		$preview = $stripe->preview_proration( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $preview_stripe_coupon_id );
-		if ( empty( $preview ) || ! empty( $preview['error'] ) || ! isset( $preview['amount_due'] ) ) {
-			$stripe_error = (string) ( $preview['error']['message'] ?? '' );
-			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Preserve diagnostic context for failed Stripe previews.
-			error_log(
-				sprintf(
-					'[ppaccess] preview_proration failed for sub %s -> price %s (surcharge "%s", coupon "%s"): %s | raw: %s',
-					$sub_id,
-					(string) $level->stripe_price_id,
-					$surcharge_price_id,
-					$preview_stripe_coupon_id,
-					'' !== $stripe_error ? $stripe_error : '(empty/no amount_due)',
-					wp_json_encode( $preview )
-				)
+		try {
+			return new WP_REST_Response(
+				$this->subscription_service()->preview_plan_change( $user_id, $level, $preview_coupon_code, ActorContext::self_service( $user_id, 'preview_plan_change' ), $current_stripe )
 			);
-			return new WP_Error(
-				'ppaccess_preview_failed',
-				'' !== $stripe_error ? $stripe_error : __( 'Could not preview proration. Please try again.', 'paywallproject' ),
-				array(
-					'status'       => 502,
-					'stripe_error' => $stripe_error,
-				)
-			);
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
 		}
-
-		$currency         = strtoupper( (string) ( $preview['currency'] ?? $level->currency ) );
-		$amount_due       = (int) ( $preview['amount_due'] ?? 0 );
-		$total            = (int) ( $preview['total'] ?? $amount_due );
-		$starting_balance = (int) ( $preview['starting_balance'] ?? 0 ); // Negative = credit.
-
-		// Apply the form coupon to the new plan's prorated portion only.
-		// The old plan credit from Stripe already reflects what was actually charged
-		// (with any existing discount baked in), so we isolate the new plan's prorated
-		// amount from the preview total and apply the coupon just to that portion.
-		if ( null !== $preview_local_coupon ) {
-			$coupon_type  = (string) ( $preview_local_coupon['type'] ?? 'percent' );
-			$coupon_value = (float) ( $preview_local_coupon['value'] ?? 0 );
-
-			// Isolate the new plan's prorated charge from Stripe's actual preview
-			// line items. Re-deriving it from the current subscription's period
-			// (the previous behaviour) is only valid when the old and new plans
-			// share a billing interval; switching across intervals (e.g. yearly ->
-			// monthly) produced a wildly wrong split — and therefore a wrong amount
-			// due — because the new monthly price was scaled by the fraction of a
-			// *year* remaining. Reading Stripe's computed amounts is interval-agnostic
-			// and naturally excludes the surcharge line (a different price).
-			$new_plan_prorated = ProrationCalculator::new_plan_charge_cents(
-				(array) ( $preview['lines']['data'] ?? array() ),
-				(string) $level->stripe_price_id
-			);
-
-			// Defensive fallback: if the preview exposed no line for the new price,
-			// estimate from the NEW plan's interval length (never the old period).
-			if ( $new_plan_prorated <= 0 ) {
-				$p_end             = SubscriptionPeriod::end( $current_stripe );
-				$new_plan_prorated = ProrationCalculator::estimate_prorated_cents(
-					(int) round( $level->price * 100 ),
-					max( 0, $p_end - time() ),
-					(string) $level->interval,
-					(int) $level->interval_count
-				);
-			}
-
-			// Everything else in the proration total — the credit for the plan being
-			// left behind and any shipping surcharge lines — is preserved at full
-			// value; only the new base plan is discounted by the form coupon.
-			$old_plan_credit   = $total - $new_plan_prorated;
-			$new_plan_prorated = ProrationCalculator::apply_coupon_cents( $new_plan_prorated, $coupon_type, $coupon_value );
-
-			$total      = $new_plan_prorated + $old_plan_credit;
-			$amount_due = max( 0, $total + $starting_balance );
-		}
-
-		return new WP_REST_Response(
-			array(
-				'level_name'       => $level->name,
-				'level_slug'       => $level->slug,
-				'amount_due'       => max( 0, $amount_due ), // Net charge; negative means $0 due.
-				'proration_total'  => $total,                // Signed: negative = downgrade credit.
-				'currency'         => $currency,
-				'new_price'        => (int) round( $level->price * 100 ),
-				'interval'         => $level->interval,
-				'interval_count'   => $level->interval_count,
-				'same_plan'        => $is_same_plan,         // true when only the surcharge is changing.
-				'starting_balance' => $starting_balance,
-			)
-		);
 	}
 
 	/**
@@ -1138,22 +1036,20 @@ final class PublicAuthController extends RestController {
 			return $this->external_subscription_error();
 		}
 
-		$sub_id = $subscriber->subscription_id();
-
 		$service = $this->subscription_service();
-		$levels  = $service->levels();
 		$slug    = sanitize_key( (string) $request->get_param( 'level' ) );
-		$level   = $levels->find_by_slug( $slug );
+		$level   = $service->levels()->find_by_slug( $slug );
 		if ( ! $level ) {
 			return new WP_Error( 'ppaccess_invalid_level', __( 'Level not found.', 'paywallproject' ), array( 'status' => 404 ) );
 		}
 
-		// Switching to non-recurring: cancel any active Stripe subscription immediately
-		// and redirect to the one-time checkout for that level.
 		if ( ! $level->recurring ) {
 			try {
-				$service->cancel( $user_id, false );
-			} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Stripe cancel failure must not block the local level switch.
+				$service->cancel( $user_id, false, ActorContext::self_service( $user_id, 'change_plan' ) );
+			} catch ( AuditUnavailableException $e ) {
+				return new WP_Error( $e->operation_code(), $e->getMessage(), array( 'status' => $e->status() ) );
+			} catch ( \Throwable $e ) {
+				return $this->subscription_action_error( 'ppaccess_cancel_failed', $e, $user_id );
 			}
 			/** @var \PaywallProjectAccess\Support\Settings $settings */
 			$settings     = $this->container->get( \PaywallProjectAccess\Support\Settings::class );
@@ -1169,84 +1065,39 @@ final class PublicAuthController extends RestController {
 			);
 		}
 
-		// Recurring-to-recurring plan change requires an active subscription.
-		if ( '' === $sub_id ) {
-			return new WP_Error( 'ppaccess_not_recurring', __( 'Your current plan is not a recurring subscription.', 'paywallproject' ), array( 'status' => 400 ) );
+		$quote_id = sanitize_text_field( (string) ( $request->get_param( 'quote_id' ) ?? '' ) );
+		if ( '' === $quote_id ) {
+			return new WP_Error( 'ppaccess_quote_required', __( 'Please reload the page and preview the plan change again.', 'paywallproject' ), array( 'status' => 400 ) );
 		}
-
-		$stripe = $this->stripe_gateway();
-		if ( empty( $level->stripe_price_id ) ) {
-			$ids = $stripe->ensure_product_and_price( $level );
-			if ( empty( $ids['price'] ) ) {
-				return new WP_Error( 'ppaccess_no_price', __( 'Could not determine price for this level.', 'paywallproject' ), array( 'status' => 502 ) );
-			}
-			$levels->set_stripe_ids( $level->id, $ids['product'], $ids['price'] );
-			$refreshed_level = $levels->find( $level->id );
-			$level           = ( null !== $refreshed_level ) ? $refreshed_level : $level;
-		}
-
-		// Resolve coupon: if one was submitted, get or create its Stripe coupon —
-		// the cached ID is dropped whenever the coupon's terms are edited. If none,
-		// pass a sentinel so update_subscription_items explicitly removes any
-		// existing discount from the subscription.
-		$coupon_code      = sanitize_text_field( (string) ( $request->get_param( 'coupon' ) ?? '' ) );
-		$stripe_coupon_id = '';
-		if ( '' !== $coupon_code ) {
-			/** @var \PaywallProjectAccess\Subscriptions\CouponRepository $coupons */
-			$coupons    = $this->container->get( \PaywallProjectAccess\Subscriptions\CouponRepository::class );
-			$coupon_row = $coupons->find_active_by_code( $coupon_code );
-			if ( $coupon_row ) {
-				try {
-					$stripe_coupon_id = $service->stripe_coupon_id_for( $coupon_row, $level );
-				} catch ( \RuntimeException $e ) {
-					return new WP_Error( 'ppaccess_coupon_stripe_failed', $e->getMessage(), array( 'status' => 502 ) );
-				}
-			}
-		}
-
 		try {
-			$updated = $stripe->update_subscription_price( $sub_id, (string) $level->stripe_price_id, $level->id, $stripe_coupon_id, '' === $coupon_code );
-			if ( empty( $updated['id'] ) ) {
-				return new WP_Error( 'ppaccess_update_failed', __( 'Could not update subscription. Please contact support.', 'paywallproject' ), array( 'status' => 502 ) );
-			}
-
-			// Update local records: same subscription ID, new level, new period end.
-			$new_expires = SubscriptionPeriod::end( $updated );
-			if ( $new_expires > 0 ) {
-				update_user_meta( $user_id, Subscriber::META_EXPIRES, $new_expires );
-			}
-			// Subscription ID stays the same — no new sub created.
-			$subscriber->set_status( Subscriber::STATUS_ACTIVE, 'self_service' );
-			// Last, so plan-changed listeners see the new period and status.
-			$subscriber->switch_level( $level->id, 'self_service' );
-
-			do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
-
-			// Determine redirect URL — back to the article or account page.
-			$source_post_id = absint( $request->get_param( 'source_post_id' ) );
-			if ( $source_post_id <= 0 && '' !== \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) ) {
-				$source_post_id = absint( \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) );
-			}
-			$account_id = (int) $this->container->get( \PaywallProjectAccess\Support\Settings::class )->get( 'page_for_account', 0 );
-			if ( $source_post_id > 0 ) {
-				$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $source_post_id ) );
-			} elseif ( $account_id ) {
-				$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $account_id ) );
-			} else {
-				$redirect = add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) );
-			}
-
-			return new WP_REST_Response(
-				array(
-					'changed'    => true,
-					'level_name' => $level->name,
-					'status'     => Subscriber::STATUS_ACTIVE,
-					'redirect'   => $redirect,
-				)
-			);
+			$result = $service->change_plan( $user_id, $quote_id, ActorContext::self_service( $user_id, 'change_plan' ) );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
 		} catch ( \Throwable $e ) {
 			return new WP_Error( 'ppaccess_change_failed', $e->getMessage(), array( 'status' => 502 ) );
 		}
+
+		$source_post_id = absint( $request->get_param( 'source_post_id' ) );
+		if ( $source_post_id <= 0 && '' !== \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) ) {
+			$source_post_id = absint( \PaywallProjectAccess\Support\Request::cookie( 'ppaccess_nag_loc' ) );
+		}
+		$account_id = (int) $this->container->get( \PaywallProjectAccess\Support\Settings::class )->get( 'page_for_account', 0 );
+		if ( $source_post_id > 0 ) {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $source_post_id ) );
+		} elseif ( $account_id ) {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, (string) get_permalink( $account_id ) );
+		} else {
+			$redirect = add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'changed'    => true,
+				'level_name' => $result['level_name'],
+				'status'     => $result['status'],
+				'redirect'   => $redirect,
+			)
+		);
 	}
 
 	/**
@@ -1263,8 +1114,10 @@ final class PublicAuthController extends RestController {
 		}
 		try {
 			do_action( 'ppaccess_subscription_request_cancel', $user_id );
-			$status = $this->subscription_service()->cancel( $user_id );
+			$status = $this->subscription_service()->cancel( $user_id, true, ActorContext::self_service( $user_id, 'cancel_subscription' ) );
 			return new WP_REST_Response( array( 'status' => $status ) );
+		} catch ( AuditUnavailableException $e ) {
+			return new WP_Error( $e->operation_code(), $e->getMessage(), array( 'status' => $e->status() ) );
 		} catch ( Throwable $e ) {
 			return $this->subscription_action_error( 'ppaccess_cancel_failed', $e, $user_id );
 		}
@@ -1287,8 +1140,10 @@ final class PublicAuthController extends RestController {
 		}
 		try {
 			do_action( 'ppaccess_subscription_request_resume', $user_id );
-			$status = $this->subscription_service()->resume( $user_id );
+			$status = $this->subscription_service()->resume( $user_id, ActorContext::self_service( $user_id, 'resume_subscription' ) );
 			return new WP_REST_Response( array( 'status' => $status ) );
+		} catch ( AuditUnavailableException $e ) {
+			return new WP_Error( $e->operation_code(), $e->getMessage(), array( 'status' => $e->status() ) );
 		} catch ( Throwable $e ) {
 			return $this->subscription_action_error( 'ppaccess_resume_failed', $e, $user_id );
 		}

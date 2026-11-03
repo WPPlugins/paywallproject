@@ -580,11 +580,13 @@ final class RestrictionEngine {
 	 * - { action: 'block', reason: 'override_require' | 'level_no_access' }
 	 * - { action: 'defer', reason: 'in_scope' } — meter decision must run client-side via REST.
 	 *
-	 * @param WP_Post $post WordPress post object.
+	 * @param WP_Post     $post    WordPress post object.
+	 * @param int|null    $user_id Reader to decide for. Null means the current user.
+	 * @param string|null $ip      Reader's IP for the exception check. Null means the request IP; an empty string skips the check.
 	 * @return array<string,mixed> Decision array with action and reason.
 	 */
-	public function decide_server_side( WP_Post $post ): array {
-		$user_id = get_current_user_id();
+	public function decide_server_side( WP_Post $post, ?int $user_id = null, ?string $ip = null ): array {
+		$user_id ??= get_current_user_id();
 		if ( $user_id > 0 ) {
 			$bypass = (array) $this->settings->get( 'bypass_restriction_roles', array( 'administrator' ) );
 			$user   = get_userdata( $user_id );
@@ -637,7 +639,7 @@ final class RestrictionEngine {
 
 		$in_scope = ( 'always_require' === $override ) || ( null !== $this->matching_restriction_rule( $post ) );
 
-		if ( $this->ip_blocker->ip_is_in_exception() ) {
+		if ( $this->ip_blocker->ip_is_in_exception( $ip ) ) {
 			return array(
 				'action'         => 'allow',
 				'reason'         => 'ip_exception',
@@ -1516,7 +1518,7 @@ final class RestrictionEngine {
 	 * @param WP_Post $post WordPress post object.
 	 * @return array<string,mixed>|null Matching rule or null if none found.
 	 */
-	private function matching_restriction_rule( WP_Post $post ): ?array {
+	public function matching_restriction_rule( WP_Post $post ): ?array {
 		$rules = (array) $this->settings->get( 'content_restrictions', array() );
 
 		foreach ( $rules as $rule ) {

@@ -17,6 +17,23 @@ namespace PaywallProjectAccess\Support;
 final class Sanitize {
 
 	/**
+	 * Inline tags allowed in short publisher messages shown inside a <p>.
+	 */
+	public const INLINE_HTML = array(
+		'a'      => array(
+			'href'   => true,
+			'title'  => true,
+			'target' => true,
+			'rel'    => true,
+		),
+		'strong' => array(),
+		'b'      => array(),
+		'em'     => array(),
+		'i'      => array(),
+		'br'     => array(),
+	);
+
+	/**
 	 * Sanitize integer array.
 	 *
 	 * @param mixed $value Value to sanitize.

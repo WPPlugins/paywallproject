@@ -74,8 +74,8 @@ final class DashboardPage extends BasePage {
 		/** @var ReadingHistoryRepository $reading */
 		$reading  = $this->container->get( ReadingHistoryRepository::class );
 		$activity = $reading->recent_activity( 12 );
-		$missed           = $stats->missed_payments( 10 );
-		$leads            = $stats->warm_leads(
+		$missed   = $stats->missed_payments( 10 );
+		$leads    = $stats->warm_leads(
 			gmdate( 'Y-m-d', time() - $days * DAY_IN_SECONDS ),
 			gmdate( 'Y-m-d' ),
 			10
@@ -88,6 +88,12 @@ final class DashboardPage extends BasePage {
 		$gift_stats   = $stats->article_gifts_recent( $days );
 		$show_gifts   = $gift_stats['sent'] > 0 || $gift_service->any_level_offers_gifts();
 		$gift_content = $show_gifts ? $stats->top_gifted_content_recent( 10, $days ) : array();
+
+		// Checkout recovery appears once it is switched on, or while records remain.
+		/** @var \PaywallProjectAccess\Subscriptions\AbandonedCheckouts $recovery */
+		$recovery       = $this->container->get( \PaywallProjectAccess\Subscriptions\AbandonedCheckouts::class );
+		$recovery_stats = $recovery->stats( $days );
+		$show_recovery  = $recovery->enabled() || $recovery_stats['abandoned'] > 0;
 
 		$revenue_total    = 0.0;
 		$signup_free      = 0;
@@ -260,6 +266,21 @@ final class DashboardPage extends BasePage {
 							</tbody>
 						</table>
 					<?php endif; ?>
+				</section>
+			<?php endif; ?>
+
+			<?php if ( $show_recovery ) : ?>
+				<section class="ppaccess-card ppaccess-dashboard-card" data-ppaccess-checkout-recovery>
+					<h2><?php esc_html_e( 'Checkout Recovery', 'paywallproject' ); ?></h2>
+					<div style="display:flex;justify-content:space-between;gap:8px;margin:-8px 0 8px;color:var(--ppaccess-muted);font-size:12px;line-height:1.4">
+						<span><?php echo esc_html( sprintf( /* translators: %d: number of days. */ __( 'Last %d days', 'paywallproject' ), $days ) ); ?></span>
+					</div>
+					<div style="display:flex;gap:16px;margin-bottom:12px;font-size:12px">
+						<div><span style="color:#E26B2C;font-weight:600" data-ppaccess-recovery-abandoned><?php echo esc_html( number_format_i18n( (int) $recovery_stats['abandoned'] ) ); ?></span> <span style="color:var(--ppaccess-muted)"><?php esc_html_e( 'abandoned', 'paywallproject' ); ?></span></div>
+						<div><span style="color:var(--ppaccess-chart-converted);font-weight:600" data-ppaccess-recovery-recovered><?php echo esc_html( number_format_i18n( (int) $recovery_stats['recovered'] ) ); ?></span> <span style="color:var(--ppaccess-muted)"><?php esc_html_e( 'recovered', 'paywallproject' ); ?></span></div>
+						<div><span style="color:var(--ppaccess-chart-paid);font-weight:600" data-ppaccess-recovery-rate><?php echo esc_html( sprintf( '%.0f%%', (float) $recovery_stats['rate'] * 100 ) ); ?></span> <span style="color:var(--ppaccess-muted)"><?php esc_html_e( 'recovery rate', 'paywallproject' ); ?></span></div>
+					</div>
+					<p class="ppaccess-dashboard-empty" style="margin:0"><?php esc_html_e( 'Abandoned: checkouts still unpaid when the first reminder came due. Recovered: those paid afterwards.', 'paywallproject' ); ?></p>
 				</section>
 			<?php endif; ?>
 

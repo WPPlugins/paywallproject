@@ -19,6 +19,8 @@ use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\OperationException;
 use PaywallProjectAccess\Support\Settings;
 use RuntimeException;
+use PaywallProjectAccess\Support\ActorContext;
+use PaywallProjectAccess\Support\AuditUnavailableException;
 
 /**
  * Gift checkout use cases — handles pricing, payment intent creation, finalization, and redemption.
@@ -183,14 +185,17 @@ final class GiftCheckoutService {
 			);
 		}
 
-		$customer = $this->stripe->request(
+		// A signed-in purchaser is named too, so Stripe's search finds this
+		// payment with the rest of theirs.
+		$purchaser = get_current_user_id() > 0 ? array( 'metadata[user_id]' => get_current_user_id() ) : array();
+		$customer  = $this->stripe->request(
 			'POST',
 			'customers',
 			array(
 				'email'             => $purchaser_email,
 				'name'              => trim( $names['purchaser_first_name'] . ' ' . $names['purchaser_last_name'] ),
 				'metadata[gift_id]' => $gift_id,
-			)
+			) + $purchaser
 		);
 		if ( ! empty( $customer['error'] ) || empty( $customer['id'] ) ) {
 			throw new OperationException( 'ppaccess_customer_failed', $this->stripe_error_message( $customer, __( 'Could not create Stripe customer.', 'paywallproject' ) ), 502 );
@@ -212,7 +217,7 @@ final class GiftCheckoutService {
 			'metadata[level_id]'                         => $level->id,
 			'metadata[purchaser_email]'                  => $purchaser_email,
 			'metadata[recipient_email]'                  => $recipient_email,
-		);
+		) + $purchaser;
 		if ( is_array( $coupon ) ) {
 			$body['metadata[coupon_id]']   = (int) $coupon['id'];
 			$body['metadata[coupon_code]'] = (string) $coupon['code'];
@@ -344,6 +349,7 @@ final class GiftCheckoutService {
 	 * @param array<string,mixed> $command Command data with token and optional registration fields.
 	 * @return array<string,mixed> Redeem response with status and redirect URL.
 	 * @throws OperationException When the token is missing, gift not found, or redemption fails.
+	 * @throws AuditUnavailableException When the paid subscription's cancel could not be recorded.
 	 */
 	public function redeem_gift( array $command ): array {
 		$token = sanitize_text_field( (string) ( $command['token'] ?? '' ) );
@@ -389,7 +395,10 @@ final class GiftCheckoutService {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( $subscriber && '' !== $subscriber->subscription_id() && $subscriber->is_active() ) {
 			try {
-				$this->subscriptions->cancel( $user_id, false );
+				$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'redeem_gift' ) );
+			} catch ( AuditUnavailableException $e ) {
+				// Nothing was cancelled, so the paid plan would keep billing beside the gift.
+				throw $e;
 			} catch ( \RuntimeException $e ) {
 				// Log but do not block redemption if cancel fails.
 				error_log( 'ppaccess: failed to cancel subscription before gift redemption — ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log

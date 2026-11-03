@@ -254,6 +254,7 @@ final class SubscribeIntentController extends RestController {
 					'card_postal_code'     => $request->get_param( 'card_postal_code' ),
 					'payment_method'       => $request->get_param( 'payment_method' ),
 					'coupon'               => $request->get_param( 'coupon' ),
+					'return_url'           => $request->get_param( 'redirect_to' ),
 					'custom_amount'        => $request->get_param( 'custom_amount' ),
 					'password'             => $request->get_param( 'password' ),
 					'source_post_id'       => $this->source_post_id_from_request( $request ),

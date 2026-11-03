@@ -56,6 +56,8 @@ final class FormHandlerDispatcher {
 		StripeConnectHandler::class,
 		NewsletterGlueBackfillHandler::class,
 		StripeDisconnectHandler::class,
+		SubscriptionActionHandler::class,
+		RefundTransactionHandler::class,
 	);
 
 	/**
@@ -88,6 +90,11 @@ final class FormHandlerDispatcher {
 		}
 		$this->container->get( MigrationBatchHandler::class )->register();
 
+		if ( ! $this->container->has( StripeStatusBatchHandler::class ) ) {
+			$this->container->factory( StripeStatusBatchHandler::class, static fn( Container $c ) => new StripeStatusBatchHandler( $c ) );
+		}
+		$this->container->get( StripeStatusBatchHandler::class )->register();
+
 		if ( ! $this->container->has( SubscriberSearchHandler::class ) ) {
 			$this->container->factory( SubscriberSearchHandler::class, static fn( Container $c ) => new SubscriberSearchHandler( $c ) );
 		}
@@ -97,5 +104,15 @@ final class FormHandlerDispatcher {
 			$this->container->factory( LevelPresetsHandler::class, static fn( Container $c ) => new LevelPresetsHandler( $c ) );
 		}
 		$this->container->get( LevelPresetsHandler::class )->register();
+
+		if ( ! $this->container->has( EEditionBatchHandler::class ) ) {
+			$this->container->factory( EEditionBatchHandler::class, static fn( Container $c ) => new EEditionBatchHandler( $c ) );
+		}
+		$this->container->get( EEditionBatchHandler::class )->register();
+
+		if ( ! $this->container->has( McpSetupHandler::class ) ) {
+			$this->container->factory( McpSetupHandler::class, static fn( Container $c ) => new McpSetupHandler( $c ) );
+		}
+		$this->container->get( McpSetupHandler::class )->register();
 	}
 }

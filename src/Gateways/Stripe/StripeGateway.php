@@ -35,6 +35,12 @@ final class StripeGateway implements Gateway {
 	) {}
 
 	/**
+	 * The one POST that is safe to retry without a key: it previews an invoice
+	 * and creates nothing.
+	 */
+	private const PREVIEW_ENDPOINT = 'invoices/create_preview';
+
+	/**
 	 * Cached platform connection for the current request.
 	 *
 	 * @var PlatformConnection|null
@@ -289,14 +295,21 @@ final class StripeGateway implements Gateway {
 	/**
 	 * Create checkout session.
 	 *
-	 * @param int   $user_id User ID.
-	 * @param Level $level Subscription level.
-	 * @param array $args Additional arguments.
+	 * @param int         $user_id         User ID.
+	 * @param Level       $level           Subscription level.
+	 * @param array       $args            Additional arguments.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function create_checkout_session( int $user_id, Level $level, array $args = array() ): array {
+	public function create_checkout_session( int $user_id, Level $level, array $args = array(), ?string $idempotency_key = null ): array {
 		$user        = get_user_by( 'id', $user_id );
 		$customer_id = $user ? (string) get_user_meta( $user_id, '_ppaccess_subscriber_id', true ) : '';
+		if ( $user && '' === $customer_id ) {
+			// A session opened for a customer can be found by that customer at
+			// Stripe, which abandoned-checkout recovery relies on. If Stripe
+			// won't make one, the session goes by address alone, as before.
+			$customer_id = $this->create_hosted_customer( $user, self::sub_key( $idempotency_key, 'customer' ) );
+		}
 		$success_url = $args['success_url'] ?? add_query_arg( 'ppaccess_subscribed', 1, home_url( '/' ) );
 		$cancel_url  = $args['cancel_url'] ?? home_url( '/' );
 
@@ -377,6 +390,22 @@ final class StripeGateway implements Gateway {
 			}
 		}
 
+		// The PaymentIntent or subscription Stripe makes from the session
+		// carries the reader too, so Stripe's search finds it by user_id long
+		// after the session is gone, whatever customer or address it is under.
+		// The reader's open abandoned checkout, if any, tags both as well
+		// (ppaccess_checkout_payment_metadata, as inline checkout does), with
+		// keys the session doesn't already use, so it can't overwrite the
+		// plugin's own.
+		$child                                  = $level->recurring ? 'subscription_data' : 'payment_intent_data';
+		$body[ $child . '[metadata][user_id]' ] = $user_id;
+		foreach ( (array) apply_filters( 'ppaccess_checkout_payment_metadata', array(), $user_id ) as $key => $value ) {
+			if ( is_string( $key ) && 1 === preg_match( '/^[a-z0-9_]{1,40}$/', $key ) && is_scalar( $value ) && ! isset( $body[ 'metadata[' . $key . ']' ] ) ) {
+				$body[ 'metadata[' . $key . ']' ]            = substr( (string) $value, 0, 500 );
+				$body[ $child . '[metadata][' . $key . ']' ] = substr( (string) $value, 0, 500 );
+			}
+		}
+
 		// If the level has shipping enabled, tell Stripe Checkout to collect a shipping address.
 		// When a specific country preset is set on the level we restrict collection to that country.
 		// Otherwise we allow all Stripe-supported countries by omitting the allowed_countries filter.
@@ -410,6 +439,14 @@ final class StripeGateway implements Gateway {
 			if ( $level->recurring ) {
 				$body['subscription_data[automatic_tax][enabled]'] = 'true';
 			}
+			if ( isset( $body['customer'] ) ) {
+				// Stripe Tax reads an existing customer's address. Without
+				// these, Checkout can't use the one the reader types in.
+				$body['customer_update[address]'] = 'auto';
+				if ( isset( $body['shipping_address_collection[allowed_countries][0]'] ) ) {
+					$body['customer_update[shipping]'] = 'auto';
+				}
+			}
 		}
 
 		// No application fee is set here. On a connected site the hub adds it,
@@ -417,8 +454,34 @@ final class StripeGateway implements Gateway {
 		// side tried to send. That is what makes the fee something PaywallProject
 		// controls rather than something a publisher can edit out of a plugin
 		// running on their own server.
-		$response = $this->request( 'POST', 'checkout/sessions', $body );
+		$response = $this->request( 'POST', 'checkout/sessions', $body, $idempotency_key );
 		return is_array( $response ) ? $response : array();
+	}
+
+	/**
+	 * Make the Stripe customer a hosted checkout opens its session for, and
+	 * keep it on the account as inline checkout does.
+	 *
+	 * @param \WP_User    $user            Reader.
+	 * @param string|null $idempotency_key Stripe idempotency key.
+	 * @return string Customer ID, or '' when Stripe didn't make one.
+	 */
+	private function create_hosted_customer( \WP_User $user, ?string $idempotency_key ): string {
+		$payload = array(
+			'email'             => (string) $user->user_email,
+			'metadata[user_id]' => (int) $user->ID,
+		);
+		$name    = trim( (string) get_user_meta( (int) $user->ID, 'first_name', true ) . ' ' . (string) get_user_meta( (int) $user->ID, 'last_name', true ) );
+		if ( '' !== $name ) {
+			$payload['name'] = $name;
+		}
+		$customer = $this->request( 'POST', 'customers', $payload, $idempotency_key );
+		$id       = (string) ( $customer['id'] ?? '' );
+		if ( ! empty( $customer['error'] ) || 1 !== preg_match( '/^cus_[A-Za-z0-9]+$/', $id ) ) {
+			return '';
+		}
+		update_user_meta( (int) $user->ID, '_ppaccess_subscriber_id', $id );
+		return $id;
 	}
 
 	/**
@@ -435,21 +498,36 @@ final class StripeGateway implements Gateway {
 	}
 
 	/**
+	 * Retrieve an invoice from Stripe.
+	 *
+	 * @param string $invoice_id Invoice ID.
+	 * @return array
+	 */
+	public function retrieve_invoice( string $invoice_id ): array {
+		if ( '' === $invoice_id ) {
+			return array();
+		}
+		return $this->request_idempotent( 'GET', 'invoices/' . rawurlencode( $invoice_id ), array() );
+	}
+
+	/**
 	 * Preview what the immediate proration charge/credit will be when switching
 	 * a subscription to a new price. Returns the Stripe invoice preview object.
 	 *
-	 * @param string $subscription_id   Subscription ID.
-	 * @param string $new_price_id      New price ID.
-	 * @param string $surcharge_price_id Optional surcharge price ID.
-	 * @param string $stripe_coupon_id  Optional Stripe coupon ID.
+	 * @param string                     $subscription_id    Subscription ID.
+	 * @param string|array<string,mixed> $new_price    New price ID, or inline price data from price_data_for().
+	 * @param string                     $surcharge_price_id Optional surcharge price ID.
+	 * @param string                     $stripe_coupon_id   Optional Stripe coupon ID.
+	 * @param int                        $proration_date     Timestamp to prorate at; 0 means now.
+	 * @param array<string,mixed>        $subscription       The subscription, when the caller already fetched it.
 	 * @return array
 	 */
-	public function preview_proration( string $subscription_id, string $new_price_id, string $surcharge_price_id = '', string $stripe_coupon_id = '' ): array {
-		if ( '' === $subscription_id || '' === $new_price_id ) {
+	public function preview_proration( string $subscription_id, string|array $new_price, string $surcharge_price_id = '', string $stripe_coupon_id = '', int $proration_date = 0, array $subscription = array() ): array {
+		if ( '' === $subscription_id || array() === $new_price || '' === $new_price ) {
 			return array();
 		}
 
-		$sub = $this->retrieve_subscription( $subscription_id );
+		$sub = empty( $subscription['items']['data'][0]['id'] ) ? $this->retrieve_subscription( $subscription_id ) : $subscription;
 		if ( empty( $sub['items']['data'][0]['id'] ) ) {
 			return array();
 		}
@@ -459,22 +537,25 @@ final class StripeGateway implements Gateway {
 		$body = array(
 			'subscription'                             => $subscription_id,
 			'subscription_details[items][0][id]'       => (string) $existing_items[0]['id'],
-			'subscription_details[items][0][price]'    => $new_price_id,
 			'subscription_details[proration_behavior]' => 'always_invoice',
-			'subscription_details[proration_date]'     => time(),
+			'subscription_details[proration_date]'     => $proration_date > 0 ? $proration_date : time(),
 		);
+		if ( is_string( $new_price ) ) {
+			$body['subscription_details[items][0][price]'] = $new_price;
+		} else {
+			foreach ( $new_price as $field => $value ) {
+				$body[ "subscription_details[items][0][price_data][{$field}]" ] = $value;
+			}
+		}
 
 		if ( '' !== $surcharge_price_id ) {
-			// Add the surcharge as a new item in the preview.
 			$body['subscription_details[items][1][price]'] = $surcharge_price_id;
-			// Remove any pre-existing extra items beyond item[0].
 			foreach ( array_slice( $existing_items, 1 ) as $i => $item ) {
 				$idx = $i + 2;
 				$body[ "subscription_details[items][{$idx}][id]" ]      = (string) $item['id'];
 				$body[ "subscription_details[items][{$idx}][deleted]" ] = 'true';
 			}
 		} else {
-			// No surcharge — mark any existing extra items as deleted.
 			foreach ( array_slice( $existing_items, 1 ) as $i => $item ) {
 				$idx = $i + 1;
 				$body[ "subscription_details[items][{$idx}][id]" ]      = (string) $item['id'];
@@ -501,15 +582,18 @@ final class StripeGateway implements Gateway {
 	 * Update an existing subscription to a new price in-place (proration applied).
 	 * Returns the updated subscription object.
 	 *
-	 * @param string $subscription_id  Subscription ID.
-	 * @param string $new_price_id     New price ID.
-	 * @param int    $level_id         Level ID to store in subscription metadata (0 = skip).
-	 * @param string $stripe_coupon_id Optional Stripe coupon ID.
-	 * @param bool   $remove_discount  Whether to remove the existing discount.
+	 * @param string              $subscription_id  Subscription ID.
+	 * @param string              $new_price_id     New price ID.
+	 * @param int                 $level_id         Level ID to store in subscription metadata (0 = skip).
+	 * @param string              $stripe_coupon_id Optional Stripe coupon ID.
+	 * @param bool                $remove_discount  Whether to remove the existing discount.
+	 * @param string|null         $idempotency_key Stripe idempotency key.
+	 * @param int                 $proration_date  Timestamp to prorate at; 0 means now.
+	 * @param array<string,mixed> $subscription The subscription, when the caller already fetched it.
 	 * @return array
 	 */
-	public function update_subscription_price( string $subscription_id, string $new_price_id, int $level_id = 0, string $stripe_coupon_id = '', bool $remove_discount = false ): array {
-		return $this->update_subscription_items( $subscription_id, $new_price_id, '', $level_id, $stripe_coupon_id, $remove_discount );
+	public function update_subscription_price( string $subscription_id, string $new_price_id, int $level_id = 0, string $stripe_coupon_id = '', bool $remove_discount = false, ?string $idempotency_key = null, int $proration_date = 0, array $subscription = array() ): array {
+		return $this->update_subscription_items( $subscription_id, $new_price_id, '', $level_id, $stripe_coupon_id, $remove_discount, $idempotency_key, $proration_date, $subscription );
 	}
 
 	/**
@@ -520,20 +604,23 @@ final class StripeGateway implements Gateway {
 	 * $surcharge_price_id is empty; if provided, a second item is added or
 	 * updated.
 	 *
-	 * @param string $subscription_id   Stripe subscription ID.
-	 * @param string $new_price_id      New base price ID.
-	 * @param string $surcharge_price_id Surcharge price ID, or '' to remove surcharge item.
-	 * @param int    $level_id          Level ID for metadata.
-	 * @param string $stripe_coupon_id  Optional Stripe coupon ID.
-	 * @param bool   $remove_discount   Whether to remove the existing discount.
+	 * @param string              $subscription_id   Stripe subscription ID.
+	 * @param string              $new_price_id      New base price ID.
+	 * @param string              $surcharge_price_id Surcharge price ID, or '' to remove surcharge item.
+	 * @param int                 $level_id          Level ID for metadata.
+	 * @param string              $stripe_coupon_id  Optional Stripe coupon ID.
+	 * @param bool                $remove_discount   Whether to remove the existing discount.
+	 * @param string|null         $idempotency_key Stripe idempotency key.
+	 * @param int                 $proration_date  Timestamp to prorate at; 0 means now. A commit passes its preview's date so both see the same proration.
+	 * @param array<string,mixed> $subscription The subscription, when the caller already fetched it.
 	 * @return array Stripe subscription response.
 	 */
-	public function update_subscription_items( string $subscription_id, string $new_price_id, string $surcharge_price_id = '', int $level_id = 0, string $stripe_coupon_id = '', bool $remove_discount = false ): array {
+	public function update_subscription_items( string $subscription_id, string $new_price_id, string $surcharge_price_id = '', int $level_id = 0, string $stripe_coupon_id = '', bool $remove_discount = false, ?string $idempotency_key = null, int $proration_date = 0, array $subscription = array() ): array {
 		if ( '' === $subscription_id || '' === $new_price_id ) {
 			return array();
 		}
 
-		$sub = $this->retrieve_subscription( $subscription_id );
+		$sub = empty( $subscription['items']['data'][0]['id'] ) ? $this->retrieve_subscription( $subscription_id ) : $subscription;
 		if ( empty( $sub['items']['data'][0]['id'] ) ) {
 			return array();
 		}
@@ -541,12 +628,13 @@ final class StripeGateway implements Gateway {
 		$items       = (array) ( $sub['items']['data'] ?? array() );
 		$base_item   = (string) $items[0]['id'];
 		$second_item = isset( $items[1]['id'] ) ? (string) $items[1]['id'] : '';
+		$extra_items = array_slice( $items, 1 );
 
 		$body = array(
 			'items[0][id]'         => $base_item,
 			'items[0][price]'      => $new_price_id,
 			'proration_behavior'   => 'always_invoice',
-			'proration_date'       => time(),
+			'proration_date'       => $proration_date > 0 ? $proration_date : time(),
 			'cancel_at_period_end' => 'false',
 		);
 		if ( $level_id > 0 ) {
@@ -559,25 +647,28 @@ final class StripeGateway implements Gateway {
 			$body['discounts'] = '';
 		}
 
+		// Mirror preview_proration(): one surcharge item at most, every other
+		// extra item removed, so the preview and the invoice see the same items.
+		$next = 1;
 		if ( '' !== $surcharge_price_id ) {
 			if ( '' !== $second_item ) {
-				// Update existing surcharge item.
-				$body['items[1][id]']    = $second_item;
-				$body['items[1][price]'] = $surcharge_price_id;
-			} else {
-				// Add new surcharge item.
-				$body['items[1][price]'] = $surcharge_price_id;
+				$body['items[1][id]'] = $second_item;
+				$extra_items          = array_slice( $items, 2 );
 			}
-		} elseif ( '' !== $second_item ) {
-			// No surcharge on new level — remove the existing surcharge item.
-			$body['items[1][id]']      = $second_item;
-			$body['items[1][deleted]'] = 'true';
+			$body['items[1][price]'] = $surcharge_price_id;
+			$next                    = 2;
+		}
+		foreach ( $extra_items as $item ) {
+			$body[ "items[{$next}][id]" ]      = (string) $item['id'];
+			$body[ "items[{$next}][deleted]" ] = 'true';
+			++$next;
 		}
 
 		return $this->request(
 			'POST',
 			'subscriptions/' . rawurlencode( $subscription_id ),
-			$body
+			$body,
+			$idempotency_key
 		);
 	}
 
@@ -587,11 +678,12 @@ final class StripeGateway implements Gateway {
 	 * only the surcharge needs to change; avoids a spurious full-plan charge
 	 * that would occur if we sent item[0][price] through update_subscription_items.
 	 *
-	 * @param string $subscription_id   Stripe subscription ID.
-	 * @param string $surcharge_price_id Surcharge price ID to add/replace, or '' to remove.
+	 * @param string      $subscription_id   Stripe subscription ID.
+	 * @param string      $surcharge_price_id Surcharge price ID to add/replace, or '' to remove.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array Stripe subscription response.
 	 */
-	public function update_surcharge_only( string $subscription_id, string $surcharge_price_id ): array {
+	public function update_surcharge_only( string $subscription_id, string $surcharge_price_id, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id ) {
 			return array();
 		}
@@ -628,51 +720,55 @@ final class StripeGateway implements Gateway {
 		return $this->request(
 			'POST',
 			'subscriptions/' . rawurlencode( $subscription_id ),
-			$body
+			$body,
+			$idempotency_key
 		);
 	}
 
 	/**
 	 * Delete a subscription's discount.
 	 *
-	 * @param string $subscription_id Subscription ID.
-	 * @return void
+	 * @param string      $subscription_id Subscription ID.
+	 * @param string|null $idempotency_key Stripe idempotency key.
+	 * @return array Stripe response with the deleted discount or an error, or empty without a subscription ID.
 	 */
-	public function delete_subscription_discount( string $subscription_id ): void {
+	public function delete_subscription_discount( string $subscription_id, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id ) {
-			return;
+			return array();
 		}
-		$this->request( 'DELETE', 'subscriptions/' . rawurlencode( $subscription_id ) . '/discount', array() );
+		return $this->request( 'DELETE', 'subscriptions/' . rawurlencode( $subscription_id ) . '/discount', array(), $idempotency_key );
 	}
 
 	/**
 	 * Cancel subscription.
 	 *
-	 * @param string $subscription_id Subscription ID.
-	 * @param bool   $at_period_end   Whether to cancel at period end.
+	 * @param string      $subscription_id Subscription ID.
+	 * @param bool        $at_period_end   Whether to cancel at period end.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function cancel_subscription( string $subscription_id, bool $at_period_end = true ): array {
+	public function cancel_subscription( string $subscription_id, bool $at_period_end = true, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id ) {
 			return array();
 		}
 		if ( $at_period_end ) {
-			return $this->request( 'POST', 'subscriptions/' . rawurlencode( $subscription_id ), array( 'cancel_at_period_end' => 'true' ) );
+			return $this->request( 'POST', 'subscriptions/' . rawurlencode( $subscription_id ), array( 'cancel_at_period_end' => 'true' ), $idempotency_key );
 		}
-		return $this->request( 'DELETE', 'subscriptions/' . rawurlencode( $subscription_id ), array() );
+		return $this->request( 'DELETE', 'subscriptions/' . rawurlencode( $subscription_id ), array(), $idempotency_key );
 	}
 
 	/**
 	 * Resume subscription.
 	 *
-	 * @param string $subscription_id Subscription ID.
+	 * @param string      $subscription_id Subscription ID.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function resume_subscription( string $subscription_id ): array {
+	public function resume_subscription( string $subscription_id, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id ) {
 			return array();
 		}
-		return $this->request( 'POST', 'subscriptions/' . rawurlencode( $subscription_id ), array( 'cancel_at_period_end' => 'false' ) );
+		return $this->request( 'POST', 'subscriptions/' . rawurlencode( $subscription_id ), array( 'cancel_at_period_end' => 'false' ), $idempotency_key );
 	}
 
 	/**
@@ -715,74 +811,91 @@ final class StripeGateway implements Gateway {
 	 * its hosted link), which is why this is used to finalize an invoice once
 	 * the subscription behind it is gone and access has already been revoked.
 	 *
-	 * @param string $invoice_id Stripe invoice ID.
+	 * @param string      $invoice_id      Stripe invoice ID.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array Stripe response.
 	 */
-	public function void_invoice( string $invoice_id ): array {
+	public function void_invoice( string $invoice_id, ?string $idempotency_key = null ): array {
 		if ( '' === $invoice_id ) {
 			return array();
 		}
-		return $this->request( 'POST', 'invoices/' . rawurlencode( $invoice_id ) . '/void', array() );
+		return $this->request( 'POST', 'invoices/' . rawurlencode( $invoice_id ) . '/void', array(), $idempotency_key );
 	}
 
 	/**
 	 * Apply a coupon/discount to an existing subscription without changing the price or triggering proration.
 	 *
-	 * @param string $subscription_id Stripe subscription ID.
-	 * @param string $stripe_coupon_id Stripe coupon ID.
+	 * @param string      $subscription_id Stripe subscription ID.
+	 * @param string      $stripe_coupon_id Stripe coupon ID.
+	 * @param string|null $idempotency_key  Stripe idempotency key.
 	 * @return array Stripe subscription response.
 	 */
-	public function apply_coupon_to_subscription( string $subscription_id, string $stripe_coupon_id ): array {
+	public function apply_coupon_to_subscription( string $subscription_id, string $stripe_coupon_id, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id || '' === $stripe_coupon_id ) {
 			return array();
 		}
 		return $this->request(
 			'POST',
 			'subscriptions/' . rawurlencode( $subscription_id ),
-			array( 'discounts[0][coupon]' => $stripe_coupon_id )
+			array( 'discounts[0][coupon]' => $stripe_coupon_id ),
+			$idempotency_key
 		);
 	}
 
 	/**
 	 * Create a new subscription for an existing customer.
 	 *
-	 * @param string $customer_id  Stripe customer ID.
-	 * @param string $price_id     Stripe price ID.
-	 * @param int    $access_until Optional first billing timestamp.
+	 * @param string      $customer_id  Stripe customer ID.
+	 * @param string      $price_id     Stripe price ID.
+	 * @param int         $access_until    Optional first billing timestamp.
+	 * @param string|null $idempotency_key Stripe idempotency key.
+	 * @param int         $user_id         Reader, tagged as metadata[user_id] so Stripe's search finds it.
 	 * @return array
 	 */
-	public function create_subscription( string $customer_id, string $price_id, int $access_until = 0 ): array {
+	public function create_subscription( string $customer_id, string $price_id, int $access_until = 0, ?string $idempotency_key = null, int $user_id = 0 ): array {
 		if ( '' === $customer_id || '' === $price_id ) {
 			return array();
 		}
+		// A declined first charge otherwise leaves an incomplete subscription
+		// and no error, which a caller would record as active. Staff start
+		// these, so the customer is off session.
 		$body = array(
-			'customer'        => $customer_id,
-			'items[0][price]' => $price_id,
+			'customer'         => $customer_id,
+			'items[0][price]'  => $price_id,
+			'payment_behavior' => 'error_if_incomplete',
+			'off_session'      => 'true',
+			'expand[0]'        => 'latest_invoice',
 		);
+		if ( $user_id > 0 ) {
+			$body['metadata[user_id]'] = $user_id;
+		}
 		if ( $access_until > time() ) {
 			// Try billing_cycle_anchor first — keeps subscription active in Stripe.
 			$body['billing_cycle_anchor'] = (string) $access_until;
 			$body['proration_behavior']   = 'none';
-			$result                       = $this->request( 'POST', 'subscriptions', $body );
+			$result                       = $this->request( 'POST', 'subscriptions', $body, $idempotency_key );
 			// If the date exceeds the plan's next natural billing date, fall back to trial_end.
+			// Stripe rejects a reused key with a different body, so the fallback
+			// gets its own key derived from the first.
 			if ( ! empty( $result['error'] ) && false !== strpos( (string) ( $result['error']['message'] ?? '' ), 'billing_cycle_anchor' ) ) {
 				unset( $body['billing_cycle_anchor'], $body['proration_behavior'] );
 				$body['trial_end'] = (string) $access_until;
-				$result            = $this->request( 'POST', 'subscriptions', $body );
+				$result            = $this->request( 'POST', 'subscriptions', $body, self::sub_key( $idempotency_key, 'trial' ) );
 			}
 			return $result;
 		}
-		return $this->request( 'POST', 'subscriptions', $body );
+		return $this->request( 'POST', 'subscriptions', $body, $idempotency_key );
 	}
 
 	/**
 	 * Update subscription period end.
 	 *
-	 * @param string $subscription_id Subscription ID.
-	 * @param int    $new_period_end New period end timestamp.
+	 * @param string      $subscription_id Subscription ID.
+	 * @param int         $new_period_end  New period end timestamp.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function update_subscription_period_end( string $subscription_id, int $new_period_end ): array {
+	public function update_subscription_period_end( string $subscription_id, int $new_period_end, ?string $idempotency_key = null ): array {
 		if ( '' === $subscription_id || $new_period_end <= 0 ) {
 			return array();
 		}
@@ -794,7 +907,8 @@ final class StripeGateway implements Gateway {
 			array(
 				'trial_end'          => $new_period_end,
 				'proration_behavior' => 'none',
-			)
+			),
+			$idempotency_key
 		);
 	}
 
@@ -814,37 +928,89 @@ final class StripeGateway implements Gateway {
 	/**
 	 * Update customer.
 	 *
-	 * @param string $customer_id Customer ID.
-	 * @param array  $params      Parameters.
+	 * @param string      $customer_id     Customer ID.
+	 * @param array       $params          Parameters.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function update_customer( string $customer_id, array $params ): array {
+	public function update_customer( string $customer_id, array $params, ?string $idempotency_key = null ): array {
 		if ( '' === $customer_id ) {
 			return array();
 		}
-		return $this->request( 'POST', 'customers/' . rawurlencode( $customer_id ), $params );
+		return $this->request( 'POST', 'customers/' . rawurlencode( $customer_id ), $params, $idempotency_key );
+	}
+
+	/**
+	 * The charge behind a payment intent (`pi_`) or charge (`ch_`) reference.
+	 *
+	 * @param string $reference Payment intent or charge ID.
+	 * @return array Charge object, or an `error` array.
+	 */
+	public function retrieve_charge( string $reference ): array {
+		if ( str_starts_with( $reference, 'ch_' ) ) {
+			return $this->request_idempotent( 'GET', 'charges/' . rawurlencode( $reference ), array() );
+		}
+		if ( ! str_starts_with( $reference, 'pi_' ) ) {
+			return array( 'error' => array( 'message' => 'Not a Stripe payment reference.' ) );
+		}
+		$intent = $this->request_idempotent( 'GET', 'payment_intents/' . rawurlencode( $reference ), array( 'expand[0]' => 'latest_charge' ) );
+		if ( isset( $intent['error'] ) ) {
+			return $intent;
+		}
+		$charge = $intent['latest_charge'] ?? null;
+		return is_array( $charge ) ? $charge : array( 'error' => array( 'message' => 'The payment has no charge to refund.' ) );
+	}
+
+	/**
+	 * Refund a charge in full or in part. The response carries the charge
+	 * expanded, so the caller reads the new refunded total from Stripe.
+	 *
+	 * @param string              $payment         Payment intent (`pi_`) or charge (`ch_`) ID.
+	 * @param int|null            $amount          Amount in the currency's smallest unit, or null for the full remainder.
+	 * @param string              $reason          Stripe reason, or '' for none.
+	 * @param string              $idempotency_key Stripe idempotency key.
+	 * @param array<string,mixed> $metadata        Refund metadata, scalar values only.
+	 * @return array Refund object, or an `error` array.
+	 */
+	public function create_refund( string $payment, ?int $amount, string $reason, string $idempotency_key, array $metadata = array() ): array {
+		$body = array(
+			( str_starts_with( $payment, 'ch_' ) ? 'charge' : 'payment_intent' ) => $payment,
+			'expand[0]' => 'charge',
+		);
+		if ( null !== $amount ) {
+			$body['amount'] = $amount;
+		}
+		if ( '' !== $reason ) {
+			$body['reason'] = $reason;
+		}
+		foreach ( $metadata as $name => $value ) {
+			$body[ 'metadata[' . $name . ']' ] = (string) $value;
+		}
+		return $this->request( 'POST', 'refunds', $body, $idempotency_key );
 	}
 
 	/**
 	 * Create billing portal session.
 	 *
-	 * @param string $customer_id Customer ID.
-	 * @param string $return_url Return URL.
+	 * @param string      $customer_id     Customer ID.
+	 * @param string      $return_url      Return URL.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return string
 	 */
-	public function create_billing_portal_session( string $customer_id, string $return_url ): string {
-		$response = $this->create_billing_portal_session_data( $customer_id, $return_url );
+	public function create_billing_portal_session( string $customer_id, string $return_url, ?string $idempotency_key = null ): string {
+		$response = $this->create_billing_portal_session_data( $customer_id, $return_url, $idempotency_key );
 		return (string) ( $response['url'] ?? '' );
 	}
 
 	/**
 	 * Create billing portal session data.
 	 *
-	 * @param string $customer_id Customer ID.
-	 * @param string $return_url Return URL.
+	 * @param string      $customer_id     Customer ID.
+	 * @param string      $return_url      Return URL.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function create_billing_portal_session_data( string $customer_id, string $return_url ): array {
+	public function create_billing_portal_session_data( string $customer_id, string $return_url, ?string $idempotency_key = null ): array {
 		if ( '' === $customer_id ) {
 			return array();
 		}
@@ -854,18 +1020,20 @@ final class StripeGateway implements Gateway {
 			array(
 				'customer'   => $customer_id,
 				'return_url' => $return_url,
-			)
+			),
+			$idempotency_key
 		);
 	}
 
 	/**
 	 * Create coupon.
 	 *
-	 * @param array  $coupon Coupon data.
-	 * @param string $currency Currency.
+	 * @param array       $coupon          Coupon data.
+	 * @param string      $currency        Currency.
+	 * @param string|null $idempotency_key Stripe idempotency key.
 	 * @return array
 	 */
-	public function create_coupon( array $coupon, string $currency ): array {
+	public function create_coupon( array $coupon, string $currency, ?string $idempotency_key = null ): array {
 		$type  = (string) ( $coupon['type'] ?? 'percent' );
 		$value = (float) ( $coupon['value'] ?? 0 );
 		$body  = array(
@@ -882,27 +1050,34 @@ final class StripeGateway implements Gateway {
 			$body['percent_off'] = min( 100, max( 0, $value ) );
 		}
 
-		return $this->request( 'POST', 'coupons', $body );
+		// With no operation key, the same body from this site always sends the
+		// same key, so a retry or a preview racing a commit replays one coupon.
+		if ( null === $idempotency_key ) {
+			$idempotency_key = 'ppaccess-coupon-' . md5( home_url() . '|' . wp_json_encode( $body ) );
+		}
+		return $this->request( 'POST', 'coupons', $body, $idempotency_key );
 	}
 
 	/**
 	 * Ensure product and price exist.
 	 *
-	 * @param Level $level Level.
-	 * @return array
+	 * @param Level       $level           Level.
+	 * @param string|null $idempotency_key Stripe idempotency key. Each write derives its own
+	 *                                     key from it, because Stripe refuses one key with two bodies.
+	 * @return array Product and price IDs, or nulls when the level's cached price is still valid.
 	 */
-	public function ensure_product_and_price( Level $level ): array {
+	public function ensure_product_and_price( Level $level, ?string $idempotency_key = null ): array {
 		if ( ! $this->is_configured() ) {
 			return array(
 				'product' => null,
 				'price'   => null,
 			);
 		}
-		$product_id       = $level->stripe_product_id;
-		$existing_price   = $level->stripe_price_id;
+		$product_id       = (string) $level->stripe_product_id;
+		$existing_price   = (string) $level->stripe_price_id;
 		$product_is_valid = false;
 
-		if ( $product_id ) {
+		if ( '' !== $product_id ) {
 			$existing_product = $this->request( 'GET', 'products/' . rawurlencode( $product_id ), array() );
 			$product_is_valid = empty( $existing_product['error'] ) && ! empty( $existing_product['active'] );
 		}
@@ -917,21 +1092,18 @@ final class StripeGateway implements Gateway {
 			$product_body['tax_code'] = $tax_code;
 		}
 
+		$price_may_be_reused = $product_is_valid && '' !== $existing_price;
 		if ( ! $product_is_valid ) {
-			// Product missing or archived — create a fresh one (and force a new price).
-			$product        = $this->request( 'POST', 'products', $product_body );
-			$product_id     = (string) ( $product['id'] ?? '' );
-			$existing_price = ''; // Force new price since the old one belongs to the archived product.
+			$product    = $this->request( 'POST', 'products', $product_body, self::sub_key( $idempotency_key, 'product' ) );
+			$product_id = (string) ( $product['id'] ?? '' );
 		} elseif ( '' !== $product_id ) {
-			// Product exists — sync the tax_code in case it was just enabled/changed.
-			$this->request( 'POST', 'products/' . rawurlencode( $product_id ), $product_body );
+			$this->request( 'POST', 'products/' . rawurlencode( $product_id ), $product_body, self::sub_key( $idempotency_key, 'product-sync' ) );
 		}
 
-		// Stripe prices are immutable. If a price already exists, check whether
-		// the amount, currency, or interval has changed. If so, archive the old
-		// price and create a new one so new checkouts use the updated price.
-		// Existing subscriptions are unaffected until their next renewal.
-		if ( '' !== $existing_price ) {
+		// Stripe prices are immutable, so a changed amount, currency, or interval
+		// needs a new price. The old one stays active for the subscriptions that
+		// still reference it.
+		if ( $price_may_be_reused ) {
 			$existing = $this->request( 'GET', 'prices/' . rawurlencode( $existing_price ), array() );
 			$changed  = ! empty( $existing['error'] );
 
@@ -960,25 +1132,9 @@ final class StripeGateway implements Gateway {
 					'price'   => null,
 				);
 			}
-
-			// Leave the old price active in Stripe — existing subscriptions may
-			// still reference it, and it may be needed for manual adjustments.
 		}
 
-		$price = $this->request(
-			'POST',
-			'prices',
-			array_filter(
-				array(
-					'product'                   => $product_id,
-					'currency'                  => strtolower( $level->currency ),
-					'unit_amount'               => (int) round( $level->price * 100 ),
-					'recurring[interval]'       => $level->recurring ? $level->interval : null,
-					'recurring[interval_count]' => $level->recurring ? max( 1, $level->interval_count ) : null,
-				),
-				static fn( $v ) => null !== $v
-			)
-		);
+		$price = $this->request( 'POST', 'prices', self::price_data_for( $level, $product_id ), self::sub_key( $idempotency_key, 'price' ) );
 		return array(
 			'product' => $product_id,
 			'price'   => (string) ( $price['id'] ?? '' ),
@@ -986,21 +1142,59 @@ final class StripeGateway implements Gateway {
 	}
 
 	/**
+	 * The price body a level maps to. ensure_product_and_price() posts it to
+	 * create the price; a preview sends it inline as price_data, so the quote
+	 * matches the price the commit creates.
+	 *
+	 * @param Level  $level      Level.
+	 * @param string $product_id Stripe product ID.
+	 * @return array<string,string|int>
+	 */
+	public static function price_data_for( Level $level, string $product_id ): array {
+		return array_filter(
+			array(
+				'product'                   => $product_id,
+				'currency'                  => strtolower( $level->currency ),
+				'unit_amount'               => (int) round( $level->price * 100 ),
+				'recurring[interval]'       => $level->recurring ? $level->interval : null,
+				'recurring[interval_count]' => $level->recurring ? max( 1, $level->interval_count ) : null,
+			),
+			static fn( $v ) => null !== $v
+		);
+	}
+
+	/**
+	 * Key for one write inside an operation that makes several.
+	 *
+	 * @param string|null $idempotency_key The operation's key.
+	 * @param string      $suffix          Names the write.
+	 * @return string|null
+	 */
+	private static function sub_key( ?string $idempotency_key, string $suffix ): ?string {
+		return null === $idempotency_key ? null : $idempotency_key . '-' . $suffix;
+	}
+
+	/**
 	 * Make request to Stripe API.
 	 *
-	 * @param string $method HTTP method.
-	 * @param string $endpoint API endpoint.
-	 * @param array  $body Request body.
+	 * @param string      $method          HTTP method.
+	 * @param string      $endpoint        API endpoint.
+	 * @param array       $body            Request body.
+	 * @param string|null $idempotency_key Sent as the Idempotency-Key header, so Stripe replays
+	 *                                     a repeated mutation instead of running it twice.
 	 * @return array
 	 */
-	public function request( string $method, string $endpoint, array $body ): array {
+	public function request( string $method, string $endpoint, array $body, ?string $idempotency_key = null ): array {
+		if ( '' === $idempotency_key ) {
+			$idempotency_key = null;
+		}
 		// A connected site has no Stripe credentials of its own. Its calls go to
 		// the PaywallProject hub, which holds the platform key, pins the request
 		// to this site's account and adds the platform fee. Routing here rather
 		// than at every call site means nothing has to remember to do it.
 		$connection = $this->platform_connection();
 		if ( $connection instanceof PlatformConnection ) {
-			return $this->proxied_request( $connection, $method, $endpoint, $body );
+			return $this->proxied_request( $connection, $method, $endpoint, $body, $idempotency_key );
 		}
 
 		$secret = $this->secret_key();
@@ -1013,6 +1207,9 @@ final class StripeGateway implements Gateway {
 			'Stripe-Version' => '2024-04-10',
 			'Content-Type'   => 'application/x-www-form-urlencoded',
 		);
+		if ( null !== $idempotency_key ) {
+			$headers['Idempotency-Key'] = $idempotency_key;
+		}
 
 		$args = array(
 			'method'  => $method,
@@ -1022,7 +1219,9 @@ final class StripeGateway implements Gateway {
 		if ( in_array( strtoupper( $method ), array( 'POST', 'PUT', 'PATCH' ), true ) ) {
 			$args['body'] = http_build_query( $body );
 		} elseif ( ! empty( $body ) ) {
-			$url = add_query_arg( $body, $url );
+			// add_query_arg() leaves the values it adds as they are, so a '+'
+			// in an email address would reach Stripe as a space.
+			$url = add_query_arg( urlencode_deep( $body ), $url );
 		}
 		$response = wp_remote_request( $url, $args );
 		if ( is_wp_error( $response ) ) {
@@ -1039,13 +1238,22 @@ final class StripeGateway implements Gateway {
 	 * downstream — error handling, `['error']['message']` checks, the lot —
 	 * behaves the same whether a site is connected or using its own keys.
 	 *
-	 * @param PlatformConnection $connection Stored connection.
-	 * @param string             $method     HTTP method.
-	 * @param string             $endpoint   Stripe endpoint.
-	 * @param array              $body       Request body.
+	 * @param PlatformConnection $connection      Stored connection.
+	 * @param string             $method          HTTP method.
+	 * @param string             $endpoint        Stripe endpoint.
+	 * @param array              $body            Request body.
+	 * @param string|null        $idempotency_key Forwarded for the hub to pass to Stripe.
 	 * @return array
 	 */
-	private function proxied_request( PlatformConnection $connection, string $method, string $endpoint, array $body ): array {
+	private function proxied_request( PlatformConnection $connection, string $method, string $endpoint, array $body, ?string $idempotency_key = null ): array {
+		$payload = array(
+			'method'   => strtoupper( $method ),
+			'endpoint' => ltrim( $endpoint, '/' ),
+			'params'   => $body,
+		);
+		if ( null !== $idempotency_key ) {
+			$payload['idempotency_key'] = $idempotency_key;
+		}
 		$response = wp_remote_post(
 			ConnectService::hub_url() . '/stripe',
 			array(
@@ -1061,13 +1269,7 @@ final class StripeGateway implements Gateway {
 					'Content-Type'  => 'application/json',
 					'Accept'        => 'application/json',
 				),
-				'body'    => (string) wp_json_encode(
-					array(
-						'method'   => strtoupper( $method ),
-						'endpoint' => ltrim( $endpoint, '/' ),
-						'params'   => $body,
-					)
-				),
+				'body'    => (string) wp_json_encode( $payload ),
 			)
 		);
 
@@ -1106,6 +1308,9 @@ final class StripeGateway implements Gateway {
 	 * @return array
 	 */
 	public function request_idempotent( string $method, string $endpoint, array $body ): array {
+		if ( 'GET' !== strtoupper( $method ) && self::PREVIEW_ENDPOINT !== $endpoint ) {
+			return array( 'error' => array( 'message' => 'request_idempotent() retries without a key and is for reads only.' ) );
+		}
 		$max_attempts = 3;
 		$result       = array();
 		for ( $attempt = 1; $attempt <= $max_attempts; $attempt++ ) {

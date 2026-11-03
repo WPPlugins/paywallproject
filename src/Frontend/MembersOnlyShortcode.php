@@ -53,24 +53,8 @@ final class MembersOnlyShortcode {
 	public function members_only( array $atts, ?string $content = null, string $tag = 'ppaccess_members_only' ): string {
 		$atts = shortcode_atts( array( 'levels' => '' ), $atts, $tag );
 
-		$user_id = get_current_user_id();
-		if ( 0 === $user_id ) {
-			return '';
-		}
-
-		// Site managers configured to bypass restrictions can always see the
-		// content (e.g. an administrator previewing or editing a gated page),
-		// mirroring RestrictionEngine's role_bypass behavior.
-		if ( $this->user_can_bypass( $user_id ) ) {
-			return EnclosedContent::render( $content );
-		}
-
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return '';
-		}
-
-		if ( ! self::level_matches( $subscriber->level_id(), (string) $atts['levels'] ) ) {
+		$bypass = (array) $this->settings->get( 'bypass_restriction_roles', array( 'administrator' ) );
+		if ( ! self::visible_to( get_current_user_id(), (string) $atts['levels'], $bypass ) ) {
 			return '';
 		}
 
@@ -78,18 +62,24 @@ final class MembersOnlyShortcode {
 	}
 
 	/**
-	 * Whether the given user's role lets them bypass content restrictions.
+	 * Whether a user sees a members-only section. Users whose role is in the
+	 * bypass list always do, mirroring RestrictionEngine's role_bypass, so an
+	 * administrator can preview a gated page.
 	 *
-	 * @param int $user_id The user ID.
-	 * @return bool
+	 * @param int      $user_id      The user ID, or 0 for a visitor.
+	 * @param string   $levels_csv   The shortcode's `levels` attribute.
+	 * @param string[] $bypass_roles Roles that bypass restrictions.
 	 */
-	private function user_can_bypass( int $user_id ): bool {
-		$bypass = (array) $this->settings->get( 'bypass_restriction_roles', array( 'administrator' ) );
-		if ( empty( $bypass ) ) {
+	public static function visible_to( int $user_id, string $levels_csv, array $bypass_roles ): bool {
+		if ( 0 === $user_id ) {
 			return false;
 		}
 		$user = get_userdata( $user_id );
-		return $user && (bool) array_intersect( (array) $user->roles, $bypass );
+		if ( $user && array_intersect( (array) $user->roles, $bypass_roles ) ) {
+			return true;
+		}
+		$subscriber = Subscriber::for_user( $user_id );
+		return $subscriber && $subscriber->is_active() && self::level_matches( $subscriber->level_id(), $levels_csv );
 	}
 
 	/**

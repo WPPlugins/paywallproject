@@ -13,7 +13,7 @@ namespace PaywallProjectAccess\Admin\ListTables;
 
 defined( 'ABSPATH' ) || exit;
 
-use PaywallProjectAccess\Admin\SubscriberSearch;
+use PaywallProjectAccess\Admin\Queries\SubscriberQuery;
 use PaywallProjectAccess\Domain\Subscriber;
 
 if ( ! class_exists( 'WP_List_Table' ) ) {
@@ -139,9 +139,6 @@ final class SubscribersListTable extends \WP_List_Table {
 		exit;
 	}
 
-	/** @var string|null Search term for pre_user_query filter. */
-	private ?string $current_search = null;
-
 	/**
 	 * Prepares items for display.
 	 *
@@ -161,67 +158,23 @@ final class SubscribersListTable extends \WP_List_Table {
 			: array();
 		// phpcs:enable
 
-		$this->current_search = '' !== $search ? $search : null;
-
-		$args = array(
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Subscriber list filters by plugin-owned user meta.
-			'meta_query'  => array(
-				'relation' => 'AND',
-			),
-			'number'      => $per_page,
-			'paged'       => $paged,
-			'count_total' => true,
-			'orderby'     => 'user_registered',
-			'order'       => 'DESC',
-		);
-
-		if ( '' !== $status ) {
-			$args['meta_query'][] = array(
-				'key'   => Subscriber::META_STATUS,
-				'value' => $status,
-			);
-		} else {
-			$args['meta_query'][] = array(
-				'key'     => Subscriber::META_STATUS,
-				'compare' => 'EXISTS',
-			);
-		}
-		$level_clause = SubscriberLevelFilter::meta_query_clause( $level_ids, Subscriber::META_LEVEL_ID );
-		if ( null !== $level_clause ) {
-			$args['meta_query'][] = $level_clause;
-		}
-
-		add_action( 'pre_user_query', array( $this, 'filter_user_query_by_search' ) );
-		$query = new \WP_User_Query( $args );
-		remove_action( 'pre_user_query', array( $this, 'filter_user_query_by_search' ) );
-
-		$this->items = $query->get_results();
-		$this->set_pagination_args(
+		$result      = ( new SubscriberQuery() )->query(
 			array(
-				'total_items' => (int) $query->get_total(),
-				'per_page'    => $per_page,
-				'total_pages' => (int) ceil( $query->get_total() / $per_page ),
+				'status'    => $status,
+				'level_ids' => $level_ids,
+				'search'    => $search,
+				'page'      => $paged,
+				'per_page'  => $per_page,
 			)
 		);
-	}
-
-	/**
-	 * Inject custom WHERE clause for searching ID, email, login, name,
-	 * cus_id and subscription_id.
-	 *
-	 * @param \WP_User_Query $query User query object.
-	 */
-	public function filter_user_query_by_search( \WP_User_Query $query ): void {
-		if ( null === $this->current_search || '' === $this->current_search ) {
-			return;
-		}
-
-		$search_where = SubscriberSearch::where_clause( $this->current_search );
-		if ( '' === $search_where ) {
-			return;
-		}
-
-		$query->query_where .= empty( $query->query_where ) ? ' WHERE ' . $search_where : ' AND ' . $search_where;
+		$this->items = $result['items'];
+		$this->set_pagination_args(
+			array(
+				'total_items' => $result['total'],
+				'per_page'    => $per_page,
+				'total_pages' => (int) ceil( $result['total'] / $per_page ),
+			)
+		);
 	}
 
 	/**

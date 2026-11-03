@@ -44,6 +44,11 @@ final class DatabasePruner {
 	private const VIEW_RETENTION_DAYS = 180;
 
 	/**
+	 * Days an abandoned-checkout record is kept.
+	 */
+	public const ABANDONED_RETENTION_DAYS = 30;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Cron $cron Cron wrapper.
@@ -96,7 +101,7 @@ final class DatabasePruner {
 	public function run(): void {
 		global $wpdb;
 
-		$cutoff      = gmdate( 'Y-m-d H:i:s', time() - self::RETENTION_DAYS * DAY_IN_SECONDS );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - self::RETENTION_DAYS * DAY_IN_SECONDS );
 		/**
 		 * Filters how long subscriber article views are kept, in days.
 		 *
@@ -105,11 +110,16 @@ final class DatabasePruner {
 		$view_cutoff = gmdate( 'Y-m-d H:i:s', time() - self::view_retention_days() * DAY_IN_SECONDS );
 
 		$tables = array(
-			$wpdb->prefix . TableRegistry::METER_EVENTS     => array( 'viewed_at', $cutoff ),
-			$wpdb->prefix . TableRegistry::READING_HISTORY  => array( 'viewed_at', $view_cutoff ),
+			$wpdb->prefix . TableRegistry::METER_EVENTS    => array( 'viewed_at', $cutoff ),
+			$wpdb->prefix . TableRegistry::READING_HISTORY => array( 'viewed_at', $view_cutoff ),
 			$wpdb->prefix . TableRegistry::PAYWALL_DISPLAYS => array( 'created_at', $cutoff ),
-			$wpdb->prefix . TableRegistry::EVENT_LOG        => array( 'created_at', $cutoff ),
-			$wpdb->prefix . TableRegistry::EMAIL_LOG        => array( 'created_at', $cutoff ),
+			$wpdb->prefix . TableRegistry::EVENT_LOG       => array( 'created_at', $cutoff ),
+			$wpdb->prefix . TableRegistry::EMAIL_LOG       => array( 'created_at', $cutoff ),
+			// Abandoned checkouts hold a reader's email and plan for reminders
+			// only; they go after 30 days. The unsubscribe list is kept.
+			$wpdb->prefix . TableRegistry::ABANDONED_CHECKOUTS => array( 'started_at', gmdate( 'Y-m-d H:i:s', time() - self::ABANDONED_RETENTION_DAYS * DAY_IN_SECONDS ) ),
+			// Leads (an email typed at checkout, no account) follow the same rule.
+			$wpdb->prefix . TableRegistry::CHECKOUT_LEADS  => array( 'created_at', gmdate( 'Y-m-d H:i:s', time() - self::ABANDONED_RETENTION_DAYS * DAY_IN_SECONDS ) ),
 		);
 
 		foreach ( $tables as $table => $rule ) {

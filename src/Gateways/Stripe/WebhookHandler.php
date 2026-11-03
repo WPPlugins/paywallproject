@@ -725,26 +725,7 @@ final class WebhookHandler {
 		if ( ! $user_id ) {
 			return;
 		}
-		if ( $this->is_woocommerce_managed_user( $user_id ) ) {
-			return;
-		}
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber ) {
-			return;
-		}
-		// Only mark canceled if this deleted subscription is still the one
-		// on the account. If the user switched to a new plan the sub ID will
-		// already be cleared, so we must not override the new active status.
-		$deleted_sub_id = (string) ( $data['id'] ?? '' );
-		$current_sub_id = $subscriber->subscription_id();
-		if ( '' !== $deleted_sub_id && '' !== $current_sub_id && $deleted_sub_id !== $current_sub_id ) {
-			return;
-		}
-		if ( '' === $current_sub_id && $subscriber->is_active() ) {
-			// User is active on a non-recurring plan — don't cancel them.
-			return;
-		}
-		$subscriber->set_status( Subscriber::STATUS_CANCELED, 'webhook' );
+		SubscriptionEnded::apply( $user_id, (string) ( $data['id'] ?? '' ), 'webhook' );
 	}
 
 	/**
@@ -1045,8 +1026,19 @@ final class WebhookHandler {
 	private function on_charge_refunded( array $data ): void {
 		$txn_id = (string) ( $data['payment_intent'] ?? $data['id'] ?? '' );
 		$txn    = $this->transactions()->find_by_gateway_txn( 'stripe', $txn_id );
-		if ( $txn ) {
-			$this->transactions()->update_status( (int) $txn['id'], 'refunded' );
+		if ( ! $txn ) {
+			return;
 		}
+
+		// Stripe reports the running total in minor units, so a late event
+		// carries a smaller figure than one already stored. Keep the larger.
+		$charged  = (int) ( $data['amount'] ?? 0 );
+		$refunded = max( (int) round( (float) ( $txn['amount_refunded'] ?? 0 ) * 100 ), (int) ( $data['amount_refunded'] ?? 0 ) );
+		$is_full  = $refunded >= $charged || 'refunded' === (string) $txn['status'];
+
+		$status = $is_full ? 'refunded' : 'partially_refunded';
+		$total  = $is_full ? max( $refunded, $charged ) : $refunded;
+
+		$this->transactions()->update_refund( (int) $txn['id'], $status, $total / 100 );
 	}
 }

@@ -314,6 +314,12 @@
 .ppaccess-subfield > .ppaccess-subfield-label { display: block; padding-top: 0; margin-bottom: 4px; }
 .ppaccess-subfield .description { margin-top: 6px; }
 
+.ppaccess-term-picker-search { width: 100%; max-width: 480px; }
+.ppaccess-term-picker-list { max-height: 240px; max-width: 480px; overflow-y: auto; margin-top: 8px; padding: 6px 10px; border: 1px solid var(--ppaccess-border); border-radius: var(--ppaccess-radius); background: #fff; }
+.ppaccess-form-row .ppaccess-term-picker-list label { display: block; padding-top: 3px; padding-bottom: 3px; font-weight: 400; }
+.ppaccess-form-row .ppaccess-term-picker-list label[hidden] { display: none; }
+.ppaccess-term-picker-error { margin: 6px 0 0; color: #b32d2e; font-size: 12px; }
+
 .ppaccess-pill-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; padding: 4px; background: #eef0f4; border-radius: 8px; }
 .ppaccess-pill-tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--ppaccess-muted); font-size: 13px; }
 .ppaccess-pill-tabs a.is-active { background: #fff; color: var(--ppaccess-primary); box-shadow: var(--ppaccess-shadow); }
@@ -763,4 +769,114 @@
 	.ppaccess-admin input[type="text"].regular-text,
 	.ppaccess-admin input[type="email"].regular-text,
 	.ppaccess-admin input[type="url"].regular-text { width: 100%; max-width: 100%; }
+}
+
+#ppaccess-mcp-guide .ppaccess-mcp-code {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* On/off switch: a checkbox drawn as a track and knob. The input stays the
+ * real control, so keyboard, form posting and the unsaved-changes reset work
+ * as they do for any checkbox. */
+.ppaccess-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; flex: 0 0 auto; }
+.ppaccess-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ppaccess-switch__track {
+	position: relative; width: 44px; height: 24px; border-radius: 999px;
+	background: #cbd5e1; transition: background .15s ease;
+}
+.ppaccess-switch__track::after {
+	content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+	border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .2);
+	transition: transform .15s ease;
+}
+.ppaccess-switch input:checked + .ppaccess-switch__track { background: #15803d; }
+.ppaccess-switch input:checked + .ppaccess-switch__track::after { transform: translateX(20px); }
+.ppaccess-switch input:focus-visible + .ppaccess-switch__track { outline: 2px solid var(--ppaccess-primary); outline-offset: 2px; }
+.ppaccess-switch__label { font-weight: 600; min-width: 2.5em; color: var(--ppaccess-text); }
+
+/* A settings form that holds several cards rather than being one. */
+.ppaccess-card-form > p:last-child { margin: 0; }
+
+/* Abandoned checkout tab */
+.ppaccess-ac-switch { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.ppaccess-ac-title { font-size: 16px; line-height: 1.35; margin: 0 0 4px; color: var(--ppaccess-text); }
+.ppaccess-ac-lede { margin: 0; color: var(--ppaccess-muted); font-size: 13px; line-height: 1.5; }
+.ppaccess-ac-heading { font-size: 15px; line-height: 1.35; margin: 0; color: var(--ppaccess-text); }
+.ppaccess-ac-intro { margin: 4px 0 16px; }
+.ppaccess-ac .description { color: var(--ppaccess-muted); font-size: 12px; line-height: 1.5; }
+.ppaccess-ac-off-note { display: none; margin: 0 0 12px; color: var(--ppaccess-muted); font-size: 13px; }
+.ppaccess-ac-body { transition: opacity .15s ease; }
+.ppaccess-ac[data-enabled="0"] .ppaccess-ac-off-note { display: block; }
+.ppaccess-ac[data-enabled="0"] .ppaccess-ac-body > .ppaccess-card { opacity: .55; }
+.ppaccess-ac[data-enabled="0"] .ppaccess-ac-body > .ppaccess-card:focus-within,
+.ppaccess-ac[data-enabled="0"] .ppaccess-ac-body > .ppaccess-card:hover { opacity: .85; }
+
+.ppaccess-timeline { list-style: none; margin: 0; padding: 0; }
+.ppaccess-timeline__step {
+	position: relative; display: grid; align-items: center; gap: 8px 20px;
+	grid-template-columns: minmax(0, 1fr) minmax(220px, 300px) 56px;
+	margin: 0; padding: 12px 0 12px 44px;
+}
+.ppaccess-timeline__step[hidden] { display: none; }
+.ppaccess-timeline__step.is-start { grid-template-columns: minmax(0, 1fr); }
+/* The line joining the steps runs through the dots. */
+.ppaccess-timeline__step::before {
+	content: ''; position: absolute; left: 13px; top: 0; bottom: 0;
+	border-left: 2px solid var(--ppaccess-border);
+}
+.ppaccess-timeline__step.is-start::before { top: 50%; }
+.ppaccess-timeline__step:not([hidden]):not(:has(~ .ppaccess-timeline__step:not([hidden])))::before { bottom: 50%; }
+.ppaccess-timeline__dot {
+	position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 28px; height: 28px; border-radius: 50%;
+	background: var(--ppaccess-primary); color: #fff; font-size: 12px; font-weight: 700;
+}
+.ppaccess-timeline__step.is-start .ppaccess-timeline__dot {
+	width: 14px; height: 14px; left: 7px; background: #fff; border: 2px solid var(--ppaccess-primary);
+}
+.ppaccess-timeline__main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.ppaccess-timeline__main label,
+.ppaccess-timeline__coupon label { font-weight: 600; color: var(--ppaccess-text); }
+.ppaccess-timeline__note { flex-basis: 100%; color: var(--ppaccess-muted); font-size: 12px; }
+.ppaccess-timeline__link { font-size: 12px; }
+.ppaccess-timeline__coupon { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ppaccess-timeline__coupon select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.ppaccess-timeline__remove.button-link { color: #b91c1c; justify-self: end; }
+.ppaccess-timeline__add { margin: 4px 0 0 44px; }
+.ppaccess-timeline__add[hidden] { display: none; }
+.ppaccess-ac-help { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--ppaccess-border); }
+.ppaccess-ac-help p { margin: 0 0 8px; color: var(--ppaccess-muted); font-size: 12px; line-height: 1.55; }
+.ppaccess-ac-help p:last-child { margin-bottom: 0; }
+.ppaccess-ac-help strong { color: var(--ppaccess-text); }
+
+.ppaccess-ac-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ppaccess-ac-status {
+	display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+	font-size: 12px; font-weight: 600; line-height: 1.4;
+}
+.ppaccess-ac-status[hidden] { display: none; }
+.ppaccess-ac-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ppaccess-ac-status.is-ready { background: #dcfce7; color: #166534; }
+.ppaccess-ac-status.is-missing { background: #fff7ed; color: #9a3412; }
+.ppaccess-ac-field label { display: block; font-weight: 600; margin-bottom: 6px; }
+.ppaccess-ac-field textarea { max-width: 560px; }
+.ppaccess-ac-checks { margin: 14px 0 0; padding: 0; list-style: none; }
+.ppaccess-ac-checks li { position: relative; margin: 0 0 6px; padding-left: 22px; color: var(--ppaccess-muted); font-size: 12px; line-height: 1.5; }
+.ppaccess-ac-checks li::before { content: '\2713'; position: absolute; left: 2px; top: 0; color: #15803d; font-weight: 700; }
+.ppaccess-ac-test { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.ppaccess-ac-test .description { margin: 0; flex: 1 1 280px; }
+
+@media (max-width: 782px) {
+	.ppaccess-ac-switch { align-items: flex-start; }
+	.ppaccess-timeline__step { grid-template-columns: minmax(0, 1fr); padding-left: 40px; }
+	.ppaccess-timeline__coupon { flex-wrap: wrap; }
+	.ppaccess-timeline__coupon select { flex-basis: 100%; }
+	.ppaccess-timeline__remove.button-link { justify-self: start; }
+	.ppaccess-timeline__dot { top: 22px; transform: none; }
+	.ppaccess-timeline__step.is-start .ppaccess-timeline__dot { top: 50%; transform: translateY(-50%); }
+	.ppaccess-timeline__add { margin-left: 40px; }
+	/* Undo the shell's stacked-label rule for this tab's inline labels. */
+	.ppaccess-admin .ppaccess-timeline__step label { display: inline; }
 }

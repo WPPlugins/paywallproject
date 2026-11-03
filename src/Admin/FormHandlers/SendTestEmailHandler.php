@@ -54,23 +54,7 @@ final class SendTestEmailHandler extends FormHandler {
 			}
 		}
 
-		$sent = $emails->send(
-			$key,
-			$to,
-			array(
-				'user_email'     => $to,
-				'level_name'     => $level_name,
-				'expires_date'   => wp_date( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ),
-				'days_remaining' => '14',
-				'sender_name'    => 'Test Sender',
-				'redeem_link'    => home_url( '/' ),
-				'invite_link'    => home_url( '/' ),
-				'group_name'     => 'Test Group',
-				'confirm_link'   => home_url( '/' ),
-			),
-			null,
-			$level_id > 0 ? $level_id : null
-		);
+		$sent = $emails->send_test( $key, $to, $level_id, $level_name );
 		$this->redirect_with_notice(
 			'ppaccess-emails',
 			$sent ? __( 'Test email sent.', 'paywallproject' ) : __( 'Failed to send test email.', 'paywallproject' ),

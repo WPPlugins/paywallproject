@@ -9,9 +9,10 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
-use PaywallProjectAccess\Emails\EmailService;
-use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\LevelService;
+use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\OperationException;
 
 /**
  * Delete level handler.
@@ -39,9 +40,11 @@ final class DeleteLevelHandler extends FormHandler {
 		check_admin_referer( 'ppaccess_delete_level' );
 		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
 		if ( $id > 0 ) {
-			$this->container->get( LevelRepository::class )->delete( $id );
-			$this->container->get( EmailService::class )->delete_level_overrides( $id );
-			do_action( 'ppaccess_level_deleted', $id );
+			try {
+				$this->container->get( LevelService::class )->delete( $id, force: true, actor: ActorContext::admin( get_current_user_id(), 'delete_level' ) );
+			} catch ( OperationException $e ) {
+				$this->redirect_with_notice( 'ppaccess-levels', $e->getMessage(), 'error' );
+			}
 		}
 		$this->redirect_with_notice( 'ppaccess-levels', __( 'Level deleted.', 'paywallproject' ) );
 	}

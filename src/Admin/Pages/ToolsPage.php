@@ -13,7 +13,10 @@ namespace PaywallProjectAccess\Admin\Pages;
 
 use PaywallProjectAccess\Admin\ListTables\SubscriberLevelPresets;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
+use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
+use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\StripeStatusReconciler;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -355,7 +358,11 @@ final class ToolsPage extends BasePage {
 					</form>
 				</section>
 				<?php endif; ?>
+
+				<?php $this->render_stripe_status_card(); ?>
 			</div>
+
+			<?php $this->render_stripe_status_results(); ?>
 
 			<?php
 			$dry_run_details = get_transient( 'ppaccess_migration_dry_run_' . get_current_user_id() );
@@ -445,6 +452,513 @@ final class ToolsPage extends BasePage {
 			</section>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether the Stripe status reconciler can run here.
+	 *
+	 * @return bool
+	 */
+	private function stripe_status_available(): bool {
+		/** @var StripeGateway $stripe */
+		$stripe = $this->container->get( StripeGateway::class );
+		return $stripe->is_configured();
+	}
+
+	/**
+	 * The "Canceled in Stripe" tool card.
+	 *
+	 * @return void
+	 */
+	private function render_stripe_status_card(): void {
+		if ( ! $this->stripe_status_available() ) {
+			return;
+		}
+		/** @var StripeGateway $stripe */
+		$stripe = $this->container->get( StripeGateway::class );
+		?>
+		<section class="ppaccess-card ppaccess-tool-card ppaccess-tool-card--stripe-status" id="ppaccess-stripe-status-card">
+			<div class="ppaccess-tool-card__heading">
+				<span class="ppaccess-tool-card__icon dashicons dashicons-dismiss" aria-hidden="true"></span>
+				<h3><?php esc_html_e( 'Reconcile with Stripe: canceled subscriptions', 'paywallproject' ); ?></h3>
+			</div>
+			<p class="description">
+				<?php esc_html_e( 'Finds subscribers who are active here but whose Stripe subscription has ended — usually accounts imported from Leaky Paywall whose cancellation never reached this site. The scan only reads from Stripe and changes nothing.', 'paywallproject' ); ?>
+			</p>
+			<p class="description">
+				<?php esc_html_e( 'Subscribers with no Stripe IDs (manual, comped, gift and group-member access) and one-time or lifetime levels are never touched. Anyone with another live subscription on their Stripe customer is reported, not changed.', 'paywallproject' ); ?>
+			</p>
+			<p class="description">
+				<?php
+				printf(
+					/* translators: %s: Stripe mode, "test" or "live". */
+					esc_html__( 'Stripe mode: %s.', 'paywallproject' ),
+					'<strong>' . esc_html( $stripe->mode() ) . '</strong>'
+				);
+				?>
+			</p>
+			<div class="ppaccess-tool-actions">
+				<button class="ppaccess-button" id="ppaccess-stripe-status-scan" type="button"><?php esc_html_e( 'Scan (dry run)', 'paywallproject' ); ?></button>
+			</div>
+			<div id="ppaccess-stripe-status-progress" style="display:none;margin-top:12px;">
+				<div style="background:#e5e7eb;border-radius:4px;height:20px;overflow:hidden;">
+					<div id="ppaccess-stripe-status-bar" style="background:#1d2327;height:100%;width:0%;transition:width 0.3s;"></div>
+				</div>
+				<p id="ppaccess-stripe-status-progress-text" style="margin:6px 0 0;font-size:13px;" aria-live="polite"></p>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The scan results table, the apply controls and recent runs.
+	 *
+	 * Rendered empty; the scan script fills it in.
+	 *
+	 * @return void
+	 */
+	private function render_stripe_status_results(): void {
+		if ( ! $this->stripe_status_available() ) {
+			return;
+		}
+		/** @var StripeStatusReconciler $reconciler */
+		$reconciler = $this->container->get( StripeStatusReconciler::class );
+		$runs       = $reconciler->runs();
+		?>
+		<section class="ppaccess-card ppaccess-stripe-status-report" id="ppaccess-stripe-status-report" style="display:none;">
+			<h3><?php esc_html_e( 'Reconcile with Stripe — results', 'paywallproject' ); ?></h3>
+			<p id="ppaccess-stripe-status-summary" class="description"></p>
+			<div class="ppaccess-tool-actions" style="flex-wrap:wrap;align-items:center;gap:8px;">
+				<label for="ppaccess-stripe-status-filter"><?php esc_html_e( 'Show', 'paywallproject' ); ?></label>
+				<select id="ppaccess-stripe-status-filter">
+					<option value="mismatch"><?php esc_html_e( 'Mismatches', 'paywallproject' ); ?></option>
+					<option value="mismatch_canceled"><?php esc_html_e( 'Canceled or deleted in Stripe', 'paywallproject' ); ?></option>
+					<option value="mismatch_no_active"><?php esc_html_e( 'No live subscription in Stripe', 'paywallproject' ); ?></option>
+					<option value="different_subscription"><?php esc_html_e( 'Different subscription live', 'paywallproject' ); ?></option>
+					<option value="error"><?php esc_html_e( 'Errors', 'paywallproject' ); ?></option>
+					<option value="skip"><?php esc_html_e( 'Skipped', 'paywallproject' ); ?></option>
+					<option value="ok"><?php esc_html_e( 'In sync', 'paywallproject' ); ?></option>
+					<option value="all"><?php esc_html_e( 'Everything', 'paywallproject' ); ?></option>
+				</select>
+				<input type="search" id="ppaccess-stripe-status-search" placeholder="<?php esc_attr_e( 'Filter by email', 'paywallproject' ); ?>">
+				<button class="ppaccess-button ppaccess-button--secondary" id="ppaccess-stripe-status-csv" type="button"><?php esc_html_e( 'Export CSV', 'paywallproject' ); ?></button>
+				<button class="ppaccess-button ppaccess-button--danger" id="ppaccess-stripe-status-apply" type="button" disabled><?php esc_html_e( 'Mark canceled', 'paywallproject' ); ?></button>
+			</div>
+			<div id="ppaccess-stripe-status-confirm" class="notice notice-warning inline" style="display:none;padding:12px;margin:12px 0;" role="alertdialog" aria-labelledby="ppaccess-stripe-status-confirm-text">
+				<p id="ppaccess-stripe-status-confirm-text" style="font-weight:600;"></p>
+				<ul style="list-style:disc;margin-left:20px;">
+					<li><?php esc_html_e( 'Each subscriber is re-checked with Stripe first; anyone live in Stripe now is left alone.', 'paywallproject' ); ?></li>
+					<li><?php esc_html_e( 'Nothing is changed in Stripe.', 'paywallproject' ); ?></li>
+					<li><?php esc_html_e( 'No emails are sent to subscribers or admins.', 'paywallproject' ); ?></li>
+					<li><?php esc_html_e( 'Every change is recorded, and you can undo the run.', 'paywallproject' ); ?></li>
+				</ul>
+				<div class="ppaccess-tool-actions">
+					<button class="ppaccess-button ppaccess-button--danger" id="ppaccess-stripe-status-confirm-yes" type="button"></button>
+					<button class="ppaccess-button ppaccess-button--secondary" id="ppaccess-stripe-status-confirm-no" type="button"><?php esc_html_e( 'Back', 'paywallproject' ); ?></button>
+				</div>
+			</div>
+			<p class="description">
+				<?php esc_html_e( 'Mark canceled makes the same change this site makes when Stripe reports a deleted subscription, re-checking each subscriber with Stripe first. Where Stripe has an end date, the expiry moves to it. Nothing is changed in Stripe, and no emails are sent to subscribers or admins. Each change is recorded and the run can be undone below.', 'paywallproject' ); ?>
+			</p>
+			<div style="overflow-x:auto;">
+				<table class="widefat striped" id="ppaccess-stripe-status-table">
+					<thead>
+						<tr>
+							<td class="check-column"><input type="checkbox" id="ppaccess-stripe-status-all" aria-label="<?php esc_attr_e( 'Select all mismatches shown', 'paywallproject' ); ?>"></td>
+							<th><?php esc_html_e( 'Reader', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Email', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Level', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Local status', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Expires', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Stripe status', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Canceled at', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Ended at', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Stripe', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Result', 'paywallproject' ); ?></th>
+							<th><?php esc_html_e( 'Proposed action', 'paywallproject' ); ?></th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="ppaccess-card ppaccess-stripe-status-runs" id="ppaccess-stripe-status-runs" <?php echo empty( $runs ) ? 'style="display:none;"' : ''; ?>>
+			<h3><?php esc_html_e( 'Reconcile with Stripe — recent runs', 'paywallproject' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Undo puts each subscriber back to the status and expiry they had before the run, unless something else has changed them since.', 'paywallproject' ); ?></p>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Run', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Canceled', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Undone', 'paywallproject' ); ?></th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody id="ppaccess-stripe-status-runs-body">
+					<?php foreach ( $runs as $run ) : ?>
+						<tr data-run="<?php echo esc_attr( (string) ( $run['id'] ?? '' ) ); ?>">
+							<td><code><?php echo esc_html( (string) ( $run['id'] ?? '' ) ); ?></code></td>
+							<td><?php echo (int) ( $run['count'] ?? 0 ); ?></td>
+							<td class="ppaccess-run-undone"><?php echo (int) ( $run['undone'] ?? 0 ); ?></td>
+							<td>
+								<?php if ( (int) ( $run['undone'] ?? 0 ) < (int) ( $run['count'] ?? 0 ) ) : ?>
+									<button type="button" class="ppaccess-button ppaccess-button--secondary ppaccess-stripe-status-undo" data-run="<?php echo esc_attr( (string) ( $run['id'] ?? '' ) ); ?>"><?php esc_html_e( 'Undo run', 'paywallproject' ); ?></button>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		</section>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		( function() {
+			var nonce   = __PPACCESS_NONCE__;
+			var ajaxUrl = __PPACCESS_ADMIN_URL__;
+			var userUrl = __PPACCESS_USER_URL__;
+			var t       = __PPACCESS_I18N__;
+			var rows    = [];
+			var byId    = {};
+			var $ = function( id ) { return document.getElementById( id ); };
+
+			function post( action, fields, attempt ) {
+				attempt = attempt || 1;
+				var body = new URLSearchParams();
+				body.append( 'action', action );
+				body.append( '_ajax_nonce', nonce );
+				Object.keys( fields ).forEach( function( k ) {
+					[].concat( fields[ k ] ).forEach( function( v ) { body.append( Array.isArray( fields[ k ] ) ? k + '[]' : k, v ); } );
+				} );
+				return fetch( ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' } )
+					.then( function( r ) { return r.json(); } )
+					.then( function( data ) {
+						if ( ! data || ! data.success ) {
+							throw new Error( ( data && data.data && data.data.message ) || t.error );
+						}
+						return data.data;
+					} )
+					.catch( function( e ) {
+						if ( attempt < 3 && ! ( e && e.message && e.message !== 'Failed to fetch' && e.message.indexOf( 'JSON' ) === -1 ) ) {
+							return new Promise( function( res ) { setTimeout( res, 1500 * attempt ); } )
+								.then( function() { return post( action, fields, attempt + 1 ); } );
+						}
+						throw e;
+					} );
+			}
+
+			function date( ts ) {
+				ts = parseInt( ts, 10 );
+				return ts > 0 ? new Date( ts * 1000 ).toISOString().slice( 0, 10 ) : '';
+			}
+
+			function progress( pct, text ) {
+				$( 'ppaccess-stripe-status-progress' ).style.display = 'block';
+				$( 'ppaccess-stripe-status-bar' ).style.width = Math.min( 100, pct ) + '%';
+				$( 'ppaccess-stripe-status-progress-text' ).textContent = text;
+			}
+
+			function isMismatch( r ) {
+				return 'mismatch_canceled' === r['class'] || 'mismatch_no_active' === r['class'];
+			}
+
+			function proposed( r ) {
+				if ( r.outcome ) { return t.outcomes[ r.outcome ] || r.outcome; }
+				if ( ! isMismatch( r ) ) { return '—'; }
+				return null === r.proposed_expires || undefined === r.proposed_expires
+					? t.markCanceled
+					: t.markCanceledExpiry.replace( '%s', date( r.proposed_expires ) );
+			}
+
+			function visible() {
+				var f = $( 'ppaccess-stripe-status-filter' ).value;
+				var q = $( 'ppaccess-stripe-status-search' ).value.trim().toLowerCase();
+				return rows.filter( function( r ) {
+					if ( 'all' !== f && ( 'mismatch' === f ? ! isMismatch( r ) : r['class'] !== f ) ) { return false; }
+					return '' === q || String( r.email ).toLowerCase().indexOf( q ) !== -1;
+				} );
+			}
+
+			function cell( tr, text, html ) {
+				var td = document.createElement( 'td' );
+				if ( html ) { td.appendChild( html ); } else { td.textContent = text; }
+				tr.appendChild( td );
+			}
+
+			function render() {
+				var tbody = $( 'ppaccess-stripe-status-table' ).querySelector( 'tbody' );
+				tbody.textContent = '';
+				visible().forEach( function( r ) {
+					var tr = document.createElement( 'tr' );
+					tr.dataset.user = r.user_id;
+					var th = document.createElement( 'th' );
+					th.className = 'check-column';
+					if ( isMismatch( r ) && ! r.outcome ) {
+						var cb = document.createElement( 'input' );
+						cb.type = 'checkbox';
+						cb.className = 'ppaccess-stripe-status-pick';
+						cb.value = r.user_id;
+						cb.checked = !! r.picked;
+						cb.addEventListener( 'change', function() { r.picked = cb.checked; sync(); } );
+						th.appendChild( cb );
+					}
+					tr.appendChild( th );
+					var a = document.createElement( 'a' );
+					a.href = userUrl + r.user_id;
+					a.textContent = '#' + r.user_id;
+					cell( tr, '', a );
+					cell( tr, r.email );
+					cell( tr, r.level );
+					cell( tr, r.local_status );
+					cell( tr, date( r.local_expires ) || t.never );
+					cell( tr, r.stripe_status );
+					cell( tr, date( r.canceled_at ) );
+					cell( tr, date( r.ended_at ) );
+					if ( r.dashboard_url ) {
+						var s = document.createElement( 'a' );
+						s.href = r.dashboard_url;
+						s.target = '_blank';
+						s.rel = 'noopener';
+						s.textContent = r.stripe_subscription || r.customer_id;
+						cell( tr, '', s );
+					} else {
+						cell( tr, '' );
+					}
+					cell( tr, ( t.classes[ r['class'] ] || r['class'] ) + ( r.reason ? ' (' + r.reason + ')' : '' ) );
+					cell( tr, proposed( r ) );
+					tbody.appendChild( tr );
+				} );
+				sync();
+			}
+
+			function picked() {
+				return rows.filter( function( r ) { return r.picked && isMismatch( r ) && ! r.outcome; } );
+			}
+
+			function sync() {
+				var n = picked().length;
+				var btn = $( 'ppaccess-stripe-status-apply' );
+				btn.disabled = 0 === n;
+				btn.textContent = n > 0 ? t.markCanceledN.replace( '%d', n ) : t.markCanceledBtn;
+			}
+
+			function summarize() {
+				var counts = {};
+				rows.forEach( function( r ) { counts[ r['class'] ] = ( counts[ r['class'] ] || 0 ) + 1; } );
+				$( 'ppaccess-stripe-status-summary' ).textContent = t.summary
+					.replace( '%1$d', rows.length )
+					.replace( '%2$d', ( counts.mismatch_canceled || 0 ) + ( counts.mismatch_no_active || 0 ) )
+					.replace( '%3$d', counts.different_subscription || 0 )
+					.replace( '%4$d', counts.error || 0 )
+					.replace( '%5$d', counts.skip || 0 )
+					.replace( '%6$d', counts.ok || 0 );
+			}
+
+			function scan() {
+				var btn = $( 'ppaccess-stripe-status-scan' );
+				btn.disabled = true;
+				rows = [];
+				byId = {};
+				var total = 0;
+				progress( 0, t.starting );
+				function next( after ) {
+					post( 'ppaccess_stripe_status_scan', { after: after } ).then( function( d ) {
+						if ( d.total ) { total = d.total; }
+						d.rows.forEach( function( r ) { rows.push( r ); byId[ r.user_id ] = r; } );
+						progress( total ? ( rows.length / total ) * 100 : 100, t.scanned.replace( '%1$d', rows.length ).replace( '%2$d', total ) );
+						if ( d.done ) {
+							progress( 100, t.scanDone );
+							btn.disabled = false;
+							$( 'ppaccess-stripe-status-report' ).style.display = 'block';
+							summarize();
+							render();
+						} else {
+							next( d.next_after );
+						}
+					} ).catch( function( e ) {
+						progress( 0, e.message );
+						btn.disabled = false;
+					} );
+				}
+				next( 0 );
+			}
+
+			function apply() {
+				var queue = picked().map( function( r ) { return r.user_id; } );
+				if ( ! queue.length ) { return; }
+				var btn = $( 'ppaccess-stripe-status-apply' );
+				btn.disabled = true;
+				$( 'ppaccess-stripe-status-confirm' ).style.display = 'none';
+				var runId = '';
+				var done = 0;
+				var canceled = 0;
+				function next() {
+					if ( ! queue.length ) {
+						progress( 100, t.applyDone.replace( '%1$d', canceled ).replace( '%2$d', done ) );
+						addRun( runId, canceled );
+						render();
+						return;
+					}
+					var batch = queue.splice( 0, 20 );
+					post( 'ppaccess_stripe_status_apply', { run_id: runId, user_ids: batch } ).then( function( d ) {
+						runId = d.run_id;
+						d.results.forEach( function( r ) {
+							var row = byId[ r.user_id ];
+							if ( row ) { Object.assign( row, r, { picked: false } ); }
+							if ( 'canceled' === r.outcome ) { canceled++; }
+							done++;
+						} );
+						if ( d.remaining && d.remaining.length ) { queue = d.remaining.concat( queue ); }
+						progress( ( done / ( done + queue.length ) ) * 100, t.applying.replace( '%1$d', done ).replace( '%2$d', done + queue.length ) );
+						next();
+					} ).catch( function( e ) {
+						progress( 0, e.message );
+						addRun( runId, canceled );
+						render();
+					} );
+				}
+				next();
+			}
+
+			function addRun( runId, count ) {
+				if ( ! runId || ! count ) { return; }
+				var tbody = $( 'ppaccess-stripe-status-runs-body' );
+				var tr = document.createElement( 'tr' );
+				tr.dataset.run = runId;
+				tr.innerHTML = '<td><code></code></td><td></td><td class="ppaccess-run-undone">0</td><td><button type="button" class="ppaccess-button ppaccess-button--secondary ppaccess-stripe-status-undo"></button></td>';
+				tr.querySelector( 'code' ).textContent = runId;
+				tr.children[1].textContent = count;
+				var b = tr.querySelector( 'button' );
+				b.dataset.run = runId;
+				b.textContent = t.undo;
+				tbody.insertBefore( tr, tbody.firstChild );
+				$( 'ppaccess-stripe-status-runs' ).style.display = 'block';
+			}
+
+			function undo( btn ) {
+				if ( ! window.confirm( t.confirmUndo ) ) { return; }
+				var runId = btn.dataset.run;
+				btn.disabled = true;
+				var restored = 0;
+				function next() {
+					post( 'ppaccess_stripe_status_undo', { run_id: runId } ).then( function( d ) {
+						d.results.forEach( function( r ) {
+							if ( 'restored' === r.outcome ) { restored++; }
+							var row = byId[ r.user_id ];
+							if ( row ) { row.outcome = 'restored' === r.outcome ? 'restored' : r.outcome; }
+						} );
+						var cell = btn.closest( 'tr' ).querySelector( '.ppaccess-run-undone' );
+						cell.textContent = parseInt( cell.textContent, 10 ) + d.results.length;
+						if ( d.remaining > 0 && d.results.length ) { next(); return; }
+						btn.textContent = t.undoDone.replace( '%d', restored );
+						render();
+					} ).catch( function( e ) {
+						btn.disabled = false;
+						btn.textContent = e.message;
+					} );
+				}
+				next();
+			}
+
+			function csv() {
+				var head = [ 'user_id', 'email', 'level', 'local_status', 'local_expires', 'stripe_status', 'stripe_subscription', 'customer_id', 'canceled_at', 'ended_at', 'class', 'reason', 'proposed_action', 'dashboard_url' ];
+				var lines = [ head.join( ',' ) ];
+				visible().forEach( function( r ) {
+					var vals = [ r.user_id, r.email, r.level, r.local_status, date( r.local_expires ), r.stripe_status, r.stripe_subscription, r.customer_id, date( r.canceled_at ), date( r.ended_at ), r['class'], r.reason, proposed( r ), r.dashboard_url ];
+					lines.push( vals.map( function( v ) {
+						v = String( null === v || undefined === v ? '' : v );
+						if ( /^[=+\-@\t\r]/.test( v ) ) { v = "'" + v; }
+						return '"' + v.replace( /"/g, '""' ) + '"';
+					} ).join( ',' ) );
+				} );
+				var a = document.createElement( 'a' );
+				a.href = URL.createObjectURL( new Blob( [ lines.join( '\n' ) ], { type: 'text/csv' } ) );
+				a.download = 'ppaccess-stripe-status-' + new Date().toISOString().slice( 0, 10 ) + '.csv';
+				document.body.appendChild( a );
+				a.click();
+				a.remove();
+			}
+
+			$( 'ppaccess-stripe-status-scan' ).addEventListener( 'click', scan );
+			$( 'ppaccess-stripe-status-apply' ).addEventListener( 'click', function() {
+				var n = picked().length;
+				if ( ! n ) { return; }
+				$( 'ppaccess-stripe-status-confirm-text' ).textContent = t.confirm.replace( '%d', n );
+				$( 'ppaccess-stripe-status-confirm-yes' ).textContent = t.markCanceledYes.replace( '%d', n );
+				$( 'ppaccess-stripe-status-confirm' ).style.display = 'block';
+				$( 'ppaccess-stripe-status-confirm-yes' ).focus();
+			} );
+			$( 'ppaccess-stripe-status-confirm-yes' ).addEventListener( 'click', apply );
+			$( 'ppaccess-stripe-status-confirm-no' ).addEventListener( 'click', function() {
+				$( 'ppaccess-stripe-status-confirm' ).style.display = 'none';
+			} );
+			$( 'ppaccess-stripe-status-csv' ).addEventListener( 'click', csv );
+			$( 'ppaccess-stripe-status-filter' ).addEventListener( 'change', render );
+			$( 'ppaccess-stripe-status-search' ).addEventListener( 'input', render );
+			$( 'ppaccess-stripe-status-all' ).addEventListener( 'change', function( e ) {
+				visible().forEach( function( r ) { if ( isMismatch( r ) && ! r.outcome ) { r.picked = e.target.checked; } } );
+				render();
+			} );
+			document.addEventListener( 'click', function( e ) {
+				var b = e.target.closest && e.target.closest( '.ppaccess-stripe-status-undo' );
+				if ( b ) { undo( b ); }
+			} );
+		} )();
+		PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_NONCE__'     => wp_create_nonce( StripeStatusBatchHandler::NONCE ),
+				'__PPACCESS_ADMIN_URL__' => admin_url( 'admin-ajax.php' ),
+				'__PPACCESS_USER_URL__'  => admin_url( 'admin.php?page=ppaccess-subscriber-detail&user=' ),
+				'__PPACCESS_I18N__'      => array(
+					'starting'           => __( 'Starting…', 'paywallproject' ),
+					'error'              => __( 'Error — check the event log.', 'paywallproject' ),
+					/* translators: 1: subscribers scanned, 2: total. */
+					'scanned'            => __( 'Checked %1$d of %2$d subscribers with Stripe…', 'paywallproject' ),
+					'scanDone'           => __( 'Scan complete. Nothing has been changed.', 'paywallproject' ),
+					/* translators: 1: total, 2: mismatches, 3: different subscription, 4: errors, 5: skipped, 6: in sync. */
+					'summary'            => __( '%1$d subscribers checked: %2$d mismatches, %3$d with a different subscription live, %4$d errors, %5$d skipped, %6$d in sync.', 'paywallproject' ),
+					'never'              => __( 'Never', 'paywallproject' ),
+					'markCanceled'       => __( 'Mark canceled; keep expiry', 'paywallproject' ),
+					/* translators: %s: date. */
+					'markCanceledExpiry' => __( 'Mark canceled; expiry → %s', 'paywallproject' ),
+					'markCanceledBtn'    => __( 'Mark canceled', 'paywallproject' ),
+					/* translators: %d: number of subscribers. */
+					'markCanceledN'      => __( 'Mark %d canceled', 'paywallproject' ),
+					/* translators: %d: number of subscribers. */
+					'confirm'            => __( 'Mark %d subscribers canceled on this site?', 'paywallproject' ),
+					/* translators: %d: number of subscribers. */
+					'markCanceledYes'    => __( 'Yes, mark %d canceled', 'paywallproject' ),
+					/* translators: 1: done, 2: total. */
+					'applying'           => __( 'Applied %1$d of %2$d…', 'paywallproject' ),
+					/* translators: 1: canceled, 2: processed. */
+					'applyDone'          => __( 'Done: %1$d of %2$d marked canceled. The rest changed in Stripe since the scan; see Proposed action.', 'paywallproject' ),
+					'undo'               => __( 'Undo run', 'paywallproject' ),
+					'confirmUndo'        => __( 'Put every subscriber in this run back to the status and expiry they had before it? No emails are sent.', 'paywallproject' ),
+					/* translators: %d: number restored. */
+					'undoDone'           => __( 'Undone (%d restored)', 'paywallproject' ),
+					'classes'            => array(
+						'mismatch_canceled'      => __( 'Canceled in Stripe', 'paywallproject' ),
+						'mismatch_no_active'     => __( 'No live subscription', 'paywallproject' ),
+						'different_subscription' => __( 'Different subscription live', 'paywallproject' ),
+						'ok'                     => __( 'In sync', 'paywallproject' ),
+						'skip'                   => __( 'Skipped', 'paywallproject' ),
+						'error'                  => __( 'Error', 'paywallproject' ),
+					),
+					'outcomes'           => array(
+						'canceled'                       => __( 'Marked canceled', 'paywallproject' ),
+						'restored'                       => __( 'Restored by undo', 'paywallproject' ),
+						'skipped_changed_since'          => __( 'Not restored: changed since', 'paywallproject' ),
+						'skipped_ok'                     => __( 'Not changed: live in Stripe now', 'paywallproject' ),
+						'skipped_different_subscription' => __( 'Not changed: another subscription is live', 'paywallproject' ),
+						'skipped_skip'                   => __( 'Not changed: out of scope now', 'paywallproject' ),
+						'skipped_error'                  => __( 'Not changed: Stripe error', 'paywallproject' ),
+						'skipped_already_canceled'       => __( 'Already canceled', 'paywallproject' ),
+					),
+				),
+			)
+		);
 	}
 
 	/**

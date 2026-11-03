@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Emails;
 
+use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Settings;
@@ -76,7 +77,39 @@ final class WelcomeEmail {
 		$level_id = $context['level_id'] ?? $subscriber->level_id();
 		$level    = $this->levels->find( $level_id );
 
-		$this->emails->send(
+		$this->send_to_subscriber( $user, (int) $level_id, $level );
+
+		update_user_meta( $user_id, '_ppaccess_welcome_email_sent', time() );
+
+		$this->send_admin_notification( $user_id, $level ? $level->name : __( 'Subscription', 'paywallproject' ), (int) $level_id );
+	}
+
+	/**
+	 * Send the welcome email again to an active subscriber.
+	 * The admin is not notified a second time.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool Whether the mail provider accepted the email.
+	 */
+	public function resend( int $user_id ): bool {
+		$user       = get_user_by( 'id', $user_id );
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( ! $user || ! $subscriber || ! $subscriber->is_active() ) {
+			return false;
+		}
+		return $this->send_to_subscriber( $user, $subscriber->level_id(), $this->levels->find( $subscriber->level_id() ) );
+	}
+
+	/**
+	 * Send the `new_subscriber` template to the subscriber.
+	 *
+	 * @param \WP_User   $user     Subscriber.
+	 * @param int        $level_id Level ID.
+	 * @param Level|null $level    That level, when it still exists.
+	 * @return bool Whether the mail provider accepted the email.
+	 */
+	private function send_to_subscriber( \WP_User $user, int $level_id, ?Level $level ): bool {
+		return $this->emails->send(
 			'new_subscriber',
 			$user->user_email,
 			array(
@@ -89,14 +122,9 @@ final class WelcomeEmail {
 				'login_url'   => wp_login_url(),
 				'account_url' => $this->get_account_url(),
 			),
-			$user_id,
+			(int) $user->ID,
 			$level_id
 		);
-
-		// Mark as sent so we don't send again.
-		update_user_meta( $user_id, '_ppaccess_welcome_email_sent', time() );
-
-		$this->send_admin_notification( $user_id, $level ? $level->name : __( 'Subscription', 'paywallproject' ), (int) $level_id );
 	}
 
 	/**

@@ -114,6 +114,30 @@ final class TransactionRepository {
 	}
 
 	/**
+	 * Record a refund against a transaction. The stored amount only ever grows,
+	 * so a late or replayed event cannot lower it.
+	 *
+	 * @param int    $id              Transaction ID.
+	 * @param string $status          New status.
+	 * @param float  $amount_refunded Total refunded so far, in major units.
+	 * @return void
+	 */
+	public function update_refund( int $id, string $status, float $amount_refunded ): void {
+		global $wpdb;
+		$amount = number_format( $amount_refunded, 2, '.', '' );
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET status = %s, amount_refunded = %s WHERE id = %d AND amount_refunded <= %s',
+				$this->table(),
+				$status,
+				$amount,
+				$id,
+				$amount
+			)
+		);
+	}
+
+	/**
 	 * Get recent transactions for user.
 	 *
 	 * @param int $user_id User ID.
@@ -129,6 +153,28 @@ final class TransactionRepository {
 	}
 
 	/**
+	 * Whether a user has completed a payment, refunded or not.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $since   Only count payments at or after this UTC datetime; '' for ever.
+	 * @return bool
+	 */
+	public function has_completed_for_user( int $user_id, string $since = '' ): bool {
+		global $wpdb;
+		return null !== $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE user_id = %d AND status IN ( %s, %s, %s ) AND created_at >= %s LIMIT 1',
+				$this->table(),
+				$user_id,
+				'succeeded',
+				'partially_refunded',
+				'refunded',
+				'' !== $since ? $since : '1970-01-01 00:00:00'
+			)
+		);
+	}
+
+	/**
 	 * Sum succeeded transactions by metadata source.
 	 *
 	 * @param string $source Source.
@@ -140,9 +186,10 @@ final class TransactionRepository {
 		global $wpdb;
 		return (float) $wpdb->get_var(
 			$wpdb->prepare(
-				'SELECT COALESCE(SUM(amount), 0) FROM %i WHERE status = %s AND metadata LIKE %s AND created_at BETWEEN %s AND %s',
+				'SELECT COALESCE(SUM(amount - amount_refunded), 0) FROM %i WHERE status IN (%s, %s) AND metadata LIKE %s AND created_at BETWEEN %s AND %s',
 				$this->table(),
 				'succeeded',
+				'partially_refunded',
 				$this->metadata_source_like( $source ),
 				$from,
 				$to
@@ -162,9 +209,10 @@ final class TransactionRepository {
 		global $wpdb;
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				'SELECT COUNT(*) FROM %i WHERE status = %s AND metadata LIKE %s AND created_at BETWEEN %s AND %s',
+				'SELECT COUNT(*) FROM %i WHERE status IN (%s, %s) AND metadata LIKE %s AND created_at BETWEEN %s AND %s',
 				$this->table(),
 				'succeeded',
+				'partially_refunded',
 				$this->metadata_source_like( $source ),
 				$from,
 				$to

@@ -28,6 +28,7 @@
 				method: 'POST',
 				headers: headers,
 				credentials: 'same-origin',
+				keepalive: !!(opts && opts.keepalive), // lets a request sent as the page closes finish
 				body: JSON.stringify(payload || {})
 			}).then(function (response) {
 				return response.json().catch(function () { return {}; }).then(function (body) {

@@ -1,0 +1,68 @@
+/**
+ * One-click MCP setup: Settings → AI and MCP, and the support staff profile.
+ *
+ * @package PaywallProjectAccess
+ */
+
+.ppaccess-mcp h2 { display: flex; align-items: center; gap: 10px; }
+.ppaccess-mcp-step {
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 26px; height: 26px; border-radius: 50%; flex: none;
+	background: #1e2747; color: #fff; font-size: 13px; font-weight: 700;
+}
+
+.ppaccess-mcp-checklist { margin: 12px 0 0; padding: 0; list-style: none; max-width: 760px; }
+.ppaccess-mcp-checklist li {
+	display: grid; grid-template-columns: 22px 190px minmax(0, 1fr); gap: 8px;
+	padding: 8px 0; border-top: 1px solid #eef1f5;
+}
+.ppaccess-mcp-checklist li:first-child { border-top: 0; }
+.ppaccess-mcp-check { font-weight: 700; }
+.ppaccess-mcp-checklist .is-ok .ppaccess-mcp-check { color: #166534; }
+.ppaccess-mcp-checklist .is-missing .ppaccess-mcp-check { color: #991b1b; }
+
+.ppaccess-mcp-done { color: #166534; font-weight: 600; }
+.ppaccess-mcp-error { color: #991b1b; }
+.ppaccess-mcp-note,
+.ppaccess-mcp-warning {
+	max-width: 760px; padding: 10px 12px; border-radius: 6px;
+	background: #fffbeb; border: 1px solid #fde68a; color: #78350f;
+}
+
+.ppaccess-mcp-connect-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ppaccess-mcp-connect-row select { min-height: 36px; }
+
+.ppaccess-mcp-result:empty { display: none; }
+.ppaccess-mcp-result { max-width: 760px; padding: 10px 12px; border-radius: 6px; background: #f6f7f7; }
+.ppaccess-mcp-result.is-ok { background: #dcfce7; color: #166534; }
+.ppaccess-mcp-result.is-error { background: #fee2e2; color: #991b1b; }
+
+.ppaccess-mcp-connections { max-width: 760px; }
+.ppaccess-mcp-connections td { vertical-align: middle; }
+
+.ppaccess-mcp-tabs button {
+	padding: 6px 12px; border: 0; border-radius: 6px; background: transparent;
+	color: #6b7280; font-size: 13px; cursor: pointer;
+}
+.ppaccess-mcp-tabs button[aria-selected="true"] {
+	background: #fff; color: #1e2747;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 4px 16px rgba(15, 23, 42, .05);
+}
+
+.ppaccess-mcp-copy { display: flex; align-items: flex-start; gap: 8px; max-width: 900px; }
+.ppaccess-mcp-pre {
+	flex: 1; min-width: 0; margin: 0; padding: 12px; border-radius: 6px;
+	background: #f6f7f7; white-space: pre-wrap; overflow-wrap: anywhere;
+	font-size: 12px; line-height: 1.5; tab-size: 4;
+}
+
+/* The profile screen loads none of the admin shell, so restate the basics. */
+.ppaccess-mcp--profile .ppaccess-card { max-width: 900px; margin: 0 0 16px; padding: 16px 20px; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; }
+.ppaccess-mcp--profile .ppaccess-pill-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; padding: 4px; background: #eef0f4; border-radius: 8px; }
+.ppaccess-mcp--profile .ppaccess-button {
+	display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px;
+	border: 1px solid #1e2747; border-radius: 6px; background: #1e2747; color: #fff;
+	text-decoration: none; cursor: pointer;
+}
+.ppaccess-mcp--profile .ppaccess-button--secondary { background: #fff; border-color: #cbd5e1; color: #1e2747; }
+.ppaccess-mcp--profile .ppaccess-button--danger { background: #fff; border-color: #fecaca; color: #991b1b; }

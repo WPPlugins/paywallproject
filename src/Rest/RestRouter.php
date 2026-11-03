@@ -16,6 +16,7 @@ use PaywallProjectAccess\Rest\Routes\FreeClaimController;
 use PaywallProjectAccess\Rest\Routes\FreeRegistrationController;
 use PaywallProjectAccess\Rest\Routes\GiftSubscriptionsController;
 use PaywallProjectAccess\Rest\Routes\PublicAuthController;
+use PaywallProjectAccess\Rest\Routes\CheckoutLeadController;
 use PaywallProjectAccess\Rest\Routes\RestrictionsResolveController;
 use PaywallProjectAccess\Rest\Routes\SubscribeController;
 use PaywallProjectAccess\Rest\Routes\SubscribeIntentController;
@@ -24,6 +25,7 @@ use PaywallProjectAccess\Rest\Routes\NewsletterPreferencesController;
 use PaywallProjectAccess\Rest\Routes\PaymentElementIntentController;
 use PaywallProjectAccess\Rest\Routes\TaxCalculationController;
 use PaywallProjectAccess\Rest\Routes\WebhooksController;
+use PaywallProjectAccess\Rest\Routes\McpAuthCheckController;
 
 /**
  * REST router that registers all controllers under ppaccess/v1.
@@ -85,6 +87,7 @@ final class RestRouter {
 	public function register(): void {
 		$controllers = array(
 			PublicAuthController::class,
+			CheckoutLeadController::class,
 			SubscribeController::class,
 			SubscribeIntentController::class,
 			FreeClaimController::class,
@@ -98,6 +101,7 @@ final class RestRouter {
 			LevelReorderController::class,
 			NewsletterPreferencesController::class,
 			WebhooksController::class,
+			McpAuthCheckController::class,
 		);
 
 		foreach ( $controllers as $class ) {

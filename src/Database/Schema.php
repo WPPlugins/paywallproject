@@ -38,6 +38,10 @@ final class Schema {
 		$event_log        = $prefix . TableRegistry::EVENT_LOG;
 		$email_log        = $prefix . TableRegistry::EMAIL_LOG;
 		$webhook_events   = $prefix . TableRegistry::WEBHOOK_EVENTS;
+		$audit_log        = $prefix . TableRegistry::AUDIT_LOG;
+		$abandoned        = $prefix . TableRegistry::ABANDONED_CHECKOUTS;
+		$leads            = $prefix . TableRegistry::CHECKOUT_LEADS;
+		$unsubscribes     = $prefix . TableRegistry::EMAIL_UNSUBSCRIBES;
 
 		return array(
 			"CREATE TABLE {$levels} (
@@ -68,6 +72,8 @@ final class Schema {
 				group_seats SMALLINT UNSIGNED NOT NULL DEFAULT 0,
 				article_gifts TINYINT(1) NOT NULL DEFAULT 0,
 				article_gifts_quota SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+				article_gifts_scope VARCHAR(16) NOT NULL DEFAULT 'all',
+				article_gifts_terms LONGTEXT NULL,
 				surcharge_enabled TINYINT(1) NOT NULL DEFAULT 0,
 				surcharge_amount_cents INT UNSIGNED NOT NULL DEFAULT 0,
 				surcharge_postal_codes LONGTEXT NULL,
@@ -99,6 +105,7 @@ final class Schema {
 				gateway_txn_id VARCHAR(190) NULL,
 				gateway_session_id VARCHAR(190) NULL,
 				amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+				amount_refunded DECIMAL(12,2) NOT NULL DEFAULT 0,
 				currency VARCHAR(8) NOT NULL DEFAULT 'USD',
 				status VARCHAR(20) NOT NULL DEFAULT 'pending',
 				metadata LONGTEXT NULL,
@@ -320,6 +327,90 @@ final class Schema {
 				PRIMARY KEY (id),
 				UNIQUE KEY gateway_event (gateway, event_id)
 			) {$charset_collate};",
+
+			"CREATE TABLE {$audit_log} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				created_at DATETIME NOT NULL,
+				actor_user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				app_password_uuid VARCHAR(36) NULL,
+				channel VARCHAR(16) NOT NULL,
+				operation VARCHAR(64) NOT NULL,
+				target_type VARCHAR(32) NOT NULL DEFAULT '',
+				target_id VARCHAR(190) NOT NULL DEFAULT '',
+				input_json LONGTEXT NULL,
+				result VARCHAR(16) NOT NULL DEFAULT 'pending',
+				error LONGTEXT NULL,
+				stripe_mode VARCHAR(8) NOT NULL DEFAULT '',
+				stripe_object_ids LONGTEXT NULL,
+				idempotency_key VARCHAR(64) NULL,
+				PRIMARY KEY (id),
+				KEY target (target_type, target_id),
+				KEY actor_user_id (actor_user_id),
+				KEY created_at (created_at),
+				UNIQUE KEY idempotency_key (idempotency_key)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$abandoned} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				user_id BIGINT UNSIGNED NOT NULL,
+				email VARCHAR(190) NOT NULL,
+				email_hash CHAR(64) NOT NULL,
+				level_id BIGINT UNSIGNED NOT NULL,
+				coupon_code VARCHAR(64) NOT NULL DEFAULT '',
+				path VARCHAR(16) NOT NULL,
+				session_id VARCHAR(255) NOT NULL DEFAULT '',
+				session_ids TEXT NULL,
+				checkout_key VARCHAR(40) NOT NULL DEFAULT '',
+				generation VARCHAR(40) NOT NULL DEFAULT '',
+				return_url TEXT NULL,
+				status VARCHAR(16) NOT NULL DEFAULT 'open',
+				reminders_sent TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				send_state VARCHAR(16) NOT NULL DEFAULT '',
+				send_claim VARCHAR(40) NOT NULL DEFAULT '',
+				send_failures TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				started_at DATETIME NOT NULL,
+				activity_at DATETIME NOT NULL,
+				abandoned_at DATETIME NULL,
+				last_reminded_at DATETIME NULL,
+				closed_at DATETIME NULL,
+				open_user_id BIGINT UNSIGNED NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY open_user_id (open_user_id),
+				KEY user_status (user_id, status),
+				KEY email_hash (email_hash),
+				KEY status (status),
+				KEY started_at (started_at),
+				KEY abandoned_at (abandoned_at)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$unsubscribes} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				email_hash CHAR(64) NOT NULL,
+				topic VARCHAR(32) NOT NULL,
+				created_at DATETIME NOT NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY email_topic (email_hash, topic)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$leads} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				email VARCHAR(190) NOT NULL,
+				email_hash CHAR(64) NOT NULL,
+				level_id BIGINT UNSIGNED NOT NULL,
+				return_url TEXT NULL,
+				consent TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				ip_hash CHAR(64) NOT NULL DEFAULT '',
+				user_agent_hash CHAR(64) NOT NULL DEFAULT '',
+				status VARCHAR(16) NOT NULL DEFAULT 'open',
+				reminders_sent TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				created_at DATETIME NOT NULL,
+				updated_at DATETIME NOT NULL,
+				last_reminded_at DATETIME NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY email_level (email_hash, level_id),
+				KEY status_updated (status, updated_at),
+				KEY created_at (created_at)
+			) {$charset_collate};",
 		);
 	}
 
@@ -328,5 +419,32 @@ final class Schema {
 	 */
 	public function table_names(): array {
 		return TableRegistry::names();
+	}
+
+	/**
+	 * Column names each table declares, read from the CREATE TABLE statements
+	 * so the list cannot drift from them.
+	 *
+	 * @return array<string,string[]> Full table name => lowercase column names.
+	 */
+	public function columns(): array {
+		$columns = array();
+		foreach ( $this->tables() as $sql ) {
+			if ( ! preg_match( '/CREATE TABLE\s+(\S+)\s*\(/i', $sql, $head, PREG_OFFSET_CAPTURE ) ) {
+				continue;
+			}
+			$start = $head[0][1] + strlen( $head[0][0] );
+			$body  = substr( $sql, $start, (int) strrpos( $sql, ')' ) - $start );
+			foreach ( explode( "\n", $body ) as $line ) {
+				if ( ! preg_match( '/^\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s+[A-Za-z]/', $line, $found ) ) {
+					continue;
+				}
+				if ( in_array( strtoupper( $found[1] ), array( 'PRIMARY', 'KEY', 'UNIQUE', 'INDEX', 'FULLTEXT', 'SPATIAL', 'CONSTRAINT', 'FOREIGN', 'CHECK' ), true ) ) {
+					continue;
+				}
+				$columns[ $head[1][0] ][] = strtolower( $found[1] );
+			}
+		}
+		return $columns;
 	}
 }

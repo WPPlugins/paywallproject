@@ -17,6 +17,9 @@ use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
+use PaywallProjectAccess\Subscriptions\AbandonedCheckouts;
+use PaywallProjectAccess\Subscriptions\CheckoutLeads;
+use PaywallProjectAccess\Subscriptions\CouponRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -56,15 +59,21 @@ final class SettingsPage extends BasePage {
 		'captcha'             => 'Captcha',
 		'slack'               => 'Slack',
 		'newsletter'          => 'Newsletter Glue',
+		'e-edition'           => 'E-edition',
 		'webhooks'            => 'Webhooks',
 		'gifts'               => 'Gift subscriptions',
+		'abandoned-checkout'  => 'Abandoned checkout',
 		'emails'              => 'Email defaults',
 		'registration-fields' => 'Registration fields',
 		'ai-shield'           => 'AI Shield',
 		'advanced'            => 'Advanced',
+		'ai-mcp'              => 'AI and MCP',
 	);
 
-	private const STANDALONE_TABS = array( 'registration-fields' );
+	private const STANDALONE_TABS = array( 'registration-fields', 'ai-mcp' );
+
+	/** Tabs that lay out their own cards inside the settings form. */
+	private const CARD_TABS = array( 'abandoned-checkout' );
 
 	/**
 	 * Render the main content area for the settings page.
@@ -101,7 +110,7 @@ final class SettingsPage extends BasePage {
 		}
 		?>
 		<?php // autocomplete=off asks the browser not to refill this form from its own cache; the pageshow reset below is what actually guarantees it. ?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-card" autocomplete="off">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="<?php echo in_array( $tab, self::CARD_TABS, true ) ? 'ppaccess-card-form' : 'ppaccess-card'; ?>" autocomplete="off">
 			<?php wp_nonce_field( 'ppaccess_save_settings' ); ?>
 			<input type="hidden" name="action" value="ppaccess_save_settings">
 			<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>">
@@ -206,11 +215,17 @@ final class SettingsPage extends BasePage {
 			case 'newsletter':
 				$this->render_newsletter_glue( $settings );
 				break;
+			case 'e-edition':
+				( new EEditionSettingsPanel( $this->container ) )->render( $settings );
+				break;
 			case 'webhooks':
 				$this->render_webhooks( $settings );
 				break;
 			case 'gifts':
 				$this->render_gifts( $settings );
+				break;
+			case 'abandoned-checkout':
+				$this->render_abandoned_checkout( $settings );
 				break;
 			case 'emails':
 				$this->render_emails( $settings );
@@ -221,9 +236,348 @@ final class SettingsPage extends BasePage {
 			case 'ai-shield':
 				$this->render_ai_shield( $settings );
 				break;
+			case 'ai-mcp':
+				( new McpSettingsPanel( $this->container ) )->render();
+				break;
 			default:
 				$this->render_advanced( $settings );
 		}
+	}
+
+	/**
+	 * Counts and the newest leads: readers who typed their email at checkout
+	 * and left before an account was made.
+	 *
+	 * @return void
+	 */
+	private function render_lead_overview(): void {
+		/** @var CheckoutLeads $leads */
+		$leads    = $this->container->get( CheckoutLeads::class );
+		$overview = $leads->overview();
+		$counts   = $overview['counts'];
+		?>
+		<div class="ppaccess-ac-field" data-ppaccess-ac-leads>
+			<strong><?php esc_html_e( 'Readers who left before paying', 'paywallproject' ); ?></strong>
+			<p class="description">
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: leads kept, 2: still waiting for a reminder, 3: sent at least one reminder. */
+						__( '%1$d kept now: %2$d still due a reminder, %3$d reminded.', 'paywallproject' ),
+						$counts['total'],
+						$counts['open'],
+						$counts['reminded']
+					)
+				);
+				?>
+			</p>
+			<?php if ( array() !== $overview['recent'] ) : ?>
+				<ul class="ppaccess-ac-leads">
+					<?php foreach ( $overview['recent'] as $lead ) : ?>
+						<li>
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: 1: email, 2: date, 3: reminders sent. */
+									__( '%1$s, %2$s, %3$d sent', 'paywallproject' ),
+									(string) $lead['email'],
+									mysql2date( (string) get_option( 'date_format' ), get_date_from_gmt( (string) $lead['updated_at'] ) ),
+									(int) $lead['reminders_sent']
+								)
+							);
+							?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Abandoned checkout tab: reminders to readers who start
+	 * checkout and leave.
+	 *
+	 * Several cards rather than one form card: the switch, the reminder
+	 * timeline, the compliance check and the test send are separate concerns,
+	 * and the switch dims the rest while it is off.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_abandoned_checkout( Settings $settings ): void {
+		/** @var AbandonedCheckouts $recovery */
+		$recovery  = $this->container->get( AbandonedCheckouts::class );
+		$coupons   = $this->container->get( CouponRepository::class );
+		$own       = trim( (string) $settings->get( 'abandoned_checkout_postal_address', '' ) );
+		$effective = $recovery->postal_address();
+		$fallback  = $recovery->postal_address_fallback();
+		$enabled   = $recovery->enabled();
+		$count     = $recovery->reminder_count();
+		$user      = wp_get_current_user();
+		$delays    = array(
+			1 => array( 1, 2, 3, 4, 6, 12, 24, 48, 72 ),
+			2 => array( 4, 6, 12, 24, 48, 72, 96, 120, 168 ),
+		);
+		$steps     = array(
+			1 => array(
+				'delay_key' => 'abandoned_checkout_first_delay_hours',
+				'delay'     => (int) $settings->get( 'abandoned_checkout_first_delay_hours', 1 ),
+			),
+			2 => array(
+				'delay_key' => 'abandoned_checkout_second_delay_hours',
+				'delay'     => (int) $settings->get( 'abandoned_checkout_second_delay_hours', 24 ),
+			),
+		);
+		$active    = $coupons->all();
+		?>
+		<div class="ppaccess-ac" data-ppaccess-ac data-enabled="<?php echo $enabled ? '1' : '0'; ?>">
+			<section class="ppaccess-card ppaccess-ac-switch">
+				<div>
+					<h2 class="ppaccess-ac-title"><?php esc_html_e( 'Abandoned checkout reminders', 'paywallproject' ); ?></h2>
+					<p class="ppaccess-ac-lede"><?php esc_html_e( 'Email readers who start checkout and leave without paying, with a link back to it. That includes readers who only typed their email and left before paying: their email is kept as a lead, with no account made.', 'paywallproject' ); ?></p>
+				</div>
+				<label class="ppaccess-switch">
+					<input type="checkbox" role="switch" id="abandoned_checkout_enabled" name="abandoned_checkout_enabled" value="1" data-ppaccess-ac-enabled <?php checked( $enabled ); ?>>
+					<span class="ppaccess-switch__track" aria-hidden="true"></span>
+					<span class="ppaccess-switch__label" data-on="<?php esc_attr_e( 'On', 'paywallproject' ); ?>" data-off="<?php esc_attr_e( 'Off', 'paywallproject' ); ?>"><?php echo $enabled ? esc_html__( 'On', 'paywallproject' ) : esc_html__( 'Off', 'paywallproject' ); ?></span>
+					<span class="screen-reader-text"><?php esc_html_e( 'Send abandoned checkout reminders', 'paywallproject' ); ?></span>
+				</label>
+			</section>
+
+			<div class="ppaccess-ac-body" data-ppaccess-ac-body>
+				<p class="ppaccess-ac-off-note"><?php esc_html_e( 'Reminders are off. You can still set them up below; nothing is sent until you turn them on and save.', 'paywallproject' ); ?></p>
+
+				<section class="ppaccess-card">
+					<h2 class="ppaccess-ac-heading"><?php esc_html_e( 'Reminders', 'paywallproject' ); ?></h2>
+					<p class="description ppaccess-ac-intro"><?php esc_html_e( 'Reminders stop as soon as the reader pays, subscribes or unsubscribes. Gifts are not included. Records of unfinished checkouts, and leads, are deleted after 30 days. A link to a reader with an account signs them in; a link to a lead only fills in their email.', 'paywallproject' ); ?></p>
+					<input type="hidden" name="abandoned_checkout_reminders" value="<?php echo esc_attr( (string) $count ); ?>" data-ppaccess-ac-count>
+					<ol class="ppaccess-timeline">
+						<li class="ppaccess-timeline__step is-start">
+							<span class="ppaccess-timeline__dot" aria-hidden="true"></span>
+							<div class="ppaccess-timeline__main">
+								<strong><?php esc_html_e( 'Checkout started', 'paywallproject' ); ?></strong>
+								<span class="ppaccess-timeline__note"><?php esc_html_e( 'The reader types their email address, then leaves without paying.', 'paywallproject' ); ?></span>
+							</div>
+						</li>
+						<?php foreach ( $steps as $step => $config ) : ?>
+							<?php
+							$coupon_key = AbandonedCheckouts::COUPON_SETTINGS[ $step ];
+							$coupon_id  = (int) $settings->get( $coupon_key, 0 );
+							$options    = $delays[ $step ];
+							if ( ! in_array( $config['delay'], $options, true ) ) {
+								// A value set over MCP stays selectable rather than being lost on save.
+								$options[] = $config['delay'];
+								sort( $options );
+							}
+							?>
+							<li class="ppaccess-timeline__step" data-ppaccess-ac-step="<?php echo (int) $step; ?>"<?php echo $step > $count ? ' hidden' : ''; ?>>
+								<span class="ppaccess-timeline__dot" aria-hidden="true"><?php echo (int) $step; ?></span>
+								<div class="ppaccess-timeline__main">
+									<label for="<?php echo esc_attr( $config['delay_key'] ); ?>">
+										<?php
+										/* translators: %d: reminder number. */
+										echo esc_html( sprintf( __( 'Reminder %d after', 'paywallproject' ), $step ) );
+										?>
+									</label>
+									<select id="<?php echo esc_attr( $config['delay_key'] ); ?>" name="<?php echo esc_attr( $config['delay_key'] ); ?>" data-ppaccess-ac-delay="<?php echo (int) $step; ?>">
+										<?php foreach ( $options as $hours ) : ?>
+											<option value="<?php echo (int) $hours; ?>" <?php selected( $config['delay'], $hours ); ?>><?php echo esc_html( self::hours_label( $hours ) ); ?></option>
+										<?php endforeach; ?>
+									</select>
+									<a class="ppaccess-timeline__link" href="<?php echo esc_url( admin_url( 'admin.php?page=ppaccess-emails&template=' . AbandonedCheckouts::TEMPLATES[ $step ] ) ); ?>"><?php esc_html_e( 'Edit email', 'paywallproject' ); ?></a>
+								</div>
+								<div class="ppaccess-timeline__coupon">
+									<label for="<?php echo esc_attr( $coupon_key ); ?>"><?php esc_html_e( 'Coupon', 'paywallproject' ); ?></label>
+									<select id="<?php echo esc_attr( $coupon_key ); ?>" name="<?php echo esc_attr( $coupon_key ); ?>" data-ppaccess-ac-coupon="<?php echo (int) $step; ?>">
+										<option value="0" <?php selected( $coupon_id, 0 ); ?>><?php esc_html_e( 'No coupon', 'paywallproject' ); ?></option>
+										<?php foreach ( $this->reminder_coupon_options( $active, $coupon_id ) as $coupon ) : ?>
+											<option value="<?php echo (int) $coupon['id']; ?>" <?php selected( $coupon_id, (int) $coupon['id'] ); ?>><?php echo esc_html( $coupon['label'] ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</div>
+								<?php if ( 2 === $step ) : ?>
+									<button type="button" class="button-link ppaccess-timeline__remove" data-ppaccess-ac-remove><?php esc_html_e( 'Remove', 'paywallproject' ); ?></button>
+								<?php endif; ?>
+							</li>
+						<?php endforeach; ?>
+					</ol>
+					<button type="button" class="ppaccess-button ppaccess-button--secondary ppaccess-timeline__add" data-ppaccess-ac-add<?php echo $count >= 2 ? ' hidden' : ''; ?>>+ <?php esc_html_e( 'Add second reminder', 'paywallproject' ); ?></button>
+					<?php if ( array() === $active ) : ?>
+						<p class="description">
+							<?php
+							printf(
+								/* translators: %s: link to the Coupons screen. */
+								esc_html__( 'You have no active coupons to offer. %s', 'paywallproject' ),
+								'<a href="' . esc_url( admin_url( 'admin.php?page=ppaccess-coupons' ) ) . '">' . esc_html__( 'Create one on the Coupons screen.', 'paywallproject' ) . '</a>'
+							);
+							?>
+						</p>
+					<?php endif; ?>
+					<div class="ppaccess-ac-help">
+						<p><strong><?php esc_html_e( 'Timing.', 'paywallproject' ); ?></strong> <?php esc_html_e( 'Recommended: 1 hour, then 24 hours. Most checkouts that come back come back within hours, while the story that brought the reader is still fresh. A day later reaches readers at the same time of day they were reading, which suits a daily news habit. E-commerce studies (Omnisend, Klaviyo) find the same pattern.', 'paywallproject' ); ?></p>
+						<p><strong><?php esc_html_e( 'Coupons.', 'paywallproject' ); ?></strong> <?php esc_html_e( 'Optional, and none by default. Research favours keeping an offer for the later reminder, so the first one simply reminds and readers don’t learn to leave checkout to get a discount. You can put a coupon on either reminder, both, or neither. The link in the email fills the coupon in at checkout. A coupon that has expired, is used up or doesn’t apply to the reader’s plan is left out.', 'paywallproject' ); ?></p>
+					</div>
+				</section>
+
+				<section class="ppaccess-card" data-ppaccess-ac-compliance>
+					<div class="ppaccess-ac-card-head">
+						<h2 class="ppaccess-ac-heading"><?php esc_html_e( 'Compliance', 'paywallproject' ); ?></h2>
+						<span class="ppaccess-ac-status is-ready" data-ppaccess-ac-ready<?php echo '' === $effective ? ' hidden' : ''; ?>><?php esc_html_e( 'Ready', 'paywallproject' ); ?></span>
+						<span class="ppaccess-ac-status is-missing" data-ppaccess-ac-missing<?php echo '' !== $effective ? ' hidden' : ''; ?>><?php esc_html_e( 'Add an address to start sending', 'paywallproject' ); ?></span>
+					</div>
+					<p class="description ppaccess-ac-intro"><?php esc_html_e( 'Reminders are marketing email. Anti-spam laws (CAN-SPAM in the US, CASL in Canada) require a postal address and a way to unsubscribe in each one, so no reminder is sent without an address.', 'paywallproject' ); ?></p>
+					<div class="ppaccess-ac-field">
+						<label for="abandoned_checkout_postal_address"><?php esc_html_e( 'Postal address', 'paywallproject' ); ?></label>
+						<textarea id="abandoned_checkout_postal_address" name="abandoned_checkout_postal_address" rows="3" class="large-text" data-ppaccess-ac-address data-fallback="<?php echo esc_attr( $fallback ); ?>"><?php echo esc_textarea( $own ); ?></textarea>
+						<p class="description">
+							<?php
+							if ( '' !== $fallback ) {
+								/* translators: %s: the WooCommerce store address. */
+								echo esc_html( sprintf( __( 'Leave empty to use your WooCommerce store address: %s', 'paywallproject' ), $fallback ) );
+							} else {
+								esc_html_e( 'Shown at the foot of every reminder.', 'paywallproject' );
+							}
+							?>
+						</p>
+					</div>
+					<div class="ppaccess-ac-field">
+						<label><input type="checkbox" id="abandoned_checkout_show_notice" name="abandoned_checkout_show_notice" value="1" <?php checked( (int) $settings->get( 'abandoned_checkout_show_notice', 0 ), 1 ); ?>> <?php esc_html_e( 'Show a privacy notice on the checkout form', 'paywallproject' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Tells readers, by the email field, that an unfinished checkout keeps their email and may bring reminders, with a link to your privacy policy. Sites that need a visible notice (for example under GDPR) can turn it on. Otherwise, describe the reminders in your privacy policy.', 'paywallproject' ); ?></p>
+					</div>
+					<div class="ppaccess-ac-field">
+						<label><input type="checkbox" id="abandoned_checkout_require_consent" name="abandoned_checkout_require_consent" value="1" <?php checked( (int) $settings->get( 'abandoned_checkout_require_consent', 0 ), 1 ); ?>> <?php esc_html_e( 'Require consent for readers without an account', 'paywallproject' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Shows an unticked “Email me a reminder if I don’t finish” checkbox under the email field. A reader who hasn’t signed in is only kept, and reminded, if they tick it. Readers with an account are reminded as before.', 'paywallproject' ); ?></p>
+					</div>
+					<?php $this->render_lead_overview(); ?>
+					<ul class="ppaccess-ac-checks">
+						<li><?php esc_html_e( 'Every reminder has a one-click unsubscribe link, and List-Unsubscribe headers for mail apps that offer their own button.', 'paywallproject' ); ?></li>
+						<li><?php esc_html_e( 'A reader who unsubscribes gets no more reminders, from any later checkout either.', 'paywallproject' ); ?></li>
+						<li><?php esc_html_e( 'If an edited email leaves out the unsubscribe link or the address, they are added at the bottom.', 'paywallproject' ); ?></li>
+					</ul>
+				</section>
+
+				<section class="ppaccess-card">
+					<h2 class="ppaccess-ac-heading"><?php esc_html_e( 'Try it', 'paywallproject' ); ?></h2>
+					<div class="ppaccess-ac-test">
+						<button type="submit" class="ppaccess-button ppaccess-button--secondary" name="send_test_reminder" value="1"><?php esc_html_e( 'Send me a test reminder', 'paywallproject' ); ?></button>
+						<p class="description">
+							<?php
+							printf(
+								/* translators: %s: the signed-in user's email address. */
+								esc_html__( 'Saves this tab, then emails each reminder that is set up to %s, with sample details and the coupon chosen for it. No reader is emailed.', 'paywallproject' ),
+								'<strong>' . esc_html( (string) $user->user_email ) . '</strong>'
+							);
+							?>
+						</p>
+					</div>
+				</section>
+			</div>
+		</div>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		/* Abandoned checkout tab: the switch dims the rest, the second reminder
+		 * comes and goes, and the address status follows the textarea. */
+		(function () {
+			var root = document.querySelector('[data-ppaccess-ac]');
+			if (!root) { return; }
+			var toggle = root.querySelector('[data-ppaccess-ac-enabled]');
+			var label = root.querySelector('.ppaccess-switch__label');
+			var count = root.querySelector('[data-ppaccess-ac-count]');
+			var second = root.querySelector('[data-ppaccess-ac-step="2"]');
+			var add = root.querySelector('[data-ppaccess-ac-add]');
+			var remove = root.querySelector('[data-ppaccess-ac-remove]');
+			var first = root.querySelector('[data-ppaccess-ac-delay="1"]');
+			var later = root.querySelector('[data-ppaccess-ac-delay="2"]');
+			var address = root.querySelector('[data-ppaccess-ac-address]');
+
+			function sync() {
+				root.setAttribute('data-enabled', toggle.checked ? '1' : '0');
+				label.textContent = label.getAttribute(toggle.checked ? 'data-on' : 'data-off');
+				var two = count.value === '2';
+				second.hidden = !two;
+				add.hidden = two;
+				// Reminder 2 has to come after reminder 1.
+				var min = parseInt(first.value, 10);
+				Array.prototype.forEach.call(later.options, function (opt) {
+					opt.disabled = parseInt(opt.value, 10) <= min;
+				});
+				if (later.selectedOptions[0] && later.selectedOptions[0].disabled) {
+					var next = Array.prototype.find.call(later.options, function (opt) { return !opt.disabled; });
+					if (next) { later.value = next.value; }
+				}
+				var ready = address.value.trim() !== '' || address.getAttribute('data-fallback') !== '';
+				root.querySelector('[data-ppaccess-ac-ready]').hidden = !ready;
+				root.querySelector('[data-ppaccess-ac-missing]').hidden = ready;
+			}
+			function setCount(n) {
+				count.value = String(n);
+				sync();
+				count.form.dispatchEvent(new Event('change', { bubbles: true }));
+				(n === 2 ? remove : add).focus();
+			}
+			add.addEventListener('click', function () { setCount(2); });
+			remove.addEventListener('click', function () { setCount(1); });
+			root.addEventListener('change', sync);
+			address.addEventListener('input', sync);
+			count.form.addEventListener('ppaccess:reset', sync);
+			sync();
+		})();
+		PPACCESS_JS
+		);
+	}
+
+	/**
+	 * The coupons a reminder can offer: every active one, plus the one already
+	 * chosen if it is no longer active, so saving doesn't silently drop it.
+	 *
+	 * @param array<int,array<string,mixed>> $active    Active coupons.
+	 * @param int                            $chosen_id Coupon chosen for this reminder.
+	 * @return list<array{id:int,label:string}>
+	 */
+	private function reminder_coupon_options( array $active, int $chosen_id ): array {
+		$rows = $active;
+		if ( $chosen_id > 0 && ! in_array( $chosen_id, array_map( 'intval', array_column( $active, 'id' ) ), true ) ) {
+			$chosen = $this->container->get( CouponRepository::class )->find( $chosen_id );
+			if ( $chosen ) {
+				$chosen['inactive'] = true;
+				$rows[]             = $chosen;
+			}
+		}
+		$options = array();
+		foreach ( $rows as $coupon ) {
+			$value = (float) ( $coupon['value'] ?? 0 );
+			$off   = 'percent' === (string) ( $coupon['type'] ?? '' )
+				/* translators: %s: percentage. */
+				? sprintf( __( '%s%% off', 'paywallproject' ), rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' ) )
+				/* translators: %s: amount. */
+				: sprintf( __( '%s off', 'paywallproject' ), number_format_i18n( $value, 2 ) );
+			$label = (string) $coupon['code'] . ' — ' . $off;
+			if ( ! empty( $coupon['inactive'] ) ) {
+				$label .= ' ' . __( '(inactive, so left out)', 'paywallproject' );
+			}
+			$options[] = array(
+				'id'    => (int) $coupon['id'],
+				'label' => $label,
+			);
+		}
+		return $options;
+	}
+
+	/**
+	 * "1 hour", "24 hours", "2 days", "7 days".
+	 *
+	 * @param int $hours Hours.
+	 * @return string
+	 */
+	private static function hours_label( int $hours ): string {
+		if ( $hours >= 48 && 0 === $hours % 24 ) {
+			$days = intdiv( $hours, 24 );
+			/* translators: %d: number of days. */
+			return sprintf( _n( '%d day', '%d days', $days, 'paywallproject' ), $days );
+		}
+		/* translators: %d: number of hours. */
+		return sprintf( _n( '%d hour', '%d hours', $hours, 'paywallproject' ), $hours );
 	}
 
 	/**

@@ -20,6 +20,8 @@ use PaywallProjectAccess\Support\OperationException;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Support\Settings;
 use RuntimeException;
+use PaywallProjectAccess\Support\ActorContext;
+use PaywallProjectAccess\Support\AuditUnavailableException;
 
 /**
  * Handles subscription checkout workflows for both redirect and inline payment flows.
@@ -38,6 +40,7 @@ final class SubscriptionCheckoutService {
 	 * @param AnalyticsEvents          $analytics     Analytics events.
 	 * @param Settings                 $settings      Plugin settings.
 	 * @param ShippingSurchargeService $surcharge    Shipping surcharge service.
+	 * @param CheckoutResume           $resume       Resume links for unfinished checkouts.
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
@@ -46,7 +49,8 @@ final class SubscriptionCheckoutService {
 		private readonly TransactionRepository $transactions,
 		private readonly AnalyticsEvents $analytics,
 		private readonly Settings $settings,
-		private readonly ShippingSurchargeService $surcharge
+		private readonly ShippingSurchargeService $surcharge,
+		private readonly CheckoutResume $resume
 	) {}
 
 	/**
@@ -73,6 +77,7 @@ final class SubscriptionCheckoutService {
 	 * @param array<string,mixed> $command Checkout command payload.
 	 * @return array<string,mixed> Response with redirect URL and session info.
 	 * @throws OperationException When checkout cannot be started.
+	 * @throws AuditUnavailableException When the old subscription's cancel could not be recorded.
 	 */
 	public function create_redirect_checkout( array $command ): array {
 		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
@@ -108,8 +113,11 @@ final class SubscriptionCheckoutService {
 				// New level has a trial, current sub is trialing, is non-recurring, or past_due:
 				// cancel immediately so the new plan starts fresh with no stale expiry.
 				try {
-					$this->subscriptions->cancel( $user_id, false );
-				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancel failure must not block checkout.
+					$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'checkout' ) );
+				} catch ( AuditUnavailableException $e ) {
+					// Nothing was cancelled, so a new subscription would bill twice.
+					throw $e;
+				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- A Stripe cancel failure must not block checkout.
 				}
 			}
 		}
@@ -175,6 +183,25 @@ final class SubscriptionCheckoutService {
 		if ( empty( $session['url'] ) ) {
 			throw new OperationException( 'ppaccess_no_checkout_url', __( 'Stripe did not return a checkout URL. Check your Stripe keys in Settings -> Stripe.', 'paywallproject' ), 502 );
 		}
+
+		/**
+		 * Checkout now knows who the reader is, before they have paid.
+		 *
+		 * @param int                 $user_id  Reader.
+		 * @param int                 $level_id Level being bought.
+		 * @param array<string,mixed> $context  path, coupon, session_id, return_url.
+		 */
+		do_action(
+			'ppaccess_checkout_email_captured',
+			$user_id,
+			$level->id,
+			array(
+				'path'       => 'hosted',
+				'coupon'     => $coupon ? $coupon_code : '',
+				'session_id' => (string) ( $session['id'] ?? '' ),
+				'return_url' => (string) ( $command['return_url'] ?? '' ),
+			)
+		);
 
 		$this->analytics->checkout_started(
 			$user_id,
@@ -347,6 +374,7 @@ final class SubscriptionCheckoutService {
 	 * @param array<string,mixed> $command Checkout command payload.
 	 * @return array<string,mixed> Response with status and payment intent info.
 	 * @throws OperationException When payment intent cannot be created.
+	 * @throws AuditUnavailableException When the old subscription's cancel could not be recorded.
 	 */
 	public function create_inline_intent( array $command ): array {
 		$this->created_user_id = 0;
@@ -385,8 +413,14 @@ final class SubscriptionCheckoutService {
 		$email            = $this->email_for_user( $user_id, $profile['email'] );
 		$source_post_id   = (int) ( $command['source_post_id'] ?? 0 );
 		$card_postal_code = sanitize_text_field( (string) ( $command['card_postal_code'] ?? '' ) );
-		$customer_id      = $this->sync_customer( $user_id, $email, $profile, $address, $has_address, $shipping, $has_shipping, $card_postal_code );
-		$this->attach_payment_method( $customer_id, $payment_method );
+		// The profile and the Stripe customer are written only once the cancel
+		// below has either happened or been skipped, so an audit failure there
+		// really does leave nothing changed.
+		$sync_customer = function () use ( $user_id, $email, $profile, $address, $has_address, $shipping, $has_shipping, $card_postal_code, $payment_method ): string {
+			$customer_id = $this->sync_customer( $user_id, $email, $profile, $address, $has_address, $shipping, $has_shipping, $card_postal_code );
+			$this->attach_payment_method( $customer_id, $payment_method );
+			return $customer_id;
+		};
 
 		// If the user already has an active recurring subscription, either
 		// update it in-place (recurring-to-recurring, no trial on either side) or
@@ -397,17 +431,35 @@ final class SubscriptionCheckoutService {
 				$stripe_sub = $this->stripe->retrieve_subscription( $subscriber->subscription_id() );
 				$path       = UpgradePathResolver::resolve( $level, $subscriber->status(), $subscriber->subscription_id(), $stripe_sub, time() );
 				if ( UpgradePathResolver::IN_PLACE_UPGRADE === $path ) {
+					$sync_customer();
 					return $this->upgrade_existing_subscription( $user_id, $subscriber->subscription_id(), $level, $command, true, $coupon );
 				}
 				// Custom (pay-what-you-want) recurring uses an inline price_data
 				// item, so there is no fixed price to prorate against — start a
 				// fresh subscription instead of an in-place upgrade.
 				try {
-					$this->subscriptions->cancel( $user_id, false );
-				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancel failure must not block checkout.
+					$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'checkout' ) );
+				} catch ( AuditUnavailableException $e ) {
+					// Nothing was cancelled, so a new subscription would bill twice.
+					throw $e;
+				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- A Stripe cancel failure must not block checkout.
 				}
 			}
 		}
+		$customer_id = $sync_customer();
+
+		/** This action is documented in create_redirect_checkout(). */
+		do_action(
+			'ppaccess_checkout_email_captured',
+			$user_id,
+			$level->id,
+			array(
+				'path'       => 'inline',
+				'coupon'     => $coupon ? $coupon_code : '',
+				'session_id' => '',
+				'return_url' => (string) ( $command['return_url'] ?? '' ),
+			)
+		);
 
 		$this->analytics->subscribe_intent(
 			$user_id,
@@ -573,8 +625,9 @@ final class SubscriptionCheckoutService {
 		if ( ! is_email( $email ) ) {
 			throw new OperationException( 'ppaccess_invalid_email', __( 'Please enter a valid email address.', 'paywallproject' ), 400 );
 		}
-		if ( get_user_by( 'email', $email ) ) {
-			throw new OperationException( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), 409 );
+		$existing = get_user_by( 'email', $email );
+		if ( $existing ) {
+			$this->refuse_existing_account();
 		}
 		if ( '' === $password ) {
 			$password = wp_generate_password( 16, true );
@@ -587,6 +640,7 @@ final class SubscriptionCheckoutService {
 
 		$user_id = (int) $new_user_id;
 		update_user_meta( $user_id, Subscriber::META_STATUS, Subscriber::STATUS_PENDING );
+		PaymentHistory::mark_checkout_account( $user_id );
 		do_action(
 			'ppaccess_subscriber_created',
 			$user_id,
@@ -597,6 +651,64 @@ final class SubscriptionCheckoutService {
 		);
 
 		return $user_id;
+	}
+
+	/**
+	 * Refuse an anonymous checkout for an email that already has an account.
+	 *
+	 * Typing an email never signs anyone in, and nothing is mailed here. The
+	 * checkout form answers this code with its existing-account step: the
+	 * reader signs in with their password, or asks for a sign-in link
+	 * (send_sign_in_link()). The message is only seen by direct API callers.
+	 *
+	 * @return never
+	 * @throws OperationException Always.
+	 */
+	private function refuse_existing_account(): never {
+		throw new OperationException( 'ppaccess_email_exists', __( 'An account with this email already exists. Sign in to continue.', 'paywallproject' ), 409 );
+	}
+
+	/**
+	 * Email a one-time sign-in link back to a level's checkout, for an
+	 * unfinished checkout account whose owner never chose a password.
+	 *
+	 * Uses the resume link: single use, short lived, rate limited per
+	 * account, IP and site, and only mailed to the account's own address.
+	 *
+	 * @param array<string,mixed> $command Checkout command: level, email, return_url, coupon.
+	 * @return string|null Message to show, or null when the email has no
+	 *                     such account (the caller's usual flow applies).
+	 */
+	public function send_sign_in_link( array $command ): ?string {
+		$email    = sanitize_email( (string) ( $command['email'] ?? '' ) );
+		$slug     = sanitize_key( (string) ( $command['level'] ?? '' ) );
+		$existing = is_email( $email ) ? get_user_by( 'email', $email ) : false;
+		$level    = '' !== $slug ? $this->levels->find_by_slug( $slug ) : null;
+		if ( ! $existing || ! $level || ! $this->resume->is_resumable( (int) $existing->ID ) ) {
+			return null;
+		}
+		// A send held back by a limit gets the same reply: an earlier link is
+		// still in the inbox, and the reply must not help anyone probe limits.
+		$this->resume->send_return_link( (int) $existing->ID, $this->resume_target( $level, $command ), $level->name );
+		/* translators: %s: email address the link was sent to. */
+		return sprintf( __( 'Check your inbox. We sent a sign-in link to %s.', 'paywallproject' ), $email );
+	}
+
+	/**
+	 * Same-site checkout URL a resume link returns the reader to.
+	 *
+	 * @param Level               $level   Level being bought.
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return string
+	 */
+	private function resume_target( Level $level, array $command ): string {
+		$page_id  = (int) $this->settings->get( 'page_for_subscribe', 0 );
+		$page_url = $page_id > 0 ? (string) get_permalink( $page_id ) : '';
+		$fallback = add_query_arg( 'ppaccess_level', $level->slug, '' !== $page_url ? $page_url : home_url( '/' ) );
+		$returned = esc_url_raw( (string) ( $command['return_url'] ?? '' ) );
+		$target   = '' !== $returned ? wp_validate_redirect( $returned, $fallback ) : $fallback;
+		$coupon   = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
+		return '' !== $coupon ? add_query_arg( 'ppaccess_coupon', rawurlencode( $coupon ), $target ) : $target;
 	}
 
 	/**
@@ -730,8 +842,9 @@ final class SubscriptionCheckoutService {
 			// even a pending one: paying for it would sign the payer in as its
 			// owner. A buyer retrying after a declined card arrives authenticated
 			// by the checkout token issued when their account was created.
-			if ( get_user_by( 'email', $profile['email'] ) ) {
-				throw new OperationException( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), 409 );
+			$existing = get_user_by( 'email', $profile['email'] );
+			if ( $existing ) {
+				$this->refuse_existing_account();
 			}
 
 			$password    = '' !== $profile['password'] ? $profile['password'] : wp_generate_password( 16, true );
@@ -742,6 +855,7 @@ final class SubscriptionCheckoutService {
 			$user_id               = (int) $new_user_id;
 			$this->created_user_id = $user_id;
 			update_user_meta( $user_id, Subscriber::META_STATUS, Subscriber::STATUS_PENDING );
+			PaymentHistory::mark_checkout_account( $user_id );
 			do_action(
 				'ppaccess_subscriber_created',
 				$user_id,
@@ -1100,6 +1214,8 @@ final class SubscriptionCheckoutService {
 			$body['metadata[coupon_id]']   = $metadata['coupon_id'];
 			$body['metadata[coupon_code]'] = $metadata['coupon_code'];
 		}
+		// Added after the plugin's own keys, so it can't overwrite them.
+		$body += $this->checkout_metadata( $user_id );
 
 		if ( $this->level_is_taxable( $level ) && '' !== $card_postal_code ) {
 			$body['automatic_tax[enabled]']         = 'true';
@@ -1216,6 +1332,8 @@ final class SubscriptionCheckoutService {
 			$body['metadata[coupon_id]']   = (int) $coupon['id'];
 			$body['metadata[coupon_code]'] = (string) $coupon['code'];
 		}
+		// Added after the plugin's own keys, so it can't overwrite them.
+		$body += $this->checkout_metadata( $user_id );
 
 		if ( $this->level_is_taxable( $level ) ) {
 			$body['automatic_tax[enabled]'] = 'true';
@@ -1282,6 +1400,32 @@ final class SubscriptionCheckoutService {
 			'subscription_id' => $subscription_id,
 			'finalize_token'  => FinalizeToken::issue( $subscription_id, $user_id ),
 		);
+	}
+
+	/**
+	 * Extra Stripe metadata for the payment an inline checkout creates, as
+	 * request fields. Abandoned-checkout recovery tags it with the reader's
+	 * record, so it later cancels this payment and nothing else of theirs.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return array<string,string>
+	 */
+	private function checkout_metadata( int $user_id ): array {
+		/**
+		 * Filters extra metadata for the PaymentIntent or subscription an
+		 * inline checkout is about to create.
+		 *
+		 * @param array<string,string> $metadata Metadata key => value.
+		 * @param int                  $user_id  Reader.
+		 */
+		$metadata = apply_filters( 'ppaccess_checkout_payment_metadata', array(), $user_id );
+		$fields   = array();
+		foreach ( is_array( $metadata ) ? $metadata : array() as $key => $value ) {
+			if ( is_string( $key ) && 1 === preg_match( '/^[a-z0-9_]{1,40}$/', $key ) && is_scalar( $value ) ) {
+				$fields[ 'metadata[' . $key . ']' ] = substr( (string) $value, 0, 500 );
+			}
+		}
+		return $fields;
 	}
 
 	/**

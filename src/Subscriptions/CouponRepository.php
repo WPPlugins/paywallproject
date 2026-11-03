@@ -57,6 +57,18 @@ final class CouponRepository {
 	}
 
 	/**
+	 * Find a coupon by code, whatever its status.
+	 *
+	 * @param string $code Coupon code.
+	 * @return array|null Coupon data or null.
+	 */
+	public function find_by_code( string $code ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE code = %s LIMIT 1', $this->table(), strtoupper( $code ) ), ARRAY_A );
+		return $row ? $row : null;
+	}
+
+	/**
 	 * Find an active coupon by code.
 	 *
 	 * @param string $code Coupon code.
@@ -96,14 +108,27 @@ final class CouponRepository {
 	}
 
 	/**
-	 * Increment coupon redemptions.
+	 * Count one redemption unless the coupon has reached its limit, in one
+	 * statement so two concurrent claims of the last redemption cannot both
+	 * win. A NULL or zero max_redemptions means no limit.
 	 *
 	 * @param int $coupon_id Coupon ID.
-	 * @return void
+	 * @return bool Whether exactly one row changed.
 	 */
-	public function increment_redemptions( int $coupon_id ): void {
+	public function increment_redemptions( int $coupon_id ): bool {
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET redemptions = redemptions + 1 WHERE id = %d', $this->table(), $coupon_id ) );
+		return 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET redemptions = redemptions + 1 WHERE id = %d AND ( max_redemptions IS NULL OR max_redemptions = 0 OR redemptions < max_redemptions )', $this->table(), $coupon_id ) );
+	}
+
+	/**
+	 * Give back one redemption counted for an apply that then failed.
+	 *
+	 * @param int $coupon_id Coupon ID.
+	 * @return bool Whether exactly one row changed.
+	 */
+	public function release_redemption( int $coupon_id ): bool {
+		global $wpdb;
+		return 1 === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET redemptions = redemptions - 1 WHERE id = %d AND redemptions > 0', $this->table(), $coupon_id ) );
 	}
 
 	/**

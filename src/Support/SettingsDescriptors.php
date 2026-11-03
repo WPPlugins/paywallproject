@@ -13,7 +13,9 @@ namespace PaywallProjectAccess\Support;
  * Canonical settings descriptors grouped by product domain.
  *
  * Each descriptor defines a default value, a sanitize type, and optional
- * constraint parameters (min, max, allowed, allow_empty).
+ * constraint parameters (min, max, allowed, allow_empty). `secret` marks a
+ * credential that reads never return, and `secret_fields` names the
+ * credential fields in each row of a list setting.
  *
  * @package PaywallProjectAccess\Support
  */
@@ -24,7 +26,7 @@ final class SettingsDescriptors {
 	 */
 	public static function domains(): array {
 		return array(
-			'general'      => array(
+			'general'            => array(
 				'site_name'                => array(
 					'default'  => '',
 					'sanitize' => 'text',
@@ -66,7 +68,7 @@ final class SettingsDescriptors {
 					'max'      => 6,
 				),
 			),
-			'pages'        => array(
+			'pages'              => array(
 				'page_for_subscribe'          => array(
 					'default'  => 0,
 					'sanitize' => 'absint',
@@ -100,7 +102,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'absint',
 				),
 			),
-			'restrictions' => array(
+			'restrictions'       => array(
 				// One, not a handful. A single free read is enough to show a
 				// reader what the writing is like, and every article past it is
 				// one they had no reason to subscribe for.
@@ -190,7 +192,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'int_array_unique',
 				),
 			),
-			'paywall'      => array(
+			'paywall'            => array(
 				'paywall_message'                   => array(
 					'default'  => 'Subscribe to keep reading.',
 					'sanitize' => 'textarea',
@@ -374,7 +376,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'hex_or_empty',
 				),
 			),
-			'checkout'     => array(
+			'checkout'           => array(
 				'stripe_checkout_mode'   => array(
 					'default'  => 'redirect',
 					'sanitize' => 'key',
@@ -396,7 +398,66 @@ final class SettingsDescriptors {
 					'allowed'  => array( 'default', 'full_page', 'standalone', 'standalone_full' ),
 				),
 			),
-			'stripe'       => array(
+			// Reminders to readers who start checkout and leave. Off by default:
+			// they are marketing email, and a site turns them on knowing that.
+			'abandoned_checkout' => array(
+				'abandoned_checkout_enabled'            => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Two: the usual best practice is a quick nudge, then one more a
+				// day later. More than two starts to feel like pressure.
+				'abandoned_checkout_reminders'          => array(
+					'default'  => 2,
+					'sanitize' => 'int',
+					'min'      => 1,
+					'max'      => 2,
+				),
+				// An hour: soon enough that the article and the decision are
+				// still fresh, late enough that the reader has really left.
+				'abandoned_checkout_first_delay_hours'  => array(
+					'default'  => 1,
+					'sanitize' => 'int',
+					'min'      => 1,
+					'max'      => 72,
+				),
+				// A day after they left: the same time of day they were reading.
+				'abandoned_checkout_second_delay_hours' => array(
+					'default'  => 24,
+					'sanitize' => 'int',
+					'min'      => 2,
+					'max'      => 168,
+				),
+				// Coupon each reminder offers; 0 offers none. None by default:
+				// a discount is the publisher's call, and one in the later
+				// reminder is the usual choice.
+				'abandoned_checkout_first_coupon_id'    => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				'abandoned_checkout_second_coupon_id'   => array(
+					'default'  => 0,
+					'sanitize' => 'absint',
+				),
+				// Required in every reminder by anti-spam law (CAN-SPAM, CASL).
+				'abandoned_checkout_postal_address'     => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
+				// The checkout notice about reminders. Off by default: most
+				// sites describe the reminders in their privacy policy instead.
+				'abandoned_checkout_show_notice'        => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Reminders to readers with no account go only to those who
+				// ticked the checkbox at checkout.
+				'abandoned_checkout_require_consent'    => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+			),
+			'stripe'             => array(
 				'stripe_mode'                => array(
 					'default'  => 'test',
 					'sanitize' => 'key',
@@ -405,26 +466,32 @@ final class SettingsDescriptors {
 				'stripe_test_publishable'    => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_test_secret'         => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_test_webhook_secret' => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_live_publishable'    => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_live_secret'         => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_live_webhook_secret' => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'stripe_tax_enabled'         => array(
 					'default'  => 0,
@@ -439,7 +506,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'bool',
 				),
 			),
-			'captcha'      => array(
+			'captcha'            => array(
 				'captcha_provider'        => array(
 					'default'  => 'none',
 					'sanitize' => 'key',
@@ -448,10 +515,12 @@ final class SettingsDescriptors {
 				'captcha_site_key'        => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'captcha_secret_key'      => array(
 					'default'  => '',
 					'sanitize' => 'text',
+					'secret'   => true,
 				),
 				'captcha_score_threshold' => array(
 					'default'  => 0.4,
@@ -460,7 +529,7 @@ final class SettingsDescriptors {
 					'max'      => 1,
 				),
 			),
-			'gifts'        => array(
+			'gifts'              => array(
 				'gift_allow_message'          => array(
 					'default'  => 1,
 					'sanitize' => 'bool',
@@ -489,7 +558,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'absint',
 				),
 			),
-			'slack'        => array(
+			'slack'              => array(
 				'slack_enabled'     => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
@@ -497,19 +566,20 @@ final class SettingsDescriptors {
 				'slack_webhook_url' => array(
 					'default'  => '',
 					'sanitize' => 'url',
+					'secret'   => true,
 				),
 				'slack_events'      => array(
 					'default'  => array( 'subscriber_created', 'subscription_canceled', 'payment_failed' ),
 					'sanitize' => 'slug_array',
 				),
 			),
-			'woocommerce'  => array(
+			'woocommerce'        => array(
 				'woocommerce_enabled' => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
 			),
-			'newsletter'   => array(
+			'newsletter'         => array(
 				'newsletter_glue_enabled'              => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
@@ -529,19 +599,88 @@ final class SettingsDescriptors {
 					'sanitize' => 'raw_array',
 				),
 			),
-			'webhooks'     => array(
-				'webhooks' => array(
+			'e_edition'          => array(
+				// Off by default: it moves files, so a site switches it on.
+				'e_edition_protect'                => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Empty means every paid level, including ones added later.
+				'e_edition_levels'                 => array(
 					'default'  => array(),
-					'sanitize' => 'raw_array',
+					'sanitize' => 'int_array_unique',
+				),
+				'e_edition_allow_free'             => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Which new PDFs go straight to private storage.
+				'e_edition_scope'                  => array(
+					'default'  => 'dflip',
+					'sanitize' => 'key',
+					'allowed'  => array( 'dflip', 'all' ),
+				),
+				// The page a refused reader sees. Empty text means the
+				// translated default; empty URLs keep the paywall's links.
+				'e_edition_access_401_heading'     => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_401_message'     => array(
+					'default'  => '',
+					'sanitize' => 'inline_html',
+				),
+				'e_edition_access_403_heading'     => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_403_message'     => array(
+					'default'  => '',
+					'sanitize' => 'inline_html',
+				),
+				'e_edition_access_subscribe_label' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_login_label'     => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_upgrade_label'   => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_back_label'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'e_edition_access_show_cover'      => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'e_edition_access_subscribe_url'   => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'e_edition_access_upgrade_url'     => array(
+					'default'  => '',
+					'sanitize' => 'url',
 				),
 			),
-			'ip'           => array(
+			'webhooks'           => array(
+				'webhooks' => array(
+					'default'       => array(),
+					'sanitize'      => 'raw_array',
+					'secret_fields' => array( 'url', 'secret' ),
+				),
+			),
+			'ip'                 => array(
 				'ip_blocker_enabled' => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
 			),
-			'ai_shield'    => array(
+			'ai_shield'          => array(
 				// Off by default: it rewrites robots.txt, which a site should
 				// choose to change rather than find changed after an update.
 				'ai_shield_enabled'      => array(
@@ -556,7 +695,7 @@ final class SettingsDescriptors {
 					'sanitize' => 'slug_array',
 				),
 			),
-			'advanced'     => array(
+			'advanced'           => array(
 				'debug_logging'                  => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
@@ -650,21 +789,23 @@ final class SettingsDescriptors {
 	 */
 	private static function tab_domain( string $tab ): ?string {
 		return array(
-			'general'      => 'general',
-			'pages'        => 'pages',
-			'restrictions' => 'restrictions',
-			'paywall'      => 'paywall',
-			'checkout'     => 'checkout',
-			'stripe'       => 'stripe',
-			'captcha'      => 'captcha',
-			'gifts'        => 'gifts',
-			'slack'        => 'slack',
-			'woocommerce'  => 'woocommerce',
-			'newsletter'   => 'newsletter',
-			'webhooks'     => 'webhooks',
-			'ai-shield'    => 'ai_shield',
-			'advanced'     => 'advanced',
-			'emails'       => 'general',
+			'general'            => 'general',
+			'pages'              => 'pages',
+			'restrictions'       => 'restrictions',
+			'paywall'            => 'paywall',
+			'checkout'           => 'checkout',
+			'abandoned-checkout' => 'abandoned_checkout',
+			'stripe'             => 'stripe',
+			'captcha'            => 'captcha',
+			'gifts'              => 'gifts',
+			'slack'              => 'slack',
+			'woocommerce'        => 'woocommerce',
+			'newsletter'         => 'newsletter',
+			'e-edition'          => 'e_edition',
+			'webhooks'           => 'webhooks',
+			'ai-shield'          => 'ai_shield',
+			'advanced'           => 'advanced',
+			'emails'             => 'general',
 		)[ $tab ] ?? null;
 	}
 
@@ -687,6 +828,7 @@ final class SettingsDescriptors {
 			'hex'              => sanitize_hex_color( (string) $value ) ? sanitize_hex_color( (string) $value ) : (string) ( $descriptor['default'] ?? '#ffffff' ),
 			'hex_or_empty'     => sanitize_hex_color( (string) $value ) ? sanitize_hex_color( (string) $value ) : '',
 			'html'             => wp_kses_post( (string) $value ),
+			'inline_html'      => trim( wp_kses( (string) $value, Sanitize::INLINE_HTML ) ),
 			'int'              => self::clamp_int( (int) $value, $descriptor ),
 			'int_array'        => array_values( array_filter( array_map( 'absint', (array) $value ) ) ),
 			'int_array_unique' => array_values( array_unique( array_filter( array_map( 'absint', (array) $value ) ) ) ),

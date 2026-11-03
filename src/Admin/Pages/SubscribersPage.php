@@ -251,6 +251,7 @@ final class SubscribersPage extends BasePage {
 			Subscriber::META_METER_VIEWS,
 			Subscriber::META_PASSWORDLESS_TOKEN,
 			Subscriber::META_PASSWORDLESS_EXPIRES,
+			\PaywallProjectAccess\Subscriptions\CheckoutResume::META_TOKENS,
 			Subscriber::META_DOUBLE_OPT_IN,
 			'_ppaccess_address',
 			'_ppaccess_shipping_address',

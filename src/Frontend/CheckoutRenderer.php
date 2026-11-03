@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Frontend;
 
+use PaywallProjectAccess\Database\DatabasePruner;
+use PaywallProjectAccess\Subscriptions\CheckoutLeads;
 use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
@@ -26,6 +28,13 @@ final class CheckoutRenderer {
 	 * @var string
 	 */
 	private string $prefill_coupon = '';
+
+	/**
+	 * Email a reminder link fills in for a signed-out reader.
+	 *
+	 * @var string
+	 */
+	private string $prefill_email = '';
 
 	/**
 	 * Constructor.
@@ -318,6 +327,7 @@ final class CheckoutRenderer {
 		}
 
 		$this->prefill_coupon = $prefill_coupon;
+		$this->prefill_email  = $logged_in ? '' : (string) apply_filters( 'ppaccess_checkout_prefill_email', '' );
 		// Donation / pay-what-you-want levels start the running total at the
 		// suggested default so coupon/tax/surcharge math has a sane base before
 		// the buyer types their own amount.
@@ -394,13 +404,15 @@ final class CheckoutRenderer {
 				<?php if ( ! $logged_in ) : ?>
 					<div class="ppaccess-form-row">
 						<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?></label>
-						<input type="email" id="ppaccess-email" name="email" required autocomplete="email">
+						<input type="email" id="ppaccess-email" name="email" required autocomplete="email" value="<?php echo esc_attr( $this->prefill_email ); ?>">
 					</div>
 					<div class="ppaccess-form-row">
 						<label for="ppaccess-password"><?php esc_html_e( 'Password', 'paywallproject' ); ?></label>
 						<input type="password" id="ppaccess-password" name="password" required autocomplete="new-password">
 					</div>
 				<?php endif; ?>
+				<?php $this->render_recovery_notice(); ?>
+				<?php $this->render_reminder_consent(); ?>
 				<?php if ( $show_address ) : ?>
 					<?php $this->render_address_fields( $req_address ); ?>
 				<?php endif; ?>
@@ -422,6 +434,61 @@ final class CheckoutRenderer {
 			<?php endif; ?>
 			<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
 		</form>
+		<?php
+	}
+
+	/**
+	 * The unticked "remind me" checkbox, for signed-out readers while
+	 * reminders are on and the site requires consent for them.
+	 *
+	 * @return void
+	 */
+	private function render_reminder_consent(): void {
+		if ( is_user_logged_in() || 1 !== (int) $this->settings->get( 'abandoned_checkout_enabled', 0 ) || 1 !== (int) $this->settings->get( CheckoutLeads::CONSENT_SETTING, 0 ) ) {
+			return;
+		}
+		?>
+		<label class="ppaccess-reminder-consent">
+			<input type="checkbox" name="<?php echo esc_attr( CheckoutLeads::CONSENT_FIELD ); ?>" value="1">
+			<?php esc_html_e( 'Email me a reminder if I don’t finish', 'paywallproject' ); ?>
+		</label>
+		<?php
+	}
+
+	/**
+	 * Tell the reader, by the email field, that an unfinished checkout keeps
+	 * their email and may bring reminders. Only while those reminders are on
+	 * and the site has chosen to show the notice.
+	 *
+	 * @return void
+	 */
+	private function render_recovery_notice(): void {
+		if ( 1 !== (int) $this->settings->get( 'abandoned_checkout_enabled', 0 ) || 1 !== (int) $this->settings->get( 'abandoned_checkout_show_notice', 0 ) ) {
+			return;
+		}
+		$reminders = 1 === (int) $this->settings->get( 'abandoned_checkout_reminders', 2 ) ? 1 : 2;
+		$policy    = (string) get_privacy_policy_url();
+		?>
+		<p class="ppaccess-recovery-notice">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: 1: number of reminders, 2: days the email is kept. */
+					_n(
+						'If you don’t finish checking out, we keep your email for %2$d days and may send you %1$d reminder. It has a link to unsubscribe.',
+						'If you don’t finish checking out, we keep your email for %2$d days and may send you up to %1$d reminders. Each has a link to unsubscribe.',
+						$reminders,
+						'paywallproject'
+					),
+					$reminders,
+					DatabasePruner::ABANDONED_RETENTION_DAYS
+				)
+			);
+			if ( '' !== $policy ) {
+				echo ' <a href="' . esc_url( $policy ) . '" target="_blank" rel="noopener">' . esc_html__( 'Privacy policy', 'paywallproject' ) . '</a>';
+			}
+			?>
+		</p>
 		<?php
 	}
 
@@ -589,7 +656,9 @@ final class CheckoutRenderer {
 			<?php endif; ?>
 			<div class="ppaccess-form-field <?php echo $has_contact ? '' : 'ppaccess-full'; ?>">
 				<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
-				<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $logged_in ? 'value="' . esc_attr( wp_get_current_user()->user_email ) . '" readonly' : ''; ?>>
+				<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $logged_in ? 'value="' . esc_attr( wp_get_current_user()->user_email ) . '" readonly' : 'value="' . esc_attr( $this->prefill_email ) . '"'; ?>>
+				<?php $this->render_recovery_notice(); ?>
+				<?php $this->render_reminder_consent(); ?>
 			</div>
 		<?php if ( $show_phone ) : ?>
 				<div class="ppaccess-form-field">
@@ -650,7 +719,9 @@ final class CheckoutRenderer {
 					<div class="ppaccess-form-grid">
 						<div class="ppaccess-form-field ppaccess-full">
 							<label for="ppaccess-email"><?php esc_html_e( 'Email', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
-							<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $current_email ? 'value="' . esc_attr( $current_email ) . '" readonly' : ''; ?>>
+							<input type="email" id="ppaccess-email" name="email" required autocomplete="email" <?php echo $current_email ? 'value="' . esc_attr( $current_email ) . '" readonly' : 'value="' . esc_attr( $this->prefill_email ) . '"'; ?>>
+							<?php $this->render_recovery_notice(); ?>
+							<?php $this->render_reminder_consent(); ?>
 							</div>
 						<?php if ( ! $logged_in ) : ?>
 								<div class="ppaccess-form-field ppaccess-full" data-ppaccess-password-field hidden>

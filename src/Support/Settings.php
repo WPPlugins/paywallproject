@@ -25,6 +25,8 @@ final class Settings {
 		'list_builder_title',
 		'list_builder_body',
 		'restrict_pdfs',
+		// Replaced by a coupon per reminder; AbandonedCheckouts moves it over.
+		'abandoned_checkout_coupon_id',
 	);
 
 	/**

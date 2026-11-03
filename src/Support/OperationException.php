@@ -17,7 +17,7 @@ use Throwable;
  *
  * @package PaywallProjectAccess
  */
-final class OperationException extends RuntimeException {
+class OperationException extends RuntimeException {
 
 	/**
 	 * Constructor.
@@ -61,5 +61,14 @@ final class OperationException extends RuntimeException {
 	 */
 	public function data(): array {
 		return $this->data;
+	}
+
+	/**
+	 * This failure as a REST error, with the status and any extra data.
+	 *
+	 * @return \WP_Error
+	 */
+	public function to_wp_error(): \WP_Error {
+		return new \WP_Error( $this->operation_code, $this->getMessage(), array_merge( array( 'status' => $this->status ), $this->data ) );
 	}
 }

@@ -56,6 +56,9 @@ final class PasswordlessLogin {
 
 		delete_user_meta( $user_id, Subscriber::META_PASSWORDLESS_TOKEN );
 		delete_user_meta( $user_id, Subscriber::META_PASSWORDLESS_EXPIRES );
+		if ( ! self::allowed_for( $user_id ) ) {
+			return;
+		}
 		RestController::log_in_user( $user_id );
 
 		$default = apply_filters( 'ppaccess_passwordless_redirect', home_url( '/' ), $user_id );
@@ -69,6 +72,18 @@ final class PasswordlessLogin {
 		wp_safe_redirect( $target );
 		exit;
 	}
+	/**
+	 * Whether an emailed link may sign this account in. Staff and site
+	 * managers must use their password, so a stolen inbox alone never opens
+	 * an account that can edit the site. Same staff rule as resume links.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return bool
+	 */
+	public static function allowed_for( int $user_id ): bool {
+		return ! user_can( $user_id, 'edit_posts' ) && ! user_can( $user_id, 'manage_options' );
+	}
+
 	/**
 	 * Log the user in automatically after a successful inline payment.
 	 *

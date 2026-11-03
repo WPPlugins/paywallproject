@@ -13,6 +13,7 @@ namespace PaywallProjectAccess\Admin\ListTables;
 
 defined( 'ABSPATH' ) || exit;
 
+use PaywallProjectAccess\Admin\Queries\TransactionQuery;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -140,111 +141,36 @@ final class TransactionsListTable extends \WP_List_Table {
 		$this->process_bulk_action();
 		$this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns() );
 
-		global $wpdb;
 		$per_page = 25;
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list filters, sorting and paging; no state change.
 		$paged   = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( (string) $_GET['paged'] ) ) ) : 1;
-		$offset  = ( $paged - 1 ) * $per_page;
 		$search  = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['s'] ) ) : '';
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) : 'created_at';
 		$order   = isset( $_GET['order'] ) && 'asc' === strtolower( sanitize_key( wp_unslash( (string) $_GET['order'] ) ) ) ? 'ASC' : 'DESC';
-		// phpcs:enable
-
-		$allowed_orderby = array( 'created_at', 'amount', 'status', 'gateway' );
-		if ( ! in_array( $orderby, $allowed_orderby, true ) ) {
-			$orderby = 'created_at';
-		}
-
-		// Every filter is always bound; an empty value matches all rows. That
-		// keeps the SQL a fixed string with request values only in placeholders.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list filters, sorting and paging; no state change.
 		$status  = ! empty( $_GET['ppaccess_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ppaccess_status'] ) ) : '';
 		$gateway = ! empty( $_GET['ppaccess_gateway'] ) ? sanitize_key( wp_unslash( (string) $_GET['ppaccess_gateway'] ) ) : '';
 		$gifts   = ! empty( $_GET['ppaccess_kind'] ) && 'gift' === sanitize_key( wp_unslash( (string) $_GET['ppaccess_kind'] ) ) ? 1 : 0;
 		$level   = ! empty( $_GET['ppaccess_level'] ) ? absint( wp_unslash( (string) $_GET['ppaccess_level'] ) ) : 0;
-		$from    = ! empty( $_GET['ppaccess_from'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_from'] ) ) . ' 00:00:00' : '';
-		$to      = ! empty( $_GET['ppaccess_to'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_to'] ) ) . ' 23:59:59' : '';
+		$from    = ! empty( $_GET['ppaccess_from'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_from'] ) ) : '';
+		$to      = ! empty( $_GET['ppaccess_to'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_to'] ) ) : '';
 		// phpcs:enable
-		$like = '' !== $search ? '%' . $wpdb->esc_like( $search ) . '%' : '';
-
-		// "paid" and "free" are virtual filters over succeeded transactions,
-		// split on amount so free claims can be excluded from real payments.
-		$filter_args = array(
-			$wpdb->prefix . 'ppaccess_transactions',
-			$status,
-			$status,
-			$status,
-			$status,
-			$status,
-			$gateway,
-			$gateway,
-			$gifts,
-			'%gift_subscription%',
-			$level,
-			$level,
-			$from,
-			$from,
-			$to,
-			$to,
-			$like,
-			$like,
-			$like,
-			$wpdb->users,
-			$like,
-			$like,
-		);
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; replacements are passed as one array.
-		$total = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM %i
-				WHERE ( %s = '' OR ( %s = 'paid' AND status = 'succeeded' AND amount > 0 ) OR ( %s = 'free' AND status = 'succeeded' AND amount <= 0 ) OR ( %s NOT IN ( 'paid', 'free' ) AND status = %s ) )
-				AND ( %s = '' OR gateway = %s )
-				AND ( %d = 0 OR metadata LIKE %s )
-				AND ( %d = 0 OR level_id = %d )
-				AND ( %s = '' OR created_at >= %s )
-				AND ( %s = '' OR created_at <= %s )
-				AND ( %s = '' OR gateway_txn_id LIKE %s OR gateway_session_id LIKE %s OR user_id IN ( SELECT ID FROM %i WHERE user_login LIKE %s OR user_email LIKE %s ) )",
-				$filter_args
+		$result      = ( new TransactionQuery() )->query(
+			array(
+				'status'   => $status,
+				'gateway'  => $gateway,
+				'kind'     => $gifts ? 'gift' : '',
+				'level_id' => $level,
+				'from'     => $from,
+				'to'       => $to,
+				'search'   => $search,
+				'orderby'  => $orderby,
+				'order'    => $order,
+				'page'     => $paged,
+				'per_page' => $per_page,
 			)
 		);
-
-		$page_args = array_merge( $filter_args, array( $orderby, $per_page, $offset ) );
-		if ( 'ASC' === $order ) {
-			$rows = (array) $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT * FROM %i
-					WHERE ( %s = '' OR ( %s = 'paid' AND status = 'succeeded' AND amount > 0 ) OR ( %s = 'free' AND status = 'succeeded' AND amount <= 0 ) OR ( %s NOT IN ( 'paid', 'free' ) AND status = %s ) )
-					AND ( %s = '' OR gateway = %s )
-					AND ( %d = 0 OR metadata LIKE %s )
-					AND ( %d = 0 OR level_id = %d )
-					AND ( %s = '' OR created_at >= %s )
-					AND ( %s = '' OR created_at <= %s )
-					AND ( %s = '' OR gateway_txn_id LIKE %s OR gateway_session_id LIKE %s OR user_id IN ( SELECT ID FROM %i WHERE user_login LIKE %s OR user_email LIKE %s ) )
-					ORDER BY %i ASC LIMIT %d OFFSET %d",
-					$page_args
-				),
-				ARRAY_A
-			);
-		} else {
-			$rows = (array) $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT * FROM %i
-					WHERE ( %s = '' OR ( %s = 'paid' AND status = 'succeeded' AND amount > 0 ) OR ( %s = 'free' AND status = 'succeeded' AND amount <= 0 ) OR ( %s NOT IN ( 'paid', 'free' ) AND status = %s ) )
-					AND ( %s = '' OR gateway = %s )
-					AND ( %d = 0 OR metadata LIKE %s )
-					AND ( %d = 0 OR level_id = %d )
-					AND ( %s = '' OR created_at >= %s )
-					AND ( %s = '' OR created_at <= %s )
-					AND ( %s = '' OR gateway_txn_id LIKE %s OR gateway_session_id LIKE %s OR user_id IN ( SELECT ID FROM %i WHERE user_login LIKE %s OR user_email LIKE %s ) )
-					ORDER BY %i DESC LIMIT %d OFFSET %d",
-					$page_args
-				),
-				ARRAY_A
-			);
-		}
-		// phpcs:enable
-
+		$rows        = $result['items'];
+		$total       = $result['total'];
 		$this->items = $rows;
 		$this->set_pagination_args(
 			array(
@@ -355,6 +281,13 @@ final class TransactionsListTable extends \WP_List_Table {
 			);
 		}
 
+		if ( 'partially_refunded' === $status ) {
+			return sprintf(
+				'<span class="ppaccess-status-badge ppaccess-status-partially_refunded">%s</span>',
+				esc_html__( 'Partially refunded', 'paywallproject' )
+			);
+		}
+
 		return sprintf( '<span class="ppaccess-status-badge ppaccess-status-%1$s">%1$s</span>', esc_attr( $status ) );
 	}
 
@@ -406,12 +339,13 @@ final class TransactionsListTable extends \WP_List_Table {
 				<option value=""><?php esc_html_e( 'All statuses', 'paywallproject' ); ?></option>
 				<?php
 				$status_options = array(
-					'paid'      => __( 'Paid', 'paywallproject' ),
-					'free'      => __( 'Free', 'paywallproject' ),
-					'succeeded' => __( 'Succeeded (paid + free)', 'paywallproject' ),
-					'pending'   => __( 'Pending', 'paywallproject' ),
-					'failed'    => __( 'Failed', 'paywallproject' ),
-					'refunded'  => __( 'Refunded', 'paywallproject' ),
+					'paid'               => __( 'Paid', 'paywallproject' ),
+					'free'               => __( 'Free', 'paywallproject' ),
+					'succeeded'          => __( 'Succeeded (paid + free)', 'paywallproject' ),
+					'pending'            => __( 'Pending', 'paywallproject' ),
+					'failed'             => __( 'Failed', 'paywallproject' ),
+					'refunded'           => __( 'Refunded', 'paywallproject' ),
+					'partially_refunded' => __( 'Partially refunded', 'paywallproject' ),
 				);
 				foreach ( $status_options as $value => $label ) :
 					?>

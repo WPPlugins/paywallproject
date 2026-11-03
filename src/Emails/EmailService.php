@@ -30,6 +30,9 @@ final class EmailService {
 		'renewal_reminder'            => 'Renewal reminder',
 		'double_opt_in'               => 'Double opt-in confirmation',
 		'otp_code'                    => 'Email verification code',
+		'checkout_resume'             => 'Finish checkout sign-in link',
+		'abandoned_checkout'          => 'Abandoned checkout reminder',
+		'abandoned_checkout_second'   => 'Abandoned checkout reminder (second)',
 		'gift_subscription'           => 'Gift subscription delivery',
 		'gift_recipient'              => 'Gift recipient redemption',
 		'gift_purchaser'              => 'Gift purchaser receipt',
@@ -40,6 +43,116 @@ final class EmailService {
 		'group_invitation'            => 'Group account invitation',
 		'group_removal'               => 'Group account removal',
 	);
+
+	/**
+	 * Who gets each template and when, shown to admins in the email editor.
+	 *
+	 * Every key in TEMPLATES needs an entry: a template added without one fails
+	 * the unit tests. Keep each part to one plain sentence or two, and true to
+	 * the code that sends the template.
+	 *
+	 * @return array<string,array{who:string,when:string}>
+	 */
+	public static function descriptions(): array {
+		$admins = __( 'The admin notification address(es) from Settings, or the site admin email when none is set.', 'paywallproject' );
+		$nobody = __( 'Nobody at the moment.', 'paywallproject' );
+
+		return array(
+			'new_subscriber'              => array(
+				'who'  => __( 'The reader.', 'paywallproject' ),
+				'when' => __( 'Once, the first time their account becomes active on any plan, free or paid. Admins can resend it from the subscriber’s page.', 'paywallproject' ),
+			),
+			'admin_new_subscriber'        => array(
+				'who'  => $admins,
+				'when' => __( 'When a reader’s account becomes active for the first time, or a subscriber switches plans. You can limit it to some plans below.', 'paywallproject' ),
+			),
+			'admin_payment_succeeded'     => array(
+				'who'  => $admins,
+				'when' => __( 'After every successful payment above zero, including renewals.', 'paywallproject' ),
+			),
+			'admin_subscription_canceled' => array(
+				'who'  => $admins,
+				'when' => __( 'When a subscription’s status changes to canceled. A cancellation scheduled for the end of the paid period sends it only when it takes effect.', 'paywallproject' ),
+			),
+			'admin_subscription_expired'  => array(
+				'who'  => $admins,
+				'when' => __( 'For one-time (non-renewing) plans only: the set number of days before or after a subscriber’s access ends. Once per subscriber.', 'paywallproject' ),
+			),
+			'renewal_reminder'            => array(
+				'who'  => __( 'Readers on a one-time (non-renewing) plan. Renewing plans never get it.', 'paywallproject' ),
+				'when' => __( 'Before their access ends, once at each number of days you set below.', 'paywallproject' ),
+			),
+			'double_opt_in'               => array(
+				'who'  => $nobody,
+				'when' => __( 'No sign-up sends this email now. Free sign-ups confirm their address with the “Email verification code” email instead.', 'paywallproject' ),
+			),
+			'otp_code'                    => array(
+				'who'  => __( 'Someone without an account who signs up for a free plan.', 'paywallproject' ),
+				'when' => __( 'When they enter their email at sign-up. It holds a 6-digit code that proves the address is theirs.', 'paywallproject' ),
+			),
+			'checkout_resume'             => array(
+				'who'  => __( 'A reader whose checkout created an account but never paid, for example because they left Stripe’s checkout page, their card was declined, or they didn’t finish a bank check. Never sent to admins or editors.', 'paywallproject' ),
+				'when' => __( 'When they ask for a sign-in link at checkout. The link signs them in and returns them to the same plan’s checkout. Readers who have paid before get the plain “Your sign-in link” email instead.', 'paywallproject' ),
+			),
+			'abandoned_checkout'          => array(
+				'who'  => __( 'A reader who entered their email at checkout and left without paying. Current subscribers and readers who unsubscribed don’t get it.', 'paywallproject' ),
+				'when' => __( 'The set number of hours after they left, only while checkout reminders are on and a postal address is set.', 'paywallproject' ),
+			),
+			'abandoned_checkout_second'   => array(
+				'who'  => __( 'The same readers as the first reminder, if they still haven’t paid.', 'paywallproject' ),
+				'when' => __( 'Later than the first reminder, at the hours you set, and only when you choose to send two reminders.', 'paywallproject' ),
+			),
+			'gift_subscription'           => array(
+				'who'  => $nobody,
+				'when' => __( 'No gift sends this email now. Gift purchases use “Gift recipient redemption” and “Gift purchaser receipt” instead.', 'paywallproject' ),
+			),
+			'gift_recipient'              => array(
+				'who'  => __( 'The person a gift subscription is for.', 'paywallproject' ),
+				'when' => __( 'On the delivery date the buyer chose, or right after purchase when there is none. Admins can resend it.', 'paywallproject' ),
+			),
+			'gift_purchaser'              => array(
+				'who'  => __( 'The person who bought a gift subscription.', 'paywallproject' ),
+				'when' => __( 'Right after their payment goes through.', 'paywallproject' ),
+			),
+			'admin_gift_subscription'     => array(
+				'who'  => $admins,
+				'when' => __( 'Right after someone pays for a gift subscription.', 'paywallproject' ),
+			),
+			'article_gift'                => array(
+				'who'  => __( 'The person a subscriber gifts an article to.', 'paywallproject' ),
+				'when' => __( 'When the subscriber gifts an article and enters that person’s email. A gift link made without an email sends nothing.', 'paywallproject' ),
+			),
+			'payment_failed'              => array(
+				'who'  => $nobody,
+				'when' => __( 'No payment sends this email now.', 'paywallproject' ),
+			),
+			'cancellation'                => array(
+				'who'  => $nobody,
+				'when' => __( 'No cancellation sends this email now.', 'paywallproject' ),
+			),
+			'group_invitation'            => array(
+				'who'  => __( 'A person added to a group account.', 'paywallproject' ),
+				'when' => __( 'When the group owner or an admin adds them with an invite, or resends the invite.', 'paywallproject' ),
+			),
+			'group_removal'               => array(
+				'who'  => __( 'A member removed from a group account.', 'paywallproject' ),
+				'when' => __( 'When the group owner removes them.', 'paywallproject' ),
+			),
+		);
+	}
+
+	/**
+	 * Who gets one template and when.
+	 *
+	 * @param string $key Template key.
+	 * @return array{who:string,when:string} Empty strings for an unknown key.
+	 */
+	public static function description( string $key ): array {
+		return self::descriptions()[ $key ] ?? array(
+			'who'  => '',
+			'when' => '',
+		);
+	}
 
 	public const OPTION_TEMPLATES = 'ppaccess_email_templates';
 
@@ -105,9 +218,10 @@ final class EmailService {
 	 * @param array    $vars Template variables.
 	 * @param int|null $user_id User ID.
 	 * @param int|null $level_id Level ID, to resolve a per-level template override.
+	 * @param string[] $headers  Extra mail headers, such as List-Unsubscribe.
 	 * @return bool
 	 */
-	public function send( string $template, string $to, array $vars = array(), ?int $user_id = null, ?int $level_id = null ): bool {
+	public function send( string $template, string $to, array $vars = array(), ?int $user_id = null, ?int $level_id = null, array $headers = array() ): bool {
 		$this->last_error = '';
 
 		// Auto-fill the common subscriber/customer merge vars so every
@@ -148,7 +262,7 @@ final class EmailService {
 		$body    = apply_filters( 'ppaccess_email_body', $body, $template, $vars );
 		$subject = apply_filters( 'ppaccess_email_subject', $subject, $template, $vars );
 
-		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+		$headers = array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $headers );
 		$from    = (string) $this->settings->get( 'from_email', '' );
 		$name    = (string) $this->settings->get( 'from_name', '' );
 		if ( $from && is_email( $from ) ) {
@@ -175,6 +289,20 @@ final class EmailService {
 
 		$this->log_send( $template, $to, $subject, $status, $error, $user_id );
 		return (bool) $sent;
+	}
+
+	/**
+	 * Record an email that was deliberately not sent, with the reason, in the
+	 * email log.
+	 *
+	 * @param string   $template Template key.
+	 * @param string   $to       Recipient.
+	 * @param string   $reason   Why it was not sent.
+	 * @param int|null $user_id  User ID.
+	 * @return void
+	 */
+	public function log_skipped( string $template, string $to, string $reason, ?int $user_id = null ): void {
+		$this->log_send( $template, $to, (string) ( $this->template( $template )['subject'] ?? '' ), 'skipped', $reason, $user_id );
 	}
 
 	/**
@@ -251,6 +379,65 @@ final class EmailService {
 		$all         = (array) get_option( self::OPTION_TEMPLATES, array() );
 		$all[ $key ] = array_merge( $all[ $key ] ?? array(), $template );
 		update_option( self::OPTION_TEMPLATES, $all, false );
+	}
+
+	/**
+	 * Sanitize an email template body.
+	 *
+	 * Email templates are legitimately full HTML documents — they need
+	 * <!DOCTYPE>, <html>, <head>, <style> (media queries, @import), and inline
+	 * VML for Outlook. wp_kses_post() strips all of that and dumps <style>
+	 * contents out as visible text, so a pasted responsive email is mangled.
+	 *
+	 * Mirror WordPress core's own post-content policy: trust the raw HTML when
+	 * the editor has the unfiltered_html capability (admins on single-site,
+	 * super admins on multisite), and fall back to wp_kses_post otherwise.
+	 *
+	 * @param string $body Raw submitted body.
+	 * @return string Sanitized body.
+	 */
+	public function sanitize_body( string $body ): string {
+		if ( current_user_can( 'unfiltered_html' ) ) {
+			return $body;
+		}
+		return wp_kses_post( $body );
+	}
+
+	/**
+	 * Send a template to one address with sample merge values.
+	 *
+	 * @param string $key        Template key.
+	 * @param string $to         Recipient.
+	 * @param int    $level_id   Level whose version to send, 0 for the default.
+	 * @param string $level_name Name for the level merge tag.
+	 * @return bool Whether the mail was handed off.
+	 */
+	public function send_test( string $key, string $to, int $level_id, string $level_name ): bool {
+		return $this->send(
+			$key,
+			$to,
+			array(
+				'user_email'       => $to,
+				'level_name'       => $level_name,
+				'expires_date'     => wp_date( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ),
+				'days_remaining'   => '14',
+				'sender_name'      => 'Test Sender',
+				'redeem_link'      => home_url( '/' ),
+				'invite_link'      => home_url( '/' ),
+				'group_name'       => 'Test Group',
+				'confirm_link'     => home_url( '/' ),
+				'resume_link'      => home_url( '/' ),
+				'link_expires'     => __( '1 hour', 'paywallproject' ),
+				'first_name'       => 'Sam',
+				'level_price'      => '$5.00 / month',
+				'coupon_code'      => 'WELCOME10',
+				'coupon_line'      => __( 'Use code WELCOME10 for 10% off. It’s already applied when you use the link above.', 'paywallproject' ),
+				'unsubscribe_link' => home_url( '/' ),
+				'business_address' => '123 Main Street, Springfield',
+			),
+			null,
+			$level_id > 0 ? $level_id : null
+		);
 	}
 
 	/**
@@ -399,6 +586,21 @@ final class EmailService {
 			'otp_code'                    => array(
 				'subject' => 'Your verification code for {site_name}',
 				'body'    => "Your verification code for {site_name} is:\n\n{otp_code}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.",
+				'enabled' => true,
+			),
+			'checkout_resume'             => array(
+				'subject' => 'Sign in to finish subscribing to {site_name}',
+				'body'    => "Hi,\n\nUse this link to sign in and finish subscribing to {level_name}:\n\n<a href=\"{resume_link}\">Sign in and finish subscribing</a>\n\nThe link works once and expires in {link_expires}. If you didn't ask for it, you can ignore this email.",
+				'enabled' => true,
+			),
+			'abandoned_checkout'          => array(
+				'subject' => 'Still thinking about {level_name}?',
+				'body'    => "Hi {first_name},\n\nYou started subscribing to {site_name} but didn't finish. Your {level_name} plan ({level_price}) is one click away:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThe link takes you back to checkout. It works for 7 days.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>",
+				'enabled' => true,
+			),
+			'abandoned_checkout_second'   => array(
+				'subject' => 'Your {level_name} subscription is waiting',
+				'body'    => "Hi {first_name},\n\nLocal reporting depends on readers like you. Your {level_name} subscription ({level_price}) is still waiting for you:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThis is the last reminder we'll send about it.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>",
 				'enabled' => true,
 			),
 			'gift_subscription'           => array(
