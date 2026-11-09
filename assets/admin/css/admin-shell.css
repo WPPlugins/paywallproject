@@ -133,6 +133,65 @@
 	border-color: #94a3b8;
 	color: var(--ppaccess-primary);
 }
+/* Quick export buttons (pinned export templates) on the Subscribers page. */
+.ppaccess-export-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ppaccess-export-buttons form { margin: 0; }
+.ppaccess-export-buttons__button .dashicons { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; vertical-align: text-bottom; }
+/* Button style presets, set per template. White on #d63638 is 4.7:1 and on the #b32d2e hover 6.1:1 (AA). */
+.ppaccess-export-buttons__button:focus-visible { outline: 2px solid var(--ppaccess-primary); outline-offset: 2px; box-shadow: none; }
+.ppaccess-button.ppaccess-export-buttons__button--red { background: #d63638; border-color: #d63638; color: #fff; }
+.ppaccess-button.ppaccess-export-buttons__button--red:hover,
+.ppaccess-button.ppaccess-export-buttons__button--red:focus-visible { background: #b32d2e; border-color: #b32d2e; color: #fff; }
+.ppaccess-button.ppaccess-export-buttons__button--red:focus-visible { outline-color: #b32d2e; }
+.ppaccess-form-row[hidden] { display: none; }
+/* Tools → Export subscribers: one-off export beside saved templates. */
+.ppaccess-tools-grid > .ppaccess-tool-card.ppaccess-tool-card--export { flex-basis: 100%; justify-content: flex-start; }
+.ppaccess-export-panes { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.6fr); gap: 24px; align-items: start; }
+.ppaccess-export-pane h4 { margin: 0 0 10px; font-size: 13px; color: var(--ppaccess-text); }
+.ppaccess-export-pane .ppaccess-tool-form { margin-top: 0; }
+.ppaccess-export-templates { border-left: 1px solid var(--ppaccess-border); padding-left: 24px; }
+.ppaccess-export-templates > .description { margin: 0 0 12px; color: var(--ppaccess-muted); font-size: 12px; line-height: 1.45; }
+.ppaccess-export-templates__list { margin: 0 0 12px; padding: 0; list-style: none; }
+.ppaccess-export-templates__item { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--ppaccess-border); }
+.ppaccess-export-templates__item:first-child { border-top: 1px solid var(--ppaccess-border); }
+.ppaccess-export-templates__info { min-width: 0; }
+.ppaccess-export-templates__info .description { margin: 2px 0 0; color: var(--ppaccess-muted); font-size: 12px; overflow-wrap: anywhere; }
+.ppaccess-export-templates__badge { margin-left: 6px; background: #eef2ff; color: #3730a3; }
+.ppaccess-export-templates__actions { display: flex; gap: 6px; flex-shrink: 0; }
+.ppaccess-export-templates__actions form { margin: 0; }
+.ppaccess-export-editor { padding: 20px; max-width: 900px; }
+.ppaccess-export-editor h2 { margin: 0 0 8px; font-size: 18px; }
+.ppaccess-export-editor h3 { margin: 24px 0 4px; font-size: 14px; }
+.ppaccess-export-editor__label { font-weight: 500; padding-top: 6px; }
+.ppaccess-admin .ppaccess-form-row > div > label.ppaccess-export-editor__check { display: inline-block; margin: 0 14px 6px 0 !important; font-weight: 400; padding-top: 0; }
+.ppaccess-admin .ppaccess-form-row > div > label.ppaccess-export-editor__line { display: block; margin-top: 8px; font-weight: 400; padding-top: 0; }
+.ppaccess-export-editor__columns { max-width: 640px; margin: 8px 0; }
+.ppaccess-export-editor__order { white-space: nowrap; }
+.ppaccess-export-editor__submit { display: flex; gap: 8px; align-items: center; margin-top: 20px; }
+.ppaccess-export-editor__delete { margin-top: 12px; }
+/* Keep every export control inside its column: long level or template names wrap or clip, never widen the layout. */
+.ppaccess-export-panes > *, .ppaccess-export-editor .ppaccess-form-row > * { min-width: 0; }
+.ppaccess-export-pane .ppaccess-tool-form { align-items: stretch; }
+.ppaccess-export-pane .ppaccess-tool-form > label, .ppaccess-export-pane .ppaccess-tool-form > .ppaccess-button { align-self: flex-start; }
+.ppaccess-admin #ppaccess-export-levels { display: block; width: 100%; max-width: 100%; min-width: 0; margin-left: 0; margin-right: 0; box-sizing: border-box; }
+.ppaccess-admin #ppaccess-export-preset, .ppaccess-admin #ppaccess-export-status { max-width: 100%; align-self: flex-start; }
+.ppaccess-export-dates { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ppaccess-export-dates input { max-width: 100%; }
+.ppaccess-export-templates__info strong { overflow-wrap: anywhere; }
+.ppaccess-export-editor { box-sizing: border-box; }
+.ppaccess-export-editor select, .ppaccess-export-editor input[type="text"] { max-width: 100%; box-sizing: border-box; }
+.ppaccess-export-editor__columns { width: 100%; table-layout: fixed; }
+.ppaccess-export-editor__columns th:last-child { width: 116px; }
+.ppaccess-export-editor__columns select, .ppaccess-export-editor__columns input[type="text"] { width: 100%; }
+.ppaccess-export-editor__columns td { vertical-align: middle; }
+.ppaccess-export-buttons form { max-width: 100%; }
+.ppaccess-export-buttons__button { max-width: 100%; white-space: normal; text-align: left; height: auto; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+	.ppaccess-export-editor { padding: 16px; }
+	.ppaccess-export-editor__columns th, .ppaccess-export-editor__columns td { padding-left: 4px; padding-right: 4px; }
+	.ppaccess-export-editor__columns th:last-child { width: 88px; }
+	.ppaccess-export-editor__order .button.button-small { min-width: 26px; padding: 0 4px; margin: 0; }
+}
 .ppaccess-button--danger {
 	background: #fff;
 	border-color: #fecaca;
@@ -337,11 +396,20 @@
 	display: grid;
 	gap: 18px;
 }
+/*
+ * Tool cards wrap like words in a line: each row fills the full width, so
+ * however many cards the settings turn on, no row ends in a blank gap.
+ * At most three cards share a row.
+ */
 .ppaccess-tools-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: 16px;
 	align-items: stretch;
+}
+.ppaccess-tools-grid > .ppaccess-tool-card {
+	flex: 1 1 max(250px, calc((100% - 32px) / 3));
+	min-width: 0;
 }
 .ppaccess-tool-card {
 	display: flex;
@@ -384,11 +452,29 @@
 	align-items: flex-start;
 	margin-top: auto;
 }
-.ppaccess-tool-card--import .ppaccess-tool-form {
-	align-items: stretch;
+.ppaccess-tool-card__subhead {
+	margin: 16px 0 8px;
+	font-size: 13px;
 }
+
 .ppaccess-tool-card--import .ppaccess-button {
 	align-self: flex-start;
+}
+/* Text stays together at the top; the one button sits at the bottom, level with its neighbours'. */
+.ppaccess-tool-card--import {
+	justify-content: flex-start;
+}
+.ppaccess-tool-card--import > .description {
+	margin: 0;
+}
+.ppaccess-tool-card--import > .ppaccess-tool-actions {
+	margin-top: auto;
+	padding-top: 16px;
+}
+.ppaccess-tool-card__found {
+	margin: 8px 0 0;
+	color: #2f7a4f;
+	font-weight: 600;
 }
 .ppaccess-file-input {
 	width: 100%;
@@ -682,7 +768,10 @@
 	.ppaccess-form-row { grid-template-columns: 1fr; }
 	.ppaccess-dashboard-grid,
 	.ppaccess-report-grid { grid-template-columns: 1fr; }
-	.ppaccess-tools-grid { grid-template-columns: 1fr; }
+	.ppaccess-tools-grid > .ppaccess-tool-card { flex-basis: 100%; }
+	.ppaccess-export-panes { grid-template-columns: 1fr; }
+	.ppaccess-export-templates { border-left: 0; padding-left: 0; }
+	.ppaccess-export-templates__item { flex-wrap: wrap; }
 	.ppaccess-event-log-header { flex-direction: column; }
 	.ppaccess-event-log-toolbar select { flex: 1 1 220px; }
 

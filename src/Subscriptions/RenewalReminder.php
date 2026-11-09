@@ -11,8 +11,10 @@ namespace PaywallProjectAccess\Subscriptions;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Custom plugin tables and reporting queries intentionally use wpdb with sanitized values.
 
+use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Emails\EmailService;
+use PaywallProjectAccess\Migration\SubscriberImporter;
 use PaywallProjectAccess\Support\Cron;
 use PaywallProjectAccess\Support\Settings;
 
@@ -127,7 +129,7 @@ final class RenewalReminder {
 			// cycle, since their expiry advances each renewal).
 			$level_id = (int) get_user_meta( $user_id, Subscriber::META_LEVEL_ID, true );
 			$level    = $level_id > 0 ? $this->levels->find( $level_id ) : null;
-			if ( $level && $level->recurring ) {
+			if ( self::renews_by_itself( $level, $user_id ) ) {
 				continue;
 			}
 
@@ -198,6 +200,27 @@ final class RenewalReminder {
 			$sent[] = $bracket;
 			update_user_meta( $user_id, self::META_SENT_OFFSETS, array_values( array_unique( $sent ) ) );
 		}
+	}
+
+	/**
+	 * Whether a reader's plan renews by itself, so a "renew to keep your
+	 * access" reminder would be wrong for them.
+	 *
+	 * A renewing level normally does. The exception is an imported reader whose
+	 * old system keeps the billing (the import marked them) and who has no
+	 * subscription here yet: their access ends at the imported end date, so
+	 * they get the reminder like a one-time plan.
+	 *
+	 * @param Level|null $level   The reader's level.
+	 * @param int        $user_id Reader.
+	 */
+	public static function renews_by_itself( ?Level $level, int $user_id ): bool {
+		if ( null === $level || ! $level->recurring ) {
+			return false;
+		}
+		$must_resubscribe = '' !== (string) get_user_meta( $user_id, SubscriberImporter::META_RESUBSCRIBE, true )
+			&& '' === (string) get_user_meta( $user_id, Subscriber::META_SUBSCRIPTION, true );
+		return ! $must_resubscribe;
 	}
 
 	/**

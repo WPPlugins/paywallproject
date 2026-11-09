@@ -112,7 +112,7 @@ final class EmailsPage extends BasePage {
 		if ( ! array_key_exists( $key, EmailService::TEMPLATES ) ) {
 			$key = 'new_subscriber';
 		}
-		$label = (string) ( EmailService::TEMPLATES[ $key ] ?? __( 'Template', 'paywallproject' ) );
+		$label = isset( EmailService::TEMPLATES[ $key ] ) ? EmailService::template_label( $key ) : __( 'Template', 'paywallproject' );
 
 		// Per-level overrides apply only to certain templates (e.g. the welcome email).
 		$supports_levels = $emails->supports_level_override( $key );
@@ -232,7 +232,7 @@ final class EmailsPage extends BasePage {
 							if ( ! isset( EmailService::TEMPLATES[ $tpl_key ] ) ) {
 								return;
 							}
-							$url = add_query_arg(
+							$url   = add_query_arg(
 								array(
 									'page'     => $this->slug,
 									'template' => $tpl_key,
@@ -244,7 +244,7 @@ final class EmailsPage extends BasePage {
 								'<option value="%1$s" title="%4$s" %2$s>%3$s</option>',
 								esc_url( $url ),
 								selected( $tpl_key, $key, false ),
-								esc_html( (string) EmailService::TEMPLATES[ $tpl_key ] ),
+								esc_html( EmailService::template_label( $tpl_key ) ),
 								/* translators: 1: who gets the email, 2: when it is sent. */
 								esc_attr( sprintf( __( 'Who gets this: %1$s When: %2$s', 'paywallproject' ), $about['who'], $about['when'] ) )
 							);
@@ -429,7 +429,7 @@ final class EmailsPage extends BasePage {
 								<label for="renewal_reminder_days"><?php esc_html_e( 'Send reminder days before expiry', 'paywallproject' ); ?></label>
 								<div>
 									<input id="renewal_reminder_days" name="renewal_reminder_days" type="text" class="regular-text" value="<?php echo esc_attr( implode( ', ', $reminder_days ) ); ?>" placeholder="30, 14, 1">
-									<p class="description"><?php esc_html_e( 'Comma-separated days before a non-recurring subscription expires — one reminder per day, e.g. "30, 14, 1". Blank disables reminders. Recurring (auto-renewing) plans never receive these. Use {days_remaining} in the body to show the countdown.', 'paywallproject' ); ?></p>
+									<p class="description"><?php esc_html_e( 'Comma-separated days before a non-recurring subscription expires — one reminder per day, e.g. "30, 14, 1". Blank disables reminders. Recurring (auto-renewing) plans don\'t receive these, except readers marked to re-subscribe after an import, until they subscribe. Use {days_remaining} in the body to show the countdown.', 'paywallproject' ); ?></p>
 								</div>
 							</div>
 						<?php endif; ?>

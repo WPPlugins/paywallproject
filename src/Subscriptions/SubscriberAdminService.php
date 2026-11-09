@@ -1568,7 +1568,7 @@ final class SubscriberAdminService {
 	 * @param string $email Email.
 	 * @return string
 	 */
-	private static function login_for( string $email ): string {
+	public static function login_for( string $email ): string {
 		if ( strlen( $email ) <= self::MAX_LOGIN_LENGTH ) {
 			return $email;
 		}

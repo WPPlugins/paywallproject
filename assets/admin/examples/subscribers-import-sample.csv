@@ -1,4 +1,4 @@
 email,first_name,last_name,level_id,status,expires,customer_id,subscription_id,gateway,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postal_code,shipping_country
 jane.member@example.com,Jane,Member,1,active,2099-12-31,cus_abc123,sub_def456,stripe,Jane Member,123 Main St,,Springfield,IL,62701,US
-alex.reader@example.com,Alex,Reader,2,past_due,2099-06-30,,,,,,,,,
+alex.reader@example.com,Alex,Reader,2,past_due,2099-06-30,,,,,,,,,,
 sam.trial@example.com,Sam,Trial,1,trialing,4102444800,cus_xyz789,sub_ghi012,stripe,Sam Trial,456 Oak Ave,Apt 2B,Portland,OR,97201,US

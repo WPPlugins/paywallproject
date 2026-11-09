@@ -16,6 +16,7 @@ use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Subscriptions\Gifts;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -100,6 +101,7 @@ final class GiftShortcodes {
 			'ppaccess-gifts',
 			PPACCESS_PLUGIN_URL . 'assets/frontend/js/gifts.js',
 			array(
+				'wp-i18n',
 				'ppaccess-stripe',
 				'ppaccess-core-api',
 				'ppaccess-core-money',
@@ -109,6 +111,7 @@ final class GiftShortcodes {
 			PPACCESS_VERSION,
 			true
 		);
+		ScriptTranslations::attach( 'ppaccess-gifts' );
 		wp_localize_script(
 			'ppaccess-gifts',
 			'ppaccessGifts',
@@ -580,10 +583,7 @@ final class GiftShortcodes {
 			return __( 'Lifetime access', 'paywallproject' );
 		}
 		$count = max( 1, (int) $level->interval_count );
-		$unit  = $level->interval;
-		if ( 1 !== $count ) {
-			$unit .= 's';
-		}
+		$unit  = \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval, $count );
 		return sprintf( /* translators: 1: interval count, 2: interval unit. */ _n( '%1$d %2$s access', '%1$d %2$s access', $count, 'paywallproject' ), $count, $unit );
 	}
 
@@ -624,10 +624,11 @@ final class GiftShortcodes {
 			wp_register_script(
 				$handle,
 				PPACCESS_PLUGIN_URL . $asset,
-				array(),
+				'ppaccess-core-api' === $handle ? array( 'wp-i18n' ) : array(),
 				PPACCESS_VERSION,
 				true
 			);
 		}
+		ScriptTranslations::attach( 'ppaccess-core-api' );
 	}
 }

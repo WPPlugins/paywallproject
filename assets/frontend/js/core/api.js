@@ -1,6 +1,8 @@
 (function () {
 	'use strict';
 
+	var __ = window.wp.i18n.__;
+
 	window.ppaccessCore = window.ppaccessCore || {};
 
 	window.ppaccessCore.api = {
@@ -42,7 +44,7 @@
 				if (result.ok) {
 					return result.body;
 				}
-				var message = result.body && result.body.message ? result.body.message : 'Request failed.';
+				var message = result.body && result.body.message ? result.body.message : __('Request failed.', 'paywallproject');
 				var error = new Error(message);
 				error.data = result.body || {};
 				throw error;

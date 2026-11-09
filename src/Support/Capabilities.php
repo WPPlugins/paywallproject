@@ -107,11 +107,11 @@ final class Capabilities {
 	/**
 	 * `user_has_cap` filter: a `manage_ppaccess` holder passes every granular check.
 	 *
-	 * @param array<string,bool> $allcaps Capabilities the user holds.
-	 * @return array<string,bool>
+	 * @param mixed $allcaps Capabilities the user holds (core passes an array).
+	 * @return mixed
 	 */
-	public function grant_granular_to_managers( array $allcaps ): array {
-		if ( empty( $allcaps[ self::MANAGE ] ) ) {
+	public function grant_granular_to_managers( mixed $allcaps ): mixed {
+		if ( ! is_array( $allcaps ) || empty( $allcaps[ self::MANAGE ] ) ) {
 			return $allcaps;
 		}
 		foreach ( self::GRANULAR as $cap ) {

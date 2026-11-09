@@ -53,7 +53,7 @@ abstract class BasePage {
 	 * @return void
 	 */
 	public function render(): void {
-		AdminShell::open( $this->slug, $this->title, $this->intro );
+		AdminShell::open( $this->slug, \PaywallProjectAccess\Admin\AdminPageText::translate( $this->title ), \PaywallProjectAccess\Admin\AdminPageText::translate( $this->intro ) );
 		$this->render_content();
 		AdminShell::close( $this->slug );
 	}

@@ -27,6 +27,8 @@ final class Settings {
 		'restrict_pdfs',
 		// Replaced by a coupon per reminder; AbandonedCheckouts moves it over.
 		'abandoned_checkout_coupon_id',
+		// The Leaky Paywall importer is a source in Tools → Import subscribers, always offered when found.
+		'leaky_paywall_migrator_enabled',
 	);
 
 	/**

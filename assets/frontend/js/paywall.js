@@ -1,6 +1,10 @@
 (function () {
 	'use strict';
 	var cfg = window.ppaccessFrontend || {};
+	// Strings go through wp.i18n (a script dependency). The plugin's JSON
+	// translations are attached with wp_set_script_translations().
+	var __ = window.wp.i18n.__;
+	var sprintf = window.wp.i18n.sprintf;
 	
 	// Debug: Log config on load
 	console.log('PaywallProject: Config loaded', {
@@ -131,7 +135,8 @@
 		if (form.getAttribute('data-mode') === 'inline' && form.getAttribute('data-recurring') !== '1') {
 			var button = form.querySelector('.ppaccess-subscribe-button');
 			if (button) {
-				button.textContent = 'Pay ' + formatMoney(amountCents, currency);
+				/* translators: %s: amount to pay, such as $5.00 */
+				button.textContent = sprintf(__('Pay %s', 'paywallproject'), formatMoney(amountCents, currency));
 			}
 		}
 	}
@@ -225,7 +230,7 @@
 			}
 
 			var thisRequest = ++requestId;
-			setCouponStatus(input, 'Checking coupon...', 'pending');
+			setCouponStatus(input, __('Checking coupon...', 'paywallproject'), 'pending');
 			postJSON('/public/check-coupon', {
 				code: code,
 				level_id: levelId
@@ -234,7 +239,7 @@
 				if (!res.ok || !res.body || !res.body.valid) {
 					lastCheckedCode = normalizedCode;
 					setAmountDue(form, baseAmount());
-					setCouponStatus(input, (res.body && res.body.message) || 'That coupon is not valid.', 'error');
+					setCouponStatus(input, (res.body && res.body.message) || __('That coupon is not valid.', 'paywallproject'), 'error');
 					return;
 				}
 
@@ -244,13 +249,14 @@
 				input.value = appliedCode;
 				lastCheckedCode = normalizeCouponCode(appliedCode);
 				setAmountDue(form, amount);
-				setCouponStatus(input, 'Coupon ' + appliedCode + ' applied. You saved ' + formatMoney(saved, currency) + '.', 'success');
+				/* translators: 1: coupon code, 2: amount saved */
+				setCouponStatus(input, sprintf(__('Coupon %1$s applied. You saved %2$s.', 'paywallproject'), appliedCode, formatMoney(saved, currency)), 'success');
 				// Re-run the plan-change preview so it accounts for the newly applied coupon.
 				if (typeof form._ppRunPreview === 'function') { form._ppRunPreview(); }
 			}).catch(function () {
 				if (thisRequest !== requestId) { return; }
 				setAmountDue(form, baseAmount());
-				setCouponStatus(input, 'Could not check that coupon.', 'error');
+				setCouponStatus(input, __('Could not check that coupon.', 'paywallproject'), 'error');
 			});
 		}
 
@@ -361,10 +367,10 @@
 				settle(function () {
 					if (!res.ok) {
 						setBtnLoading(submitBtn, false);
-						setResult(form, false, (res.body && res.body.message) || 'Request failed.');
+						setResult(form, false, (res.body && res.body.message) || __('Request failed.', 'paywallproject'));
 						return;
 					}
-					setResult(form, true, (res.body && res.body.message) || 'Success.');
+					setResult(form, true, (res.body && res.body.message) || __('Success.', 'paywallproject'));
 					// On redirect, keep the spinner spinning through navigation; otherwise restore.
 					if (res.body && res.body.redirect) { window.location = res.body.redirect; return; }
 					setBtnLoading(submitBtn, false);
@@ -372,37 +378,115 @@
 			}).catch(function () {
 				settle(function () {
 					setBtnLoading(submitBtn, false);
-					setResult(form, false, 'Network error.');
+					setResult(form, false, __('Network error.', 'paywallproject'));
 				});
 			});
 		});
 	}
 
 	bindForm('#ppaccess-register-form', '/public/register');
-	bindForm('#ppaccess-login-form', '/public/login', null, 'Signing in…');
-	bindForm('#ppaccess-lostpassword-form', '/public/lost-password', null, 'Sending…', 1200);
-	bindForm('#ppaccess-resetpass-form', '/public/reset-password', null, 'Saving…');
+	bindForm('#ppaccess-login-form', '/public/login', null, __('Signing in…', 'paywallproject'));
+	bindForm('#ppaccess-lostpassword-form', '/public/lost-password', null, __('Sending…', 'paywallproject'), 1200);
+	bindForm('#ppaccess-resetpass-form', '/public/reset-password', null, __('Saving…', 'paywallproject'));
 
 	// Markup for the "account already exists — sign in" step shown in the free
-	// registration slide-up. Shared by both entry points (email-check and the
-	// post-OTP user_exists case) so they stay in sync. Includes a passwordless
-	// "email me a sign-in link" fallback for people who don't remember their
-	// password — the link works in any browser/device (it's a self-contained,
-	// server-validated token, not tied to this session).
+	// registration slide-up. Shared by both entry points (the check-email answer
+	// and the post-OTP user_exists fallback) so they stay in sync. Includes a
+	// passwordless "email me a sign-in link" fallback for people who don't
+	// remember their password — the link works in any browser/device (it's a
+	// self-contained, server-validated token, not tied to this session).
 	function existingAccountLoginHtml(email) {
-		return '<p style="margin:0 0 12px;font-size:14px">An account with that email already exists. Sign in to continue:</p>' +
+		return '<p style="margin:0 0 12px;font-size:14px">' + escHtml(__('An account with that email already exists. Sign in to continue:', 'paywallproject')) + '</p>' +
 			'<form class="ppaccess-form ppaccess-login-inline" style="margin:0">' +
 				'<input type="hidden" name="email" value="' + escHtml(email) + '">' +
-				'<div class="ppaccess-form-row"><label>Password</label>' +
+				'<div class="ppaccess-form-row"><label>' + escHtml(__('Password', 'paywallproject')) + '</label>' +
 					'<input type="password" name="password" required autocomplete="current-password">' +
 				'</div>' +
-				'<button type="submit" class="ppaccess-button" style="width:100%">Sign in</button>' +
+				'<button type="submit" class="ppaccess-button" style="width:100%">' + escHtml(__('Sign in', 'paywallproject')) + '</button>' +
 				'<div class="ppaccess-form-result" role="status" aria-live="polite"></div>' +
 			'</form>' +
 			'<p class="ppaccess-inline-forgot-wrap" style="margin:10px 0 0;font-size:13px;text-align:center">' +
-				'<a href="#" class="ppaccess-inline-forgot" data-email="' + escHtml(email) + '">Forgot your password? Email me a sign-in link</a>' +
+				'<a href="#" class="ppaccess-inline-forgot" data-email="' + escHtml(email) + '">' + escHtml(__('Forgot your password? Email me a sign-in link', 'paywallproject')) + '</a>' +
+			'</p>' +
+			'<p style="margin:6px 0 0;font-size:13px;text-align:center">' +
+				'<a href="#" class="ppaccess-inline-change-email">' + escHtml(__('Use a different email', 'paywallproject')) + '</a>' +
 			'</p>';
 	}
+
+	// Show a step of the free-registration form (code entry or sign-in) in
+	// place of the email form. The email form is only hidden, not removed, so
+	// "Use a different email" can bring it back with its CAPTCHA widget intact.
+	// Pass the step being replaced, if any, to swap one step for the next.
+	function showGateStep(emailForm, html, previousStep) {
+		if (!emailForm.hasAttribute('data-ppaccess-css')) {
+			emailForm.setAttribute('data-ppaccess-css', emailForm.style.cssText);
+		}
+		var step = document.createElement('div');
+		step.className = emailForm.className;
+		step.style.cssText = emailForm.getAttribute('data-ppaccess-css');
+		step.setAttribute('data-ppaccess-gate-step', '1');
+		step.ppaccessEmailForm = emailForm;
+		step.innerHTML = html;
+		emailForm.parentNode.insertBefore(step, (previousStep || emailForm).nextSibling);
+		emailForm.style.display = 'none';
+		if (previousStep && previousStep.parentNode) { previousStep.parentNode.removeChild(previousStep); }
+		return step;
+	}
+
+	// Ask whether an email already has an account. Resolves 'exists' or 'new',
+	// or 'unknown' when the check could not answer (rate limit, CAPTCHA refused,
+	// network, slow CAPTCHA): the caller then sends a code, as it did before
+	// this check existed, so a failed check never blocks the reader.
+	function checkFreeGateEmail(form, email) {
+		var lookup = addCaptcha(form, { email: email }, 'ppaccess_free_registration_check').then(function (body) {
+			// skipToken: a public lookup must not consume a pending checkout token.
+			var sent = postJSON('/public/free-registration/check-email', body, { skipToken: true });
+			// The check spent the v2 answer; "Use a different email" needs a new one.
+			sent.then(function () { core.captcha.reset(cfg, form); }, function () { core.captcha.reset(cfg, form); });
+			return sent;
+		}).then(function (res) {
+			if (!res.ok || !res.body || typeof res.body.exists !== 'boolean') { return 'unknown'; }
+			return res.body.exists ? 'exists' : 'new';
+		}, function () { return 'unknown'; });
+		var slow = new Promise(function (resolve) { setTimeout(function () { resolve('unknown'); }, 10000); });
+		return Promise.race([lookup, slow]);
+	}
+
+	// The email check spends the email form's CAPTCHA token, so the code step
+	// gets a widget of its own (v2, Turnstile) for the final submit's token.
+	// v3 needs no widget: addCaptcha fetches its token at submit time.
+	function captchaWidgetHtml() {
+		if (!cfg || !cfg.captcha_site_key) { return ''; }
+		if (cfg.captcha_provider === 'recaptcha_v2') {
+			return '<div class="ppaccess-form-row"><div class="g-recaptcha" data-sitekey="' + escHtml(cfg.captcha_site_key) + '"></div></div>';
+		}
+		if (cfg.captcha_provider === 'turnstile') {
+			return '<div class="ppaccess-form-row"><div class="cf-turnstile" data-sitekey="' + escHtml(cfg.captcha_site_key) + '"></div></div>';
+		}
+		return '';
+	}
+
+	// A paywall the resolver fetched arrives after the CAPTCHA script has
+	// rendered the page's widgets, so render the ones it brought.
+	document.addEventListener('ppaccess:paywall_shown', function () {
+		core.captcha.render(cfg, document);
+	});
+
+	// "Use a different email": drop the current step and show the email form again.
+	document.addEventListener('click', function (event) {
+		var link = event.target && event.target.closest ? event.target.closest('.ppaccess-inline-change-email') : null;
+		if (!link) { return; }
+		event.preventDefault();
+		var step = link.closest('[data-ppaccess-gate-step]');
+		var emailForm = step && step.ppaccessEmailForm;
+		if (!emailForm || !emailForm.isConnected) { window.location.reload(); return; }
+		step.parentNode.removeChild(step);
+		emailForm.style.cssText = emailForm.getAttribute('data-ppaccess-css') || '';
+		emailForm.removeAttribute('data-ppaccess-css');
+		setResult(emailForm, true, '');
+		var emailField = emailForm.querySelector('[name=email]');
+		if (emailField) { emailField.focus(); emailField.select(); }
+	});
 
 	// Passwordless "email me a sign-in link" fallback in the existing-account step.
 	document.addEventListener('click', function (event) {
@@ -414,10 +498,10 @@
 		if (!email) { return; }
 		link.setAttribute('data-ppaccess-busy', '1');
 		var original = link.textContent;
-		link.textContent = 'Sending…';
+		link.textContent = __('Sending…', 'paywallproject');
 		function restoreLink() {
 			link.removeAttribute('data-ppaccess-busy');
-			link.textContent = 'Could not send the link. Try again';
+			link.textContent = __('Could not send the link. Try again', 'paywallproject');
 			setTimeout(function () { link.textContent = original; }, 3000);
 		}
 		// Return the user to the article they were on after they click the link.
@@ -426,7 +510,7 @@
 			.then(function (res) {
 				if (!res.ok) { restoreLink(); return; }
 				var wrap = link.closest('.ppaccess-inline-forgot-wrap') || link;
-				wrap.textContent = 'Check your email for a link to sign in. The link expires in 30 minutes.';
+				wrap.textContent = __('Check your email for a link to sign in. The link expires in 30 minutes.', 'paywallproject');
 			})
 			.catch(restoreLink);
 	});
@@ -439,25 +523,26 @@
 		var data = new FormData(form);
 		var body = { email: data.get('email') || '', password: data.get('password') || '' };
 		var submit = form.querySelector('button[type=submit]');
-		if (submit) { submit.disabled = true; }
+		if (submit) { submit.disabled = true; submit.textContent = __('Signing in…', 'paywallproject'); }
 		addCaptcha(form, body, 'ppaccess_login').then(function (b) {
 			return postJSON('/public/login', b);
 		}).then(function (res) {
 			if (!res.ok) {
-				if (submit) { submit.disabled = false; }
-				setResult(form, false, (res.body && res.body.message) || 'Invalid email or password.');
+				if (submit) { submit.disabled = false; submit.textContent = __('Sign in', 'paywallproject'); }
+				setResult(form, false, (res.body && res.body.message) || __('Invalid email or password.', 'paywallproject'));
 				return;
 			}
 			// Reload so the restriction resolver re-runs with the authenticated session.
 			window.location.reload();
 		}).catch(function () {
-			if (submit) { submit.disabled = false; }
-			setResult(form, false, 'Network error.');
+			if (submit) { submit.disabled = false; submit.textContent = __('Sign in', 'paywallproject'); }
+			setResult(form, false, __('Network error.', 'paywallproject'));
 		});
 	});
 
-	// Free registration — two-step OTP flow.
-	// Step 1: email submitted → request OTP → show code input.
+	// Free registration.
+	// Step 1: email submitted → check-email. An existing account goes straight
+	//         to the sign-in step; a new (or unknown) email gets a code.
 	// Step 2: code submitted → verify OTP → final registration submit.
 	document.addEventListener('submit', function (event) {
 		var form = event.target;
@@ -468,54 +553,70 @@
 			event.preventDefault();
 			var emailInput = form.querySelector('[name=email]');
 			var email = emailInput ? emailInput.value.trim() : '';
-			if (!email) { setResult(form, false, 'Please enter your email.'); return; }
+			if (!email) { setResult(form, false, __('Please enter your email.', 'paywallproject')); return; }
+			if (!core.captcha.hasAnswer(cfg, form)) { setResult(form, false, __('Please complete the CAPTCHA check.', 'paywallproject')); return; }
 
 			var btn = form.querySelector('[type=submit]');
-			if (btn) { btn.disabled = true; btn.textContent = 'Sending code…'; }
+			if (btn && !btn.hasAttribute('data-ppaccess-label')) { btn.setAttribute('data-ppaccess-label', btn.textContent); }
+			var resetBtn = function () {
+				if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-ppaccess-label'); }
+			};
+			if (btn) { btn.disabled = true; btn.textContent = __('Checking…', 'paywallproject'); }
 			setResult(form, true, '');
 
-			// Always send the code first. Whether the email already has an account
-			// is only revealed after the visitor proves they own the inbox (the
-			// submit step answers user_exists), so the form can't be used to probe
-			// which addresses are registered.
-			postJSON('/public/free-registration/request-otp', { email: email })
-				.then(function (res) {
+			checkFreeGateEmail(form, email).then(function (account) {
+				if (account === 'exists') {
+					// No code is sent: the reader signs in, or asks for a sign-in link.
+					var signIn = showGateStep(form, existingAccountLoginHtml(email));
+					resetBtn();
+					var password = signIn.querySelector('[name=password]');
+					if (password) { password.focus(); }
+					return;
+				}
+				if (btn) { btn.textContent = __('Sending code…', 'paywallproject'); }
+				// 'unknown' still sends a code; submit then answers user_exists for
+				// an existing account, so the button must not promise a new one.
+				var isNew = account === 'new';
+				var verifyLabel = isNew ? __('Verify & create account', 'paywallproject') : __('Verify & continue', 'paywallproject');
+				return postJSON('/public/free-registration/request-otp', { email: email }).then(function (res) {
 					if (!res.ok) {
-						if (btn) { btn.disabled = false; btn.textContent = 'Continue'; }
-						setResult(form, false, (res.body && res.body.message) || 'Could not send code.');
+						resetBtn();
+						setResult(form, false, (res.body && res.body.message) || __('Could not send code.', 'paywallproject'));
 						return;
 					}
 					// Collect any extra hidden fields (level, source_post_id, etc.)
 					var hiddenFields = '';
 					var inputs = form.querySelectorAll('input[type=hidden]');
 					for (var i = 0; i < inputs.length; i++) {
+						// Not the CAPTCHA's fields: the code step has its own.
+						if (!inputs[i].name || /^(captcha_token|cf-turnstile-response|g-recaptcha-response)$/.test(inputs[i].name)) { continue; }
 						hiddenFields += '<input type="hidden" name="' + escHtml(inputs[i].name) + '" value="' + escHtml(inputs[i].value) + '">';
 					}
-					// Replace the form with the OTP code-entry step.
-					var wrapper = document.createElement('div');
-					wrapper.className = form.className;
-					wrapper.style.cssText = form.style.cssText;
-					wrapper.innerHTML =
-						'<p style="margin:0 0 12px;font-size:14px">We sent a 6-digit code to <strong>' + escHtml(email) + '</strong>. Enter it below to verify your email.</p>' +
-						'<form class="ppaccess-form ppaccess-otp-verify" style="margin:0" autocomplete="off">' +
+					var codeStep = showGateStep(form,
+						/* translators: %s: email address */
+						'<p style="margin:0 0 12px;font-size:14px">' + sprintf(escHtml(__('We sent a 6-digit code to %s. Enter it below to verify your email.', 'paywallproject')), '<strong>' + escHtml(email) + '</strong>') + '</p>' +
+						'<form class="ppaccess-form ppaccess-otp-verify" style="margin:0" autocomplete="off" data-ppaccess-new-account="' + (isNew ? '1' : '0') + '">' +
 							'<input type="hidden" name="email" value="' + escHtml(email) + '">' +
 							hiddenFields +
 							'<div class="ppaccess-form-row">' +
-								'<label for="ppaccess-otp-code">Verification code</label>' +
+								'<label for="ppaccess-otp-code">' + escHtml(__('Verification code', 'paywallproject')) + '</label>' +
 								'<input id="ppaccess-otp-code" type="text" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">' +
 							'</div>' +
-							'<button type="submit" class="ppaccess-button" style="width:100%">Verify &amp; create account</button>' +
+							captchaWidgetHtml() +
+							'<button type="submit" class="ppaccess-button" style="width:100%">' + escHtml(verifyLabel) + '</button>' +
 							'<div class="ppaccess-form-result" role="status" aria-live="polite"></div>' +
 						'</form>' +
 						'<p style="margin:10px 0 0;font-size:13px;text-align:center">' +
-							'<a href="#" class="ppaccess-otp-resend" data-email="' + escHtml(email) + '">Resend code</a>' +
-						'</p>';
-					form.parentNode.replaceChild(wrapper, form);
-				})
-				.catch(function () {
-					if (btn) { btn.disabled = false; btn.textContent = 'Continue'; }
-					setResult(form, false, 'Network error. Please try again.');
+							'<a href="#" class="ppaccess-otp-resend" data-email="' + escHtml(email) + '">' + escHtml(__('Resend code', 'paywallproject')) + '</a>' +
+						'</p>'
+					);
+					core.captcha.render(cfg, codeStep);
+					resetBtn();
 				});
+			}).catch(function () {
+				resetBtn();
+				setResult(form, false, __('Network error. Please try again.', 'paywallproject'));
+			});
 			return;
 		}
 
@@ -525,23 +626,30 @@
 			var otpEmail = (form.querySelector('[name=email]') || {}).value || '';
 			var otpCode  = (form.querySelector('[name=otp_code]') || {}).value || '';
 			if (!otpCode || otpCode.replace(/\D/g, '').length !== 6) {
-				setResult(form, false, 'Please enter the 6-digit code.');
+				setResult(form, false, __('Please enter the 6-digit code.', 'paywallproject'));
+				return;
+			}
+			// The submit is refused without a v2 answer, so ask for it first.
+			if (!core.captcha.hasAnswer(cfg, form)) {
+				setResult(form, false, __('Please complete the CAPTCHA check.', 'paywallproject'));
 				return;
 			}
 
 			var otpBtn = form.querySelector('[type=submit]');
-			if (otpBtn) { otpBtn.disabled = true; otpBtn.textContent = 'Verifying…'; }
+			var otpIsNew = form.getAttribute('data-ppaccess-new-account') === '1';
+			var otpLabel = otpIsNew ? __('Verify & create account', 'paywallproject') : __('Verify & continue', 'paywallproject');
+			if (otpBtn) { otpBtn.disabled = true; otpBtn.textContent = __('Verifying…', 'paywallproject'); }
 			setResult(form, true, '');
 
 			postJSON('/public/free-registration/verify-otp', { email: otpEmail, code: otpCode.replace(/\D/g, '') })
 				.then(function (res) {
 					if (!res.ok) {
-						if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
-						setResult(form, false, (res.body && res.body.message) || 'Incorrect code.');
+						if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = otpLabel; }
+						setResult(form, false, (res.body && res.body.message) || __('Incorrect code.', 'paywallproject'));
 						return;
 					}
 					// Code verified — collect all fields and submit registration.
-					if (otpBtn) { otpBtn.textContent = 'Creating account…'; }
+					if (otpBtn) { otpBtn.textContent = otpIsNew ? __('Creating account…', 'paywallproject') : __('Continuing…', 'paywallproject'); }
 					var formData = new FormData(form);
 					var body = {};
 					formData.forEach(function (value, key) { body[key] = value; });
@@ -552,16 +660,24 @@
 						return postJSON('/public/free-registration/submit', bodyWithCaptcha);
 					}).then(function (submitRes) {
 						if (!submitRes.ok) {
-							if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
-							setResult(form, false, (submitRes.body && submitRes.body.message) || 'Registration failed.');
+							core.captcha.reset(cfg, form);
+							if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = otpLabel; }
+							setResult(form, false, (submitRes.body && submitRes.body.message) || __('Registration failed.', 'paywallproject'));
 							return;
 						}
 						if (submitRes.body && submitRes.body.user_exists) {
-							var wrapper2 = document.createElement('div');
-							wrapper2.className = 'ppaccess-form ppaccess-quick-register';
-							wrapper2.innerHTML = existingAccountLoginHtml(otpEmail);
-							var otpParent = form.closest('.ppaccess-quick-register') || form.parentNode;
-							otpParent.parentNode.replaceChild(wrapper2, otpParent);
+							// The email check could not answer earlier (or the account
+							// appeared since): show the same sign-in step now.
+							var otpStep = form.closest('[data-ppaccess-gate-step]');
+							if (otpStep && otpStep.ppaccessEmailForm) {
+								showGateStep(otpStep.ppaccessEmailForm, existingAccountLoginHtml(otpEmail), otpStep);
+							} else {
+								var wrapper2 = document.createElement('div');
+								wrapper2.className = 'ppaccess-form ppaccess-quick-register';
+								wrapper2.innerHTML = existingAccountLoginHtml(otpEmail);
+								var otpParent = form.closest('.ppaccess-quick-register') || form.parentNode;
+								otpParent.parentNode.replaceChild(wrapper2, otpParent);
+							}
 							return;
 						}
 						document.cookie = 'ppaccess_nag_loc=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
@@ -573,8 +689,8 @@
 					});
 				})
 				.catch(function () {
-					if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = 'Verify & create account'; }
-					setResult(form, false, 'Network error. Please try again.');
+					if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = otpLabel; }
+					setResult(form, false, __('Network error. Please try again.', 'paywallproject'));
 				});
 			return;
 		}
@@ -587,15 +703,15 @@
 		event.preventDefault();
 		var email = link.getAttribute('data-email') || '';
 		if (!email) { return; }
-		link.textContent = 'Sending…';
+		link.textContent = __('Sending…', 'paywallproject');
 		postJSON('/public/free-registration/request-otp', { email: email })
 			.then(function (res) {
-				link.textContent = res.ok ? 'Code resent!' : 'Could not resend. Try again.';
-				setTimeout(function () { link.textContent = 'Resend code'; }, 4000);
+				link.textContent = res.ok ? __('Code resent!', 'paywallproject') : __('Could not resend. Try again.', 'paywallproject');
+				setTimeout(function () { link.textContent = __('Resend code', 'paywallproject'); }, 4000);
 			})
 			.catch(function () {
-				link.textContent = 'Could not resend. Try again.';
-				setTimeout(function () { link.textContent = 'Resend code'; }, 4000);
+				link.textContent = __('Could not resend. Try again.', 'paywallproject');
+				setTimeout(function () { link.textContent = __('Resend code', 'paywallproject'); }, 4000);
 			});
 	});
 
@@ -623,7 +739,8 @@
 			form.setAttribute('data-amount', String(newBase));
 
 			if (applies) {
-				notice.textContent = 'A shipping surcharge of ' + formatMoney(surchargeAmountCents, currency) + ' per billing period has been added for your area.';
+				/* translators: %s: surcharge amount */
+				notice.textContent = sprintf(__('A shipping surcharge of %s per billing period has been added for your area.', 'paywallproject'), formatMoney(surchargeAmountCents, currency));
 				notice.style.display = 'block';
 			} else {
 				notice.style.display = 'none';
@@ -716,7 +833,7 @@
 					return;
 				}
 				if (!checkTosAccepted(subscribeForm)) {
-					if (box) { box.classList.add('error'); box.textContent = 'Please agree to the terms above before continuing.'; }
+					if (box) { box.classList.add('error'); box.textContent = __('Please agree to the terms above before continuing.', 'paywallproject'); }
 					return;
 				}
 				var data = new FormData(subscribeForm);
@@ -727,20 +844,20 @@
 				});
 				body.redirect_to = window.location.href;
 				if (submit) { submit.disabled = true; }
-				if (box) { box.classList.remove('success', 'error'); box.textContent = 'Redirecting to Stripe…'; }
+				if (box) { box.classList.remove('success', 'error'); box.textContent = __('Redirecting to Stripe…', 'paywallproject'); }
 				addCaptcha(subscribeForm, body, 'ppaccess_subscribe').then(function (bodyWithCaptcha) {
 					return postJSON('/public/subscribe', bodyWithCaptcha);
 				}).then(function (res) {
 					if (!res.ok || !res.body || !res.body.redirect) {
 						if (submit) { submit.disabled = false; }
 						if (existingStep && existingStep.handleRefusal(res.body, box)) { return; }
-						if (box) { box.classList.add('error'); box.textContent = (res.body && res.body.message) || 'Could not start checkout.'; }
+						if (box) { box.classList.add('error'); box.textContent = (res.body && res.body.message) || __('Could not start checkout.', 'paywallproject'); }
 						return;
 					}
 					window.location = res.body.redirect;
 				}).catch(function () {
 					if (submit) { submit.disabled = false; }
-					if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+					if (box) { box.classList.add('error'); box.textContent = __('Network error.', 'paywallproject'); }
 				});
 			});
 		}
@@ -766,7 +883,7 @@
 		var checkedEmail = '';
 		var checkTimer = null;
 		var checkSeq = 0;
-		var defaultHint = 'You already have an account with this email. Enter your password to sign in.';
+		var defaultHint = __('You already have an account with this email. Enter your password to sign in.', 'paywallproject');
 
 		function current() { return (emailField.value || '').trim(); }
 		function emailRow() { return emailField.closest('.ppaccess-form-field, .ppaccess-form-row') || emailField; }
@@ -784,12 +901,12 @@
 			panel.setAttribute('data-ppaccess-existing-account-step', '');
 			panel.innerHTML =
 				'<p class="ppaccess-account-hint" role="status" aria-live="polite" data-ppaccess-existing-hint></p>' +
-				'<label for="ppaccess-signin-password">Password <span aria-hidden="true">*</span></label>' +
+				'<label for="ppaccess-signin-password">' + escHtml(__('Password', 'paywallproject')) + ' <span aria-hidden="true">*</span></label>' +
 				'<input type="password" id="ppaccess-signin-password" name="ppaccess_signin_password" autocomplete="current-password" data-ppaccess-existing-password>' +
-				'<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-existing-sign-in>Sign in</button>' +
+				'<button type="button" class="ppaccess-button ppaccess-step-button" data-ppaccess-existing-sign-in>' + escHtml(__('Sign in', 'paywallproject')) + '</button>' +
 				'<p class="ppaccess-account-forgot ppaccess-existing-account-links">' +
-					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-link>Forgot your password? Email me a sign-in link</button>' +
-					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-reset>Use a different email</button>' +
+					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-link>' + escHtml(__('Forgot your password? Email me a sign-in link', 'paywallproject')) + '</button>' +
+					'<button type="button" class="ppaccess-link-button" data-ppaccess-existing-reset>' + escHtml(__('Use a different email', 'paywallproject')) + '</button>' +
 				'</p>';
 			emailRow().insertAdjacentElement('afterend', panel);
 
@@ -800,13 +917,13 @@
 			var linkButton = part('link');
 			linkButton.addEventListener('click', function () {
 				linkButton.disabled = true;
-				setHint('Sending your sign-in link...', false);
+				setHint(__('Sending your sign-in link...', 'paywallproject'), false);
 				sendSignInLink(form, current()).then(function (message) {
 					linkButton.disabled = false;
 					setHint(message, false);
 				}).catch(function () {
 					linkButton.disabled = false;
-					setHint('Could not send the sign-in link. Please try again.', true);
+					setHint(__('Could not send the sign-in link. Please try again.', 'paywallproject'), true);
 				});
 			});
 			part('reset').addEventListener('click', function () {
@@ -857,6 +974,9 @@
 			var seq = ++checkSeq;
 			postJSON('/public/check-account-email', { email: email }, { skipToken: true }).then(function (res) {
 				if (seq !== checkSeq || current().toLowerCase() !== key) { return; }
+				// Throttled: don't ask again for this email. Checkout goes on, and
+				// refuses the order if the email has an account (handleRefusal).
+				if (!res.ok && res.body && res.body.code === 'ppaccess_email_check_throttled') { return; }
 				if (!res.ok || !res.body) { checkedEmail = ''; return; }
 				if (res.body.exists && !res.body.logged_in) { enter(email); }
 			}).catch(function () { checkedEmail = ''; });
@@ -882,13 +1002,13 @@
 		function signIn() {
 			var password = part('password').value;
 			if (!password) {
-				setHint('Enter your password to sign in.', true);
+				setHint(__('Enter your password to sign in.', 'paywallproject'), true);
 				part('password').focus();
 				return;
 			}
 			var button = part('sign-in');
 			button.disabled = true;
-			setHint('Signing in...', false);
+			setHint(__('Signing in...', 'paywallproject'), false);
 			// No CAPTCHA: the server checks none on /public/login, and hold()
 			// hides the checkout's widget, so an interactive one would never
 			// produce a token. The login throttle guards this endpoint.
@@ -898,10 +1018,10 @@
 					return;
 				}
 				button.disabled = false;
-				setHint((res.body && res.body.message) || 'Invalid email or password.', true);
+				setHint((res.body && res.body.message) || __('Invalid email or password.', 'paywallproject'), true);
 			}).catch(function () {
 				button.disabled = false;
-				setHint('Network error. Please try again.', true);
+				setHint(__('Network error. Please try again.', 'paywallproject'), true);
 			});
 		}
 
@@ -928,7 +1048,8 @@
 		if (coupon && coupon.value) { body.coupon = coupon.value; }
 		// skipToken: a public endpoint — must not consume a pending checkout token.
 		return postJSON('/public/passwordless', body, { skipToken: true }).then(function (res) {
-			return (res.body && res.body.message) || 'Check your inbox. We sent a sign-in link to ' + email + '.';
+			/* translators: %s: email address the link was sent to. */
+			return (res.body && res.body.message) || sprintf(__('Check your inbox. We sent a sign-in link to %s.', 'paywallproject'), email);
 		});
 	}
 
@@ -1065,7 +1186,7 @@
 					if (!retryIfTransient() && box) {
 						box.classList.remove('success');
 						box.classList.add('error');
-						box.textContent = (res.body && res.body.message) || 'Could not preview the plan change. Please reload and try again.';
+						box.textContent = (res.body && res.body.message) || __('Could not preview the plan change. Please reload and try again.', 'paywallproject');
 					}
 					return;
 				}
@@ -1075,15 +1196,18 @@
 				// and start fresh — show a neutral notice, no confirmation needed.
 				if (b.cancel_and_recheckout) {
 					banner.style.display = 'block';
-					var currentLabel = b.current_is_trial ? 'trial' : 'subscription';
-					banner.innerHTML = '<p style="margin:0 0 4px"><strong>Switching to ' + escHtml(b.level_name) + '</strong></p>'
-						+ '<p style="margin:0">Your current ' + currentLabel + ' will be cancelled and a new subscription will start today.</p>';
+					var currentNote = b.current_is_trial
+						? __('Your current trial will be cancelled and a new subscription will start today.', 'paywallproject')
+						: __('Your current subscription will be cancelled and a new subscription will start today.', 'paywallproject');
+					/* translators: %s: plan name */
+					banner.innerHTML = '<p style="margin:0 0 4px"><strong>' + escHtml(sprintf(__('Switching to %s', 'paywallproject'), b.level_name)) + '</strong></p>'
+						+ '<p style="margin:0">' + escHtml(currentNote) + '</p>';
 					if (mode !== 'inline' && submit) {
 						// Redirect mode: go straight to checkout page; backend cancels on arrival.
 						var recheckoutBtn = document.createElement('button');
 						recheckoutBtn.type = 'button';
 						recheckoutBtn.className = submit.className;
-						recheckoutBtn.textContent = 'Continue to checkout';
+						recheckoutBtn.textContent = __('Continue to checkout', 'paywallproject');
 						submit.parentNode.replaceChild(recheckoutBtn, submit);
 						recheckoutBtn.addEventListener('click', function () {
 							recheckoutBtn.disabled = true;
@@ -1119,7 +1243,8 @@
 								freshBadge.style.cssText = 'display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:#15803d;background:#dcfce7;border-radius:4px;padding:2px 7px;vertical-align:middle';
 								freshPriceEl.insertAdjacentElement('afterend', freshBadge);
 							}
-							freshBadge.textContent = formatMoneyCents(freshCreditCents, b.currency) + ' credit applied';
+							/* translators: %s: credit amount */
+							freshBadge.textContent = sprintf(__('%s credit applied', 'paywallproject'), formatMoneyCents(freshCreditCents, b.currency));
 						}
 					}
 					return;
@@ -1128,29 +1253,30 @@
 				// Switching to a non-recurring plan: cancel sub + redirect to one-time checkout.
 				if (b.non_recurring) {
 					banner.style.display = 'block';
-					banner.innerHTML = '<p style="margin:0 0 8px"><strong>Switching to ' + escHtml(b.level_name) + '</strong></p>'
-						+ '<p style="margin:0">Your recurring subscription will be cancelled and you\'ll complete a one-time purchase instead.</p>';
+					/* translators: %s: plan name */
+					banner.innerHTML = '<p style="margin:0 0 8px"><strong>' + escHtml(sprintf(__('Switching to %s', 'paywallproject'), b.level_name)) + '</strong></p>'
+						+ '<p style="margin:0">' + escHtml(__('Your recurring subscription will be cancelled and you\'ll complete a one-time purchase instead.', 'paywallproject')) + '</p>';
 					if (submit) {
 						var confirmBtn = document.createElement('button');
 						confirmBtn.type = 'button';
 						confirmBtn.className = submit.className;
-						confirmBtn.textContent = 'Cancel subscription & continue';
+						confirmBtn.textContent = __('Cancel subscription & continue', 'paywallproject');
 						submit.parentNode.replaceChild(confirmBtn, submit);
 						confirmBtn.addEventListener('click', function () {
 							confirmBtn.disabled = true;
-							if (box) { box.classList.remove('success', 'error'); box.textContent = 'Cancelling subscription…'; }
+							if (box) { box.classList.remove('success', 'error'); box.textContent = __('Cancelling subscription…', 'paywallproject'); }
 							var couponInputNR = form.querySelector('input[name="coupon"]');
 							postJSON('/public/account/change-plan', { level: levelSlug, coupon: couponInputNR ? (couponInputNR.value || '') : '' })
 								.then(function (res2) {
 									if (!res2.ok || !res2.body || !res2.body.redirect) {
 										confirmBtn.disabled = false;
-										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || 'Could not cancel your subscription.'; }
+										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || __('Could not cancel your subscription.', 'paywallproject'); }
 										return;
 									}
 									window.location = res2.body.redirect;
 								}).catch(function () {
 									confirmBtn.disabled = false;
-									if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+									if (box) { box.classList.add('error'); box.textContent = __('Network error.', 'paywallproject'); }
 								});
 						});
 					}
@@ -1160,17 +1286,19 @@
 				var amountText;
 				var headingText;
 				if (b.same_plan) {
-					headingText = 'Updating your ' + escHtml(b.level_name) + ' subscription';
+					/* translators: %s: plan name */
+					headingText = escHtml(sprintf(__('Updating your %s subscription', 'paywallproject'), b.level_name));
 					if (b.amount_due > 0) {
 						// A surcharge is being added — write the display first, then lock
 						// so the concurrent coupon revalidation (triggered by the postal
 						// code change event) can't race in and overwrite with the
 						// coupon-discounted plan price.
-						amountText = 'A prorated shipping surcharge of <strong>' + formatMoneyCents(b.amount_due, b.currency) + '</strong> will be charged today.';
+						/* translators: %s: amount charged today */
+						amountText = sprintf(escHtml(__('A prorated shipping surcharge of %s will be charged today.', 'paywallproject')), '<strong>' + escHtml(formatMoneyCents(b.amount_due, b.currency)) + '</strong>');
 						amountTargets(form).forEach(function (el) { el.textContent = formatMoneyCents(b.amount_due, b.currency); });
 						form.setAttribute('data-ppaccess-amount-locked', '1');
 					} else {
-						amountText = 'No charge today — any changes (such as a coupon) will apply on your next renewal.';
+						amountText = escHtml(__('No charge today — any changes (such as a coupon) will apply on your next renewal.', 'paywallproject'));
 						// Lock the amount display so resetCoupon() can't overwrite it.
 						form.setAttribute('data-ppaccess-amount-locked', '1');
 						// Set all amount-due elements (including the order summary "Due today"
@@ -1180,24 +1308,26 @@
 						amountTargets(form).forEach(function (el) { el.textContent = '—'; });
 					}
 				} else {
-					headingText = 'Switching to ' + escHtml(b.level_name);
+					/* translators: %s: plan name */
+					headingText = escHtml(sprintf(__('Switching to %s', 'paywallproject'), b.level_name));
 					var prorationTotal = typeof b.proration_total === 'number' ? b.proration_total : b.amount_due;
 					if (prorationTotal < 0) {
 						// Downgrade: the unused time on the old plan exceeds the new plan
 						// cost — Stripe will add the difference as credit to the account.
 						var creditBack = -prorationTotal;
-						amountText = 'No charge today — you\'ll receive a <strong>' + formatMoneyCents(creditBack, b.currency) + '</strong> credit applied to your next invoice.';
+						/* translators: %s: credit amount */
+						amountText = sprintf(escHtml(__('No charge today — you\'ll receive a %s credit applied to your next invoice.', 'paywallproject')), '<strong>' + escHtml(formatMoneyCents(creditBack, b.currency)) + '</strong>');
 						amountTargets(form).forEach(function (el) { el.textContent = '—'; });
 						form.setAttribute('data-ppaccess-amount-locked', '1');
 					} else if (b.amount_due <= 0) {
 						if (b.starting_balance < 0) {
 							// Credit on account fully covers the prorated charge.
-							amountText = 'No charge today — your account credit covers the cost of switching plans.';
+							amountText = escHtml(__('No charge today — your account credit covers the cost of switching plans.', 'paywallproject'));
 							amountTargets(form).forEach(function (el) { el.textContent = '—'; });
 							form.setAttribute('data-ppaccess-amount-locked', '1');
 						} else {
 							// $0 proration with no credit (a coupon that covers it, or a $0 plan).
-							amountText = 'No charge today.';
+							amountText = escHtml(__('No charge today.', 'paywallproject'));
 							amountTargets(form).forEach(function (el) { el.textContent = '—'; });
 							form.setAttribute('data-ppaccess-amount-locked', '1');
 						}
@@ -1205,11 +1335,14 @@
 						// b.amount_due is the actual charge today (prorated), not the
 						// plan renewal price. Write directly then lock so coupon
 						// revalidation can't reset it to the full plan price.
-						amountText = 'You\'ll be charged <strong>' + formatMoneyCents(b.amount_due, b.currency) + '</strong> now (prorated for the remainder of your billing period';
+						var chargeHtml = '<strong>' + escHtml(formatMoneyCents(b.amount_due, b.currency)) + '</strong>';
 						if (b.starting_balance < 0) {
-							amountText += ', including <strong>' + formatMoneyCents(-b.starting_balance, b.currency) + '</strong> account credit';
+							/* translators: 1: amount charged now, 2: account credit used */
+							amountText = sprintf(escHtml(__('You\'ll be charged %1$s now (prorated for the remainder of your billing period, including %2$s account credit).', 'paywallproject')), chargeHtml, '<strong>' + escHtml(formatMoneyCents(-b.starting_balance, b.currency)) + '</strong>');
+						} else {
+							/* translators: %s: amount charged now */
+							amountText = sprintf(escHtml(__('You\'ll be charged %s now (prorated for the remainder of your billing period).', 'paywallproject')), chargeHtml);
 						}
-						amountText += ').';
 						amountTargets(form).forEach(function (el) { el.textContent = formatMoneyCents(b.amount_due, b.currency); });
 						form.setAttribute('data-ppaccess-amount-locked', '1');
 					}
@@ -1243,7 +1376,8 @@
 							if (res && res.ok && res.body && res.body.tax_display) {
 								var taxP = document.createElement('p');
 								taxP.style.cssText = 'margin:6px 0 0';
-								taxP.innerHTML = 'Includes <strong>' + escHtml(res.body.tax_display) + '</strong> in estimated sales tax.';
+								/* translators: %s: tax amount */
+								taxP.innerHTML = sprintf(escHtml(__('Includes %s in estimated sales tax.', 'paywallproject')), '<strong>' + escHtml(res.body.tax_display) + '</strong>');
 								banner.appendChild(taxP);
 							}
 						})
@@ -1269,13 +1403,14 @@
 						var confirmBtn = document.createElement('button');
 						confirmBtn.type = 'button';
 						confirmBtn.className = submit ? submit.className : currentButton.className;
-						confirmBtn.textContent = 'Confirm switch to ' + b.level_name;
+						/* translators: %s: plan name */
+						confirmBtn.textContent = sprintf(__('Confirm switch to %s', 'paywallproject'), b.level_name);
 						currentButton.parentNode.replaceChild(confirmBtn, currentButton);
 						form._ppConfirmButton = confirmBtn;
 
 						confirmBtn.addEventListener('click', function () {
 							confirmBtn.disabled = true;
-							if (box) { box.classList.remove('success', 'error'); box.textContent = 'Switching plan…'; }
+							if (box) { box.classList.remove('success', 'error'); box.textContent = __('Switching plan…', 'paywallproject'); }
 							var payload = { level: levelSlug, quote_id: b.quote_id };
 							if (sourcePid) { payload.source_post_id = sourcePid; }
 							postJSON('/public/account/change-plan', payload)
@@ -1284,21 +1419,21 @@
 										var code = res2.body && res2.body.code ? String(res2.body.code) : '';
 										if (code.indexOf('ppaccess_quote_') === 0) {
 											// The quote is gone (used, expired, or stale): quote again before another try.
-											if (box) { box.classList.add('error'); box.textContent = (res2.body.message || 'The quote expired.') + ' Refreshing the quote…'; }
+											if (box) { box.classList.add('error'); box.textContent = (res2.body.message || __('The quote expired.', 'paywallproject')) + ' ' + __('Refreshing the quote…', 'paywallproject'); }
 											runPreview(postalCode);
 											return;
 										}
 										confirmBtn.disabled = false;
-										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || 'Could not switch plans.'; }
+										if (box) { box.classList.add('error'); box.textContent = (res2.body && res2.body.message) || __('Could not switch plans.', 'paywallproject'); }
 										return;
 									}
-									if (box) { box.classList.add('success'); box.textContent = 'Plan switched! Redirecting…'; }
+									if (box) { box.classList.add('success'); box.textContent = __('Plan switched! Redirecting…', 'paywallproject'); }
 									setTimeout(function () {
 										window.location = res2.body.redirect || window.location.href;
 									}, 800);
 								}).catch(function () {
 									confirmBtn.disabled = false;
-									if (box) { box.classList.add('error'); box.textContent = 'Network error.'; }
+									if (box) { box.classList.add('error'); box.textContent = __('Network error.', 'paywallproject'); }
 								});
 						});
 					}
@@ -1308,7 +1443,7 @@
 			}).catch(function (err) {
 				if (retryIfTransient()) { return; }
 				console.error('Plan change preview error:', err);
-				if (box) { box.classList.remove('success'); box.classList.add('error'); box.textContent = 'Could not preview the plan change. Please reload and try again.'; }
+				if (box) { box.classList.remove('success'); box.classList.add('error'); box.textContent = __('Could not preview the plan change. Please reload and try again.', 'paywallproject'); }
 			});
 		} // end runPreview
 
@@ -1349,7 +1484,7 @@
 						reviewPanel.appendChild(existing);
 					}
 				}
-				existing.innerHTML = '<span>Sales tax</span><strong>' + escHtml(taxDisplay) + '</strong>';
+				existing.innerHTML = '<span>' + escHtml(__('Sales tax', 'paywallproject')) + '</span><strong>' + escHtml(taxDisplay) + '</strong>';
 				var amountEl = reviewPanel.querySelector('[data-ppaccess-amount-due]');
 				if (amountEl && totalDisplay) { amountEl.textContent = totalDisplay; }
 			} else if (existing) {
@@ -1402,7 +1537,7 @@
 			submit.disabled = on;
 			if (on) {
 				submit.dataset.originalText = submit.textContent;
-				submit.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>Processing…';
+				submit.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>' + escHtml(__('Processing…', 'paywallproject'));
 				submit.classList.add('ppaccess-button--loading');
 			} else {
 				submit.classList.remove('ppaccess-button--loading');
@@ -1436,7 +1571,7 @@
 		var existingStep = bindExistingAccountStep(form);
 		var sendLead = bindLeadCapture(form, !isStepped);
 		if (!cfg.publishable_key) {
-			setStatus('Stripe is not configured.', true);
+			setStatus(__('Stripe is not configured.', 'paywallproject'), true);
 			return;
 		}
 
@@ -1469,7 +1604,7 @@
 				level_id: form.getAttribute('data-level-id') || ''
 			}, { skipToken: true }).then(function (res) {
 				if (!res.ok || !res.body || !res.body.client_secret) {
-					setStatus('Could not initialise payment form.', true);
+					setStatus(__('Could not initialise payment form.', 'paywallproject'), true);
 					return;
 				}
 				var elements = core.stripePaymentElement.createElements(stripe, res.body.client_secret);
@@ -1484,7 +1619,7 @@
 				// (non-stepped layout, or logged-in user who skipped the account step).
 				mountPaymentElement();
 			}).catch(function () {
-				setStatus('Could not initialise payment form.', true);
+				setStatus(__('Could not initialise payment form.', 'paywallproject'), true);
 			});
 		} else {
 			// Classic card element.
@@ -1552,7 +1687,7 @@
 
 		function setAccountSummary(email) {
 			var summary = form.querySelector('[data-ppaccess-account-summary]');
-			if (summary) { summary.textContent = email || 'Account ready.'; }
+			if (summary) { summary.textContent = email || __('Account ready.', 'paywallproject'); }
 		}
 
 		function setAccountHint(message, isError) {
@@ -1612,7 +1747,7 @@
 						return;
 					}
 					forgotButton.disabled = true;
-					setAccountHint('Sending your sign-in link...', false);
+					setAccountHint(__('Sending your sign-in link...', 'paywallproject'), false);
 					// Bake the current checkout URL in so the emailed link returns
 					// the user right back here, logged in, to finish paying.
 					sendSignInLink(form, email).then(function (message) {
@@ -1620,7 +1755,7 @@
 						setAccountHint(message, false);
 					}).catch(function () {
 						forgotButton.disabled = false;
-						setAccountHint('Could not send the sign-in link. Please try again.', true);
+						setAccountHint(__('Could not send the sign-in link. Please try again.', 'paywallproject'), true);
 					});
 				});
 			}
@@ -1630,13 +1765,16 @@
 				if (!emailField || !emailField.checkValidity()) {
 					return Promise.resolve(false);
 				}
-				setAccountHint('Checking account...', false);
+				setAccountHint(__('Checking account...', 'paywallproject'), false);
 				return postJSON('/public/check-account-email', { email: email }).then(function (res) {
-					if (!res.ok || !res.body) {
-						setAccountHint((res.body && res.body.message) || 'Could not check that email.', true);
+					// Throttled: carry on as a new account. Checkout itself
+					// refuses an email that has one (ppaccess_email_exists).
+					var throttled = !res.ok && res.body && res.body.code === 'ppaccess_email_check_throttled';
+					if ((!res.ok || !res.body) && !throttled) {
+						setAccountHint((res.body && res.body.message) || __('Could not check that email.', 'paywallproject'), true);
 						return false;
 						}
-						accountMode = res.body.exists ? 'existing' : 'new';
+						accountMode = !throttled && res.body.exists ? 'existing' : 'new';
 						if (accountMode === 'existing') {
 							form.setAttribute('data-ppaccess-existing-account', '1');
 						} else {
@@ -1647,12 +1785,12 @@
 						}
 						showPasswordField(accountMode);
 						setAccountHint(
-							accountMode === 'existing' ? 'Enter your password to sign in.' : 'Create a password to finish your account.',
+							accountMode === 'existing' ? __('Enter your password to sign in.', 'paywallproject') : __('Create a password to finish your account.', 'paywallproject'),
 							false
 						);
 					return true;
 				}).catch(function () {
-					setAccountHint('Network error while checking email.', true);
+					setAccountHint(__('Network error while checking email.', 'paywallproject'), true);
 					return false;
 				});
 			}
@@ -1663,7 +1801,7 @@
 						accountMode = '';
 						form.removeAttribute('data-ppaccess-existing-account');
 						hidePasswordField();
-						setAccountHint('We will check whether this email already has an account.', false);
+						setAccountHint(__('We will check whether this email already has an account.', 'paywallproject'), false);
 					});
 				}
 
@@ -1690,14 +1828,14 @@
 						if (accountMode === 'existing') {
 							// Existing user: verify password via API
 							accountButton.disabled = true;
-							setAccountHint('Signing in...', false);
+							setAccountHint(__('Signing in...', 'paywallproject'), false);
 							postJSON('/public/checkout-account', {
 								email: val('email'),
 								password: val('password')
 							}).then(function (res) {
 								accountButton.disabled = false;
 								if (!res.ok || !res.body) {
-									setAccountHint((res.body && res.body.message) || 'Could not continue.', true);
+									setAccountHint((res.body && res.body.message) || __('Could not continue.', 'paywallproject'), true);
 									return;
 								}
 								if (res.body.nonce) { cfg.nonce = res.body.nonce; }
@@ -1709,7 +1847,7 @@
 								}
 							}).catch(function () {
 								accountButton.disabled = false;
-								setAccountHint('Network error.', true);
+								setAccountHint(__('Network error.', 'paywallproject'), true);
 							});
 						} else {
 							// New account: just validate and proceed, account created on payment
@@ -1733,7 +1871,7 @@
 				button.addEventListener('click', function () {
 					var next = button.getAttribute('data-ppaccess-next-step') || '';
 					if (next === 'billing' && !cardComplete) {
-						setStatus('Please enter your card details.', true);
+						setStatus(__('Please enter your card details.', 'paywallproject'), true);
 						return;
 					}
 					if (next === 'review' && !validateRequired(stepSection('billing'))) {
@@ -1756,17 +1894,17 @@
 				return;
 			}
 			if (isStepped && !accountComplete) {
-				setStatus('Please complete the account step first.', true);
+				setStatus(__('Please complete the account step first.', 'paywallproject'), true);
 				setStep('account');
 				return;
 			}
 			if (!cardComplete) {
-				setStatus('Please enter your card details.', true);
+				setStatus(__('Please enter your card details.', 'paywallproject'), true);
 				if (isStepped) { setStep('payment'); }
 				return;
 			}
 			if (!checkTosAccepted(form)) {
-				setStatus('Please agree to the terms above before continuing.', true);
+				setStatus(__('Please agree to the terms above before continuing.', 'paywallproject'), true);
 				return;
 			}
 
@@ -1774,7 +1912,7 @@
 			var lastName = val('last_name');
 			var email = val('email');
 			if (!email) {
-				setStatus('Email is required.', true);
+				setStatus(__('Email is required.', 'paywallproject'), true);
 				if (isStepped) { setStep('account'); }
 				return;
 			}
@@ -1851,11 +1989,11 @@
 						if (retryToken) { cfg.checkoutToken = retryToken; }
 						setLoading(false);
 						if (existingStep && existingStep.handleRefusal(res.body, box)) { return; }
-						setStatus((res.body && res.body.message) || 'Could not start subscription.', true);
+						setStatus((res.body && res.body.message) || __('Could not start subscription.', 'paywallproject'), true);
 						return;
 					}
 					if (res.body.status === 'succeeded') {
-						setStatus('Subscribed.', false);
+						setStatus(__('Subscribed.', 'paywallproject'), false);
 						var dest = res.body.redirect || cfg.return_url || window.location.href;
 						window.location = addLoginToken(dest, res.body.login_token);
 						return;
@@ -1866,7 +2004,7 @@
 							.then(function (confirmResult) {
 								if (confirmResult.error) {
 									if (retryToken) { cfg.checkoutToken = retryToken; }
-									setStatus(confirmResult.error.message || 'Payment failed.', true);
+									setStatus(confirmResult.error.message || __('Payment failed.', 'paywallproject'), true);
 									setLoading(false);
 									return;
 								}
@@ -1875,7 +2013,7 @@
 									finalize_token: res.body.finalize_token
 								})
 									.then(function (fin) {
-										setStatus('Subscribed.', false);
+										setStatus(__('Subscribed.', 'paywallproject'), false);
 										window.location = addLoginToken(cfg.return_url || window.location.href, fin && fin.body && fin.body.login_token);
 									});
 							});
@@ -1906,7 +2044,7 @@
 						redirect: 'if_required'
 					}).then(function (result) {
 						if (result.error) {
-							setStatus(result.error.message || 'Payment failed.', true);
+							setStatus(result.error.message || __('Payment failed.', 'paywallproject'), true);
 							setLoading(false);
 							return null;
 						}
@@ -1915,7 +2053,7 @@
 							? intent.payment_method
 							: (intent.payment_method && intent.payment_method.id) || '';
 						if (!pmId) {
-							setStatus('Could not retrieve payment method.', true);
+							setStatus(__('Could not retrieve payment method.', 'paywallproject'), true);
 							setLoading(false);
 							return null;
 						}
@@ -1935,7 +2073,7 @@
 					billing_details: billingDetails
 				}).then(function (pmResult) {
 					if (pmResult.error) {
-						setStatus(pmResult.error.message || 'Card was declined.', true);
+						setStatus(pmResult.error.message || __('Card was declined.', 'paywallproject'), true);
 						setLoading(false);
 						return;
 					}
@@ -1944,7 +2082,7 @@
 			}
 
 			submitPromise.catch(function (err) {
-				setStatus((err && err.message) || 'Network error.', true);
+				setStatus((err && err.message) || __('Network error.', 'paywallproject'), true);
 				setLoading(false);
 			});
 		});
@@ -2057,19 +2195,18 @@
 				'font-size:14px;line-height:1.5';
 			domainPanel.innerHTML =
 				'<p style="margin:0 0 4px;font-size:15px;font-weight:600">' +
-				'You\'re eligible for free access</p>' +
+				escHtml(__('You\'re eligible for free access', 'paywallproject')) + '</p>' +
 				// Says nothing about where the address is from: it may be a
 				// school, an employer, a membership or anything else the
 				// publisher has an arrangement with.
 				'<p style="margin:0 0 8px;font-size:14px" data-ppaccess-domain-intro>' +
-				'This email address qualifies for this plan at no cost. ' +
-				'To check that the address is yours, we\'ll send it a 6-digit code.</p>' +
+				escHtml(__('This email address qualifies for this plan at no cost. To check that the address is yours, we\'ll send it a 6-digit code.', 'paywallproject')) + '</p>' +
 				'<button type="button" class="ppaccess-button" data-ppaccess-domain-start>' +
-				'Send the code to this email</button>' +
+				escHtml(__('Send the code to this email', 'paywallproject')) + '</button>' +
 				'<div class="ppaccess-domain-result" role="status" aria-live="polite" style="margin-top:8px;font-size:14px"></div>' +
 				'<p style="margin:8px 0 0;font-size:13px">' +
 				'<button type="button" class="ppaccess-link-button" data-ppaccess-domain-pay>' +
-				'No thanks, I will pay for this plan</button></p>';
+				escHtml(__('No thanks, I will pay for this plan', 'paywallproject')) + '</button></p>';
 			domainEmail.parentNode.insertBefore(domainPanel, domainEmail.nextSibling);
 			hidePaidAccountFields();
 
@@ -2093,43 +2230,43 @@
 
 				if (startBtn) {
 					startBtn.disabled = true;
-					say('Sending a code…');
+					say(__('Sending a code…', 'paywallproject'));
 					postJSON('/public/free-registration/request-otp', { email: email })
 						.then(function (res) {
 							if (!res.ok) {
 								startBtn.disabled = false;
-								say((res.body && res.body.message) || 'Could not send a code.');
+								say((res.body && res.body.message) || __('Could not send a code.', 'paywallproject'));
 								return;
 							}
 							startBtn.remove();
 							if (intro) {
-								intro.textContent = 'We sent a 6-digit code to ' + email +
-									'. Enter it below and your free access starts right away.';
+								/* translators: %s: email address */
+								intro.textContent = sprintf(__('We sent a 6-digit code to %s. Enter it below and your free access starts right away.', 'paywallproject'), email);
 							}
 							var box = document.createElement('div');
 							box.innerHTML =
-								'<label for="ppaccess-domain-code" style="font-size:14px">Enter your code</label> ' +
+								'<label for="ppaccess-domain-code" style="font-size:14px">' + escHtml(__('Enter your code', 'paywallproject')) + '</label> ' +
 								'<input id="ppaccess-domain-code" type="text" inputmode="numeric" pattern="[0-9]{6}" ' +
 								'maxlength="6" placeholder="123456" autocomplete="one-time-code"> ' +
-								'<button type="button" class="ppaccess-button" data-ppaccess-domain-claim>Activate free access</button>';
+								'<button type="button" class="ppaccess-button" data-ppaccess-domain-claim>' + escHtml(__('Activate free access', 'paywallproject')) + '</button>';
 							domainPanel.insertBefore(box, result);
 							say('');
 						})
-						.catch(function () { startBtn.disabled = false; say('Network error.'); });
+						.catch(function () { startBtn.disabled = false; say(__('Network error.', 'paywallproject')); });
 					return;
 				}
 
 				if (claimBtn) {
 					var codeField = domainPanel.querySelector('#ppaccess-domain-code');
 					var code = ((codeField && codeField.value) || '').replace(/\D/g, '');
-					if (code.length !== 6) { say('Please enter the 6-digit code.'); return; }
+					if (code.length !== 6) { say(__('Please enter the 6-digit code.', 'paywallproject')); return; }
 					claimBtn.disabled = true;
-					say('Confirming…');
+					say(__('Confirming…', 'paywallproject'));
 					postJSON('/public/free-registration/verify-otp', { email: email, code: code })
 						.then(function (res) {
 							if (!res.ok) {
 								claimBtn.disabled = false;
-								say((res.body && res.body.message) || 'Incorrect code.');
+								say((res.body && res.body.message) || __('Incorrect code.', 'paywallproject'));
 								return;
 							}
 							var body = { level: domainLevel, email: email };
@@ -2142,14 +2279,14 @@
 								.then(function (claimRes) {
 									if (!claimRes.ok || !claimRes.body || claimRes.body.status !== 'succeeded') {
 										claimBtn.disabled = false;
-										say((claimRes.body && claimRes.body.message) || 'Could not activate.');
+										say((claimRes.body && claimRes.body.message) || __('Could not activate.', 'paywallproject'));
 										return;
 									}
-									say('Done. Redirecting…');
+									say(__('Done. Redirecting…', 'paywallproject'));
 									window.location = claimRes.body.redirect || window.location.href;
 								});
 						})
-						.catch(function () { claimBtn.disabled = false; say('Network error.'); });
+						.catch(function () { claimBtn.disabled = false; say(__('Network error.', 'paywallproject')); });
 				}
 			});
 		};
@@ -2216,7 +2353,7 @@
 			var typedCode = (freeForm.querySelector('[name=otp_code]') || {}).value || '';
 
 			if (domainRequired && !typedCode) {
-				setStatus('Checking your email address…', false);
+				setStatus(__('Checking your email address…', 'paywallproject'), false);
 				postJSON('/public/domain-eligibility', { level: body.level, email: body.email || '' })
 					.then(function (res) {
 						if (!res.ok || !res.body || !res.body.eligible) {
@@ -2224,42 +2361,44 @@
 							// The endpoint deliberately never says which of the two
 							// it is, so that it cannot be used to discover which
 							// addresses already have accounts here.
-							setStatus('This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in.', true);
+							setStatus(__('This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in.', 'paywallproject'), true);
 							return;
 						}
 						return postJSON('/public/free-registration/request-otp', { email: body.email || '' })
 							.then(function (otpRes) {
 								if (submit) { submit.disabled = false; }
 								if (!otpRes.ok) {
-									setStatus((otpRes.body && otpRes.body.message) || 'Could not send a code to that address.', true);
+									setStatus((otpRes.body && otpRes.body.message) || __('Could not send a code to that address.', 'paywallproject'), true);
 									return;
 								}
 								var row = document.createElement('div');
 								row.className = 'ppaccess-form-field ppaccess-full';
 								row.innerHTML =
-									'<label for="ppaccess-free-otp">Enter your code</label>' +
+									'<label for="ppaccess-free-otp">' + escHtml(__('Enter your code', 'paywallproject')) + '</label>' +
 									'<input id="ppaccess-free-otp" type="text" name="otp_code" inputmode="numeric" ' +
 									'pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">';
 								(freeForm.querySelector('.ppaccess-form-grid') || freeForm).appendChild(row);
-								if (submit) { submit.textContent = 'Activate free access'; }
-								setStatus('We sent a 6-digit code to ' + (body.email || 'your email') + '.', false);
+								if (submit) { submit.textContent = __('Activate free access', 'paywallproject'); }
+								/* translators: %s: email address */
+								var sentTo = __('We sent a 6-digit code to %s.', 'paywallproject');
+								setStatus(body.email ? sprintf(sentTo, body.email) : __('We sent a 6-digit code to your email.', 'paywallproject'), false);
 							});
 					})
 					.catch(function () {
 						if (submit) { submit.disabled = false; }
-						setStatus('Network error.', true);
+						setStatus(__('Network error.', 'paywallproject'), true);
 					});
 				return;
 			}
 
-			setStatus('Activating…', false);
+			setStatus(__('Activating…', 'paywallproject'), false);
 			var claimRequest = domainRequired
 				? postJSON('/public/free-registration/verify-otp', {
 					email: body.email || '',
 					code: String(typedCode).replace(/\D/g, '')
 				}).then(function (res) {
 					if (!res.ok) {
-						return { ok: false, body: (res.body || { message: 'Incorrect code.' }) };
+						return { ok: false, body: (res.body || { message: __('Incorrect code.', 'paywallproject') }) };
 					}
 					return addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
 						return postJSON('/public/claim-free', bodyWithCaptcha);
@@ -2271,14 +2410,14 @@
 
 			claimRequest.then(function (res) {
 				if (!res.ok || !res.body || res.body.status !== 'succeeded') {
-					setStatus((res.body && res.body.message) || 'Could not activate.', true);
+					setStatus((res.body && res.body.message) || __('Could not activate.', 'paywallproject'), true);
 					if (submit) { submit.disabled = false; }
 					return;
 				}
-				setStatus('Done. Redirecting…', false);
+				setStatus(__('Done. Redirecting…', 'paywallproject'), false);
 				window.location = res.body.redirect || window.location.href;
 			}).catch(function () {
-				setStatus('Network error.', true);
+				setStatus(__('Network error.', 'paywallproject'), true);
 				if (submit) { submit.disabled = false; }
 			});
 		});
@@ -2307,7 +2446,7 @@
 		button.disabled = on;
 		if (on) {
 			button.dataset.originalHtml = button.innerHTML;
-			button.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>' + (loadingText || 'Processing…');
+			button.innerHTML = '<span class="ppaccess-btn-spinner" aria-hidden="true"></span>' + escHtml(loadingText || __('Processing…', 'paywallproject'));
 			button.classList.add('ppaccess-button--loading');
 		} else {
 			button.classList.remove('ppaccess-button--loading');
@@ -2346,7 +2485,7 @@
 				if (feedInput && navigator.clipboard) {
 					navigator.clipboard.writeText(feedInput.value).then(function () {
 						var original = btn.textContent;
-						btn.textContent = 'Copied!';
+						btn.textContent = __('Copied!', 'paywallproject');
 						setTimeout(function () { btn.textContent = original; }, 1500);
 					});
 				}
@@ -2369,7 +2508,7 @@
 					openCancelModal(btn);
 					return;
 				}
-				setBtnLoading(btn, true, 'Cancelling…');
+				setBtnLoading(btn, true, __('Cancelling…', 'paywallproject'));
 			}
 
 			// Update-profile: collect fields from the account form.
@@ -2386,10 +2525,10 @@
 
 			// Profile saves show their progress on the button itself.
 			if (action === 'update-profile') {
-				setBtnLoading(btn, true, 'Saving…');
+				setBtnLoading(btn, true, __('Saving…', 'paywallproject'));
 			}
 			if (action === 'regenerate-rss-feed') {
-				setBtnLoading(btn, true, 'Regenerating…');
+				setBtnLoading(btn, true, __('Regenerating…', 'paywallproject'));
 			}
 
 			// Always fetch a fresh token before firing the account action so that
@@ -2402,7 +2541,7 @@
 
 				if (res.ok && res.body && res.body.url) {
 					if (box) {
-						box.textContent = 'Redirecting…';
+						box.textContent = __('Redirecting…', 'paywallproject');
 						box.classList.remove('success', 'error');
 						box.classList.add('success');
 					}
@@ -2424,7 +2563,7 @@
 						if (box) { box.textContent = ''; box.classList.remove('success', 'error'); }
 						btn.classList.remove('ppaccess-button--loading');
 						btn.classList.add('ppaccess-button--done');
-						btn.innerHTML = 'Done.';
+						btn.innerHTML = escHtml(__('Done.', 'paywallproject'));
 						setTimeout(function () {
 							btn.classList.remove('ppaccess-button--done');
 							setBtnLoading(btn, false);
@@ -2436,7 +2575,7 @@
 						if (feedInput && res.body && res.body.feed_url) { feedInput.value = res.body.feed_url; }
 						btn.classList.remove('ppaccess-button--loading');
 						btn.classList.add('ppaccess-button--done');
-						btn.innerHTML = 'Done.';
+						btn.innerHTML = escHtml(__('Done.', 'paywallproject'));
 						setTimeout(function () {
 							btn.classList.remove('ppaccess-button--done');
 							setBtnLoading(btn, false);
@@ -2446,7 +2585,7 @@
 					if (box) {
 						box.classList.remove('error');
 						box.classList.add('success');
-						box.textContent = 'Saved.';
+						box.textContent = __('Saved.', 'paywallproject');
 					}
 					return;
 				}
@@ -2455,7 +2594,7 @@
 				closeAccountModals();
 				setBtnLoading(btn, false);
 				if (box) {
-					box.textContent = (res.body && res.body.message) || 'Failed.';
+					box.textContent = (res.body && res.body.message) || __('Failed.', 'paywallproject');
 					box.classList.remove('success');
 					box.classList.add('error');
 				}
@@ -2465,7 +2604,7 @@
 				var accountEl = btn.closest('.ppaccess-account');
 				var box = accountEl ? accountEl.querySelector('.ppaccess-form-result') : null;
 				if (box) {
-					box.textContent = 'Network error. Please try again.';
+					box.textContent = __('Network error. Please try again.', 'paywallproject');
 					box.classList.remove('success');
 					box.classList.add('error');
 				}
@@ -2516,7 +2655,7 @@
 				if (!file) { return; }
 				showError('');
 				if (file.size > maxBytes) {
-					showError('Please choose an image under 2 MB.');
+					showError(__('Please choose an image under 2 MB.', 'paywallproject'));
 					input.value = '';
 					return;
 				}
@@ -2541,11 +2680,11 @@
 						if (response.ok && body && body.url) {
 							render(body.url);
 						} else {
-							showError((body && body.message) || 'The image could not be uploaded.');
+							showError((body && body.message) || __('The image could not be uploaded.', 'paywallproject'));
 						}
 					});
 				}).catch(function () {
-					showError('Network error. Please try again.');
+					showError(__('Network error. Please try again.', 'paywallproject'));
 				}).then(function () {
 					setBusy(false);
 					input.value = '';
@@ -2563,10 +2702,10 @@
 					if (res.ok) {
 						render('');
 					} else {
-						showError((res.body && res.body.message) || 'The photo could not be removed.');
+						showError((res.body && res.body.message) || __('The photo could not be removed.', 'paywallproject'));
 					}
 				}).catch(function () {
-					showError('Network error. Please try again.');
+					showError(__('Network error. Please try again.', 'paywallproject'));
 				}).then(function () {
 					setBusy(false);
 				});

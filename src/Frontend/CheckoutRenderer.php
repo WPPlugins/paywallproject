@@ -793,7 +793,7 @@ final class CheckoutRenderer {
 						</div>
 						<div>
 							<span><?php esc_html_e( 'Billing', 'paywallproject' ); ?></span>
-							<strong><?php echo esc_html( $level->recurring ? sprintf( /* translators: %s: billing interval. */ __( 'Every %s', 'paywallproject' ), $level->interval ) : __( 'One time', 'paywallproject' ) ); ?></strong>
+							<strong><?php echo esc_html( $level->recurring ? sprintf( /* translators: %s: billing interval. */ __( 'Every %s', 'paywallproject' ), \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ) : __( 'One time', 'paywallproject' ) ); ?></strong>
 						</div>
 					<?php if ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) : ?>
 							<div>
@@ -802,19 +802,19 @@ final class CheckoutRenderer {
 							</div>
 							<div>
 								<span><?php esc_html_e( 'Billing starts', 'paywallproject' ); ?></span>
-								<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s(s)', 'paywallproject' ), (int) $level->trial_period_count, esc_html( $level->trial_period_unit ) ); ?></strong>
+								<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s', 'paywallproject' ), (int) $level->trial_period_count, esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->trial_period_unit, (int) $level->trial_period_count ) ) ); ?></strong>
 							</div>
 							<div style="grid-column:1/-1">
 								<div style="padding:10px 12px;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;font-size:13px;line-height:1.5">
 									<?php
 									printf(
 										/* translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit. */
-										esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s(s).', 'paywallproject' ),
+										esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s.', 'paywallproject' ),
 										'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
 										'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) ) . '</strong>',
-										esc_html( $level->interval ),
+										esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ),
 										(int) $level->trial_period_count,
-										esc_html( $level->trial_period_unit )
+										esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->trial_period_unit, (int) $level->trial_period_count ) )
 									);
 									?>
 								</div>
@@ -972,12 +972,12 @@ final class CheckoutRenderer {
 			<?php
 			printf(
 				/* translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit. */
-				esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s(s).', 'paywallproject' ),
+				esc_html__( 'You\'ll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s.', 'paywallproject' ),
 				'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
 				'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) ) . '</strong>',
-				esc_html( $level->interval ),
+				esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ),
 				(int) $level->trial_period_count,
-				esc_html( $level->trial_period_unit )
+				esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->trial_period_unit, (int) $level->trial_period_count ) )
 			);
 			?>
 		</div>
@@ -1044,18 +1044,18 @@ final class CheckoutRenderer {
 		<?php if ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) : ?>
 				<div class="ppaccess-order-summary-line">
 					<span><?php esc_html_e( 'Billing starts', 'paywallproject' ); ?></span>
-					<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s(s)', 'paywallproject' ), (int) $level->trial_period_count, esc_html( $level->trial_period_unit ) ); ?></strong>
+					<strong><?php printf( /* translators: 1: trial period count, 2: trial period unit. */ esc_html__( 'In %1$d %2$s', 'paywallproject' ), (int) $level->trial_period_count, esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->trial_period_unit, (int) $level->trial_period_count ) ) ); ?></strong>
 				</div>
 				<div class="ppaccess-order-summary-notice" style="margin-top:10px;padding:10px 12px;background:#f0f4ff;border:1px solid #c7d2fe;border-radius:6px;font-size:13px;line-height:1.5">
 					<?php
 					printf(
 						/* translators: 1: trial amount, 2: level name, 3: trial period count, 4: trial period unit, 5: subscription price and interval. */
-						esc_html__( 'You\'ll be charged %1$s today. Your %2$s subscription begins in %3$d %4$s(s) at %5$s.', 'paywallproject' ),
+						esc_html__( 'You\'ll be charged %1$s today. Your %2$s subscription begins in %3$d %4$s at %5$s.', 'paywallproject' ),
 						'<strong>' . esc_html( $this->format_money( $level->trial_amount, $level->currency ) ) . '</strong>',
 						esc_html( $level->name ),
 						(int) $level->trial_period_count,
-						esc_html( $level->trial_period_unit ),
-						'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) . '/' . $level->interval ) . '</strong>'
+						esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->trial_period_unit, (int) $level->trial_period_count ) ),
+						'<strong>' . esc_html( $this->format_money( $level->price, $level->currency ) . '/' . \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ) . '</strong>'
 					);
 					?>
 				</div>
@@ -1099,9 +1099,10 @@ final class CheckoutRenderer {
 	 * @return string Billing label (e.g. 'Every month', 'Lifetime access').
 	 */
 	private function checkout_billing_label( $level ): string {
-		$interval = (string) ( $level->interval ? $level->interval : 'month' );
+		$key      = (string) ( $level->interval ? $level->interval : 'month' );
 		$count    = max( 1, (int) $level->interval_count );
-		$unit     = $interval . ( $count > 1 ? 's' : '' );
+		$interval = \PaywallProjectAccess\Support\IntervalLabels::unit( $key );
+		$unit     = \PaywallProjectAccess\Support\IntervalLabels::unit( $key, $count );
 
 		if ( $level->recurring ) {
 			return 1 === $count

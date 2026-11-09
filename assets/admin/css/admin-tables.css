@@ -93,3 +93,37 @@
 .ppaccess-admin .button-link-delete:focus { outline: 2px solid #b91c1c; outline-offset: 2px; }
 .ppaccess-admin .row-actions a, .ppaccess-admin td a { color: var(--ppaccess-primary); }
 .ppaccess-admin .ppaccess-muted { color: var(--ppaccess-muted); font-size: 12px; }
+.ppaccess-admin .ppaccess-status-staff { background: #e0e7ff; color: #3730a3; }
+
+/* Staff share links table (Gifts → Staff share links). The layout follows
+ * the table's own width, since the plugin's side menu leaves it narrow on
+ * laptop screens: a table when there is room, one card per link when not. */
+.ppaccess-admin .ppaccess-staff-links-wrap { container-type: inline-size; }
+.ppaccess-admin .ppaccess-staff-links .ppaccess-staff-link-url { display: block; box-sizing: border-box; width: 100%; max-width: 100%; margin-top: 6px; font-size: 12px; }
+@container (min-width: 900px) {
+	/* Creator, Created, Expires, Opens: keep each value on one line. */
+	.ppaccess-admin .ppaccess-staff-links td:nth-child(n+3):nth-child(-n+6) { white-space: nowrap; }
+	.ppaccess-admin .ppaccess-staff-links td:first-child { min-width: 220px; }
+}
+@container (max-width: 899.98px) {
+	.ppaccess-admin .ppaccess-staff-links,
+	.ppaccess-admin .ppaccess-staff-links tbody { display: block; width: 100%; }
+	.ppaccess-admin .ppaccess-staff-links thead { display: none; }
+	.ppaccess-admin .ppaccess-staff-links tr { display: block; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+	.ppaccess-admin .ppaccess-staff-links tr:last-child { border-bottom: 0; }
+	.ppaccess-admin .ppaccess-staff-links td { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; border: 0; box-shadow: none; }
+	.ppaccess-admin .ppaccess-staff-links td::before { content: attr(data-colname); font-weight: 600; color: #50575e; }
+	.ppaccess-admin .ppaccess-staff-links td:first-child,
+	.ppaccess-admin .ppaccess-staff-links tr.no-items td { display: block; padding: 0 0 10px; }
+	.ppaccess-admin .ppaccess-staff-links td:first-child::before,
+	.ppaccess-admin .ppaccess-staff-links tr.no-items td::before { content: none; }
+	.ppaccess-admin .ppaccess-staff-links td > * { justify-self: start; }
+	.ppaccess-admin .ppaccess-staff-links .ppaccess-staff-link-url { min-height: 36px; }
+}
+@container (min-width: 600px) and (max-width: 899.98px) {
+	/* Mid widths: the card's fields sit in three columns under the article. */
+	.ppaccess-admin .ppaccess-staff-links tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+	.ppaccess-admin .ppaccess-staff-links td:first-child,
+	.ppaccess-admin .ppaccess-staff-links tr.no-items td { grid-column: 1 / -1; }
+	.ppaccess-admin .ppaccess-staff-links td { grid-template-columns: 72px minmax(0, 1fr); }
+}

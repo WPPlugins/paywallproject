@@ -89,7 +89,7 @@ final class SubscriptionService {
 		}
 		$level = $this->levels->find( $level_id );
 		if ( ! $level ) {
-			return array( 'error' => 'Level not found' );
+			return array( 'error' => __( 'Level not found', 'paywallproject' ) );
 		}
 		try {
 			$coupon = $args['coupon'] ?? null;
@@ -359,10 +359,10 @@ final class SubscriptionService {
 	private function managed_subscriber( int $user_id ): Subscriber {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( ! $subscriber ) {
-			throw new OperationException( 'ppaccess_no_subscriber', 'Subscription not found.', 404 );
+			throw new OperationException( 'ppaccess_no_subscriber', __( 'Subscription not found.', 'paywallproject' ), 404 );
 		}
 		if ( $this->is_external_subscription( $subscriber ) ) {
-			throw new OperationException( 'ppaccess_external_subscription', 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 409 );
+			throw new OperationException( 'ppaccess_external_subscription', __( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 'paywallproject' ), 409 );
 		}
 		return $subscriber;
 	}
@@ -378,15 +378,15 @@ final class SubscriptionService {
 	public function billing_portal_url( int $user_id, string $return_url ): string {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( ! $subscriber ) {
-			throw new RuntimeException( 'Subscription not found.' );
+			throw new RuntimeException( __( 'Subscription not found.', 'paywallproject' ) );
 		}
 		if ( $this->is_external_subscription( $subscriber ) ) {
-			throw new RuntimeException( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.' );
+			throw new RuntimeException( __( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 'paywallproject' ) );
 		}
 
 		$customer_id = $subscriber->customer_id();
 		if ( '' === $customer_id ) {
-			throw new RuntimeException( 'Stripe customer not found for this account.' );
+			throw new RuntimeException( __( 'Stripe customer not found for this account.', 'paywallproject' ) );
 		}
 
 		$response = $this->stripe->create_billing_portal_session_data( $customer_id, $return_url );
@@ -413,7 +413,7 @@ final class SubscriptionService {
 		$new_level = $this->levels->find( $new_level_id );
 		$current   = Subscriber::for_user( $user_id );
 		if ( $current && $this->is_external_subscription( $current ) ) {
-			throw new RuntimeException( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.' );
+			throw new RuntimeException( __( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 'paywallproject' ) );
 		}
 		$key        = $this->audit->begin( $actor, 'subscriber', (string) $user_id, array( 'level_id' => $new_level_id ), $this->stripe->mode() );
 		$old_sub_id = ( $current && $new_level && ! $new_level->recurring ) ? $current->subscription_id() : '';
@@ -849,15 +849,15 @@ final class SubscriptionService {
 
 		$coupon = $this->coupons->find_active_by_code( $code );
 		if ( ! $coupon ) {
-			throw new RuntimeException( 'That coupon is not valid.' );
+			throw new RuntimeException( __( 'That coupon is not valid.', 'paywallproject' ) );
 		}
 		if ( ! $this->coupons->applies_to_level( $coupon, $level->id ) ) {
-			throw new RuntimeException( 'That coupon does not apply to the selected level.' );
+			throw new RuntimeException( __( 'That coupon does not apply to the selected level.', 'paywallproject' ) );
 		}
 		if ( 'fixed' === (string) ( $coupon['type'] ?? '' ) ) {
 			$currency = strtoupper( (string) ( $coupon['currency'] ?? '' ) );
 			if ( '' !== $currency && strtoupper( $level->currency ) !== $currency ) {
-				throw new RuntimeException( 'That coupon is not valid for this currency.' );
+				throw new RuntimeException( __( 'That coupon is not valid for this currency.', 'paywallproject' ) );
 			}
 		}
 
@@ -910,7 +910,7 @@ final class SubscriptionService {
 		if ( 'fixed' === $type ) {
 			$coupon_currency = strtoupper( (string) ( $coupon['currency'] ?? '' ) );
 			if ( '' !== $coupon_currency && strtoupper( $currency ) !== $coupon_currency ) {
-				throw new RuntimeException( 'That coupon is not valid for this currency.' );
+				throw new RuntimeException( __( 'That coupon is not valid for this currency.', 'paywallproject' ) );
 			}
 			$discount = (int) round( max( 0, $value ) * 100 );
 		} else {

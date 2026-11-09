@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Integrations\WooCommerce;
 
 use PaywallProjectAccess\Domain\Level;
+use PaywallProjectAccess\Support\HookArgs;
 
 /**
  * Adds a catalog selector to each Paywall Project level form.
@@ -34,11 +35,11 @@ final class AdminIntegration {
 	/**
 	 * Enqueue Woo's Select2-compatible assets when available.
 	 *
-	 * @param string $hook_suffix Current admin screen.
+	 * @param mixed $hook_suffix Current admin screen (core passes a string).
 	 * @return void
 	 */
-	public function enqueue_assets( string $hook_suffix = '' ): void {
-		if ( ! $this->is_levels_screen( $hook_suffix ) ) {
+	public function enqueue_assets( mixed $hook_suffix = '' ): void {
+		if ( ! $this->is_levels_screen( HookArgs::string( $hook_suffix ) ) ) {
 			return;
 		}
 		if ( function_exists( 'wp_enqueue_script' ) ) {

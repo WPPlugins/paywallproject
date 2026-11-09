@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Frontend;
 
+use PaywallProjectAccess\Support\HookArgs;
 use WP_Error;
 
 /**
@@ -163,10 +164,14 @@ final class ProfilePhoto {
 	 * one this class created for that same user, so a meta value pointing at
 	 * some other media item can never cause it to be deleted.
 	 *
-	 * @param int $user_id User ID.
+	 * @param mixed $user_id User ID (`delete_user` passes an int).
 	 * @return void
 	 */
-	public function remove( int $user_id ): void {
+	public function remove( mixed $user_id ): void {
+		$user_id = HookArgs::id( $user_id );
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		$attachment_id = $this->attachment_id( $user_id );
 		if ( $attachment_id > 0 && (int) get_post_meta( $attachment_id, self::ATTACHMENT_FLAG, true ) === $user_id ) {
 			wp_delete_attachment( $attachment_id, true );
@@ -177,11 +182,14 @@ final class ProfilePhoto {
 	/**
 	 * Swap in the uploaded photo wherever WordPress asks for a user's avatar.
 	 *
-	 * @param array $args        Avatar data arguments.
+	 * @param mixed $args        Avatar data arguments (core passes an array).
 	 * @param mixed $id_or_email User ID, email, WP_User, WP_Post or WP_Comment.
-	 * @return array Arguments, with url set when the user has a photo.
+	 * @return mixed Arguments, with url set when the user has a photo.
 	 */
-	public function filter_avatar_data( array $args, $id_or_email ): array {
+	public function filter_avatar_data( mixed $args, $id_or_email = 0 ): mixed {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
 		$user_id = $this->resolve_user_id( $id_or_email );
 		if ( $user_id <= 0 ) {
 			return $args;

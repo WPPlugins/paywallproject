@@ -1,0 +1,620 @@
+/* Tools → Import subscribers wizard: one step on screen at a time. */
+
+.ppaccess-import {
+	--ppi-text: var(--ppaccess-text, #1f2937);
+	--ppi-muted: #4b5563;
+	--ppi-navy: var(--ppaccess-primary, #1e2747);
+	--ppi-ok: #2f7a4f;
+	--ppi-ok-bg: #e8f4ec;
+	--ppi-warn: #7a4f00;
+	--ppi-warn-bg: #fff4dc;
+	--ppi-err: #a2281a;
+	--ppi-err-bg: #fbe9e6;
+	--ppi-red: #b32d2e;
+	--ppi-red-dark: #8a2424;
+	--ppi-line: var(--ppaccess-border, #e5e7eb);
+	max-width: 820px;
+	color: var(--ppi-text);
+}
+
+.ppaccess-import [hidden] {
+	display: none !important;
+}
+
+.ppaccess-import__back {
+	margin: 0 0 16px;
+}
+
+/* Step indicator */
+
+.ppaccess-import__progress-steps ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 22px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+
+.ppaccess-import__progress-steps li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--ppi-muted);
+	font-size: 13px;
+}
+
+.ppaccess-import__dot {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	background: #fff;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.ppaccess-import__progress-steps li.is-current {
+	color: var(--ppi-text);
+	font-weight: 600;
+}
+
+.ppaccess-import__progress-steps li.is-current .ppaccess-import__dot {
+	border-color: var(--ppi-navy);
+	background: var(--ppi-navy);
+	color: #fff;
+}
+
+.ppaccess-import__progress-steps li.is-done .ppaccess-import__dot {
+	border-color: #c7d2e8;
+	background: #eef3fb;
+	color: var(--ppi-navy);
+}
+
+/* Reassurance on every step before the last */
+
+.ppaccess-import__safe {
+	margin: 0 0 16px;
+	padding: 12px 16px;
+	border-radius: 8px;
+	background: #eef3fb;
+	color: var(--ppi-navy);
+	font-weight: 500;
+}
+
+/* The one card */
+
+.ppaccess-import__card {
+	padding: 28px;
+}
+
+.ppaccess-import__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	margin: 0 0 10px;
+}
+
+.ppaccess-import__count {
+	display: none;
+	margin: 0;
+	color: var(--ppi-muted);
+	font-size: 13px;
+}
+
+.ppaccess-import__tag {
+	margin: 0;
+	padding: 3px 8px;
+	border: 1px solid #c7d2e8;
+	border-radius: 4px;
+	background: #eef3fb;
+	color: var(--ppi-navy);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.ppaccess-import__step h2 {
+	margin: 0 0 10px;
+	font-size: 20px;
+	line-height: 1.3;
+}
+
+.ppaccess-import__step h2:focus {
+	outline: none;
+}
+
+.ppaccess-import__step h3,
+.ppaccess-import__subhead {
+	margin: 20px 0 8px;
+	font-size: 14px;
+}
+
+.ppaccess-import__step > .description,
+.ppaccess-import__step > p {
+	max-width: 640px;
+	margin: 0 0 14px;
+}
+
+.ppaccess-import__label {
+	display: block;
+	margin: 14px 0 6px;
+	font-weight: 600;
+}
+
+.ppaccess-import select {
+	max-width: 100%;
+}
+
+#ppi-platform {
+	width: 100%;
+	max-width: 480px;
+}
+
+#ppi-platform-help {
+	margin-top: 8px;
+}
+
+.ppaccess-import__found {
+	padding: 10px 14px;
+	border-radius: 8px;
+	background: var(--ppi-ok-bg);
+	color: var(--ppi-ok);
+	font-weight: 600;
+}
+
+/* Files and sources */
+
+.ppaccess-import__drop {
+	position: relative;
+	display: block;
+	padding: 18px;
+	border: 2px dashed #b9bfd0;
+	border-radius: 8px;
+	background: #fafbfc;
+	cursor: pointer;
+}
+
+.ppaccess-import__drop:focus-within {
+	outline: 2px solid var(--ppi-navy);
+	outline-offset: 2px;
+}
+
+.ppaccess-import__drop strong,
+.ppaccess-import__drop .description {
+	display: block;
+}
+
+.ppaccess-import__drop input[type="file"] {
+	max-width: 100%;
+	margin-top: 8px;
+}
+
+.ppaccess-import__file {
+	margin: 10px 0 0;
+	font-weight: 600;
+}
+
+.ppaccess-import__file:empty {
+	display: none;
+}
+
+.ppaccess-import__file.is-ok {
+	color: var(--ppi-ok);
+}
+
+.ppaccess-import__file.is-error {
+	color: var(--ppi-err);
+}
+
+.ppaccess-import__stripe {
+	margin-top: 18px;
+}
+
+.ppaccess-import__stripe p {
+	margin: 0 0 6px;
+}
+
+.ppaccess-import__check {
+	display: block;
+	margin-top: 12px;
+}
+
+.ppaccess-import__direct > p {
+	max-width: 640px;
+	margin: 0 0 12px;
+}
+
+.ppaccess-import__key {
+	margin: 12px 0 0;
+	padding: 16px;
+	border: 1px solid var(--ppi-line);
+	border-radius: 8px;
+	background: #fafbfc;
+}
+
+.ppaccess-import__key p {
+	margin: 0 0 12px;
+}
+
+.ppaccess-import__key label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.ppaccess-import__key input[type="text"],
+.ppaccess-import__key input[type="password"] {
+	width: 100%;
+	max-width: 480px;
+}
+
+/* More options and every row: quiet disclosures */
+
+.ppaccess-import__more,
+.ppaccess-import__rows {
+	margin-top: 20px;
+}
+
+.ppaccess-import__more > summary,
+.ppaccess-import__rows > summary {
+	display: list-item;
+	padding: 6px 0;
+	color: var(--ppi-navy);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.ppaccess-import__more > summary:focus-visible,
+.ppaccess-import__rows > summary:focus-visible {
+	outline: 2px solid var(--ppi-navy);
+	outline-offset: 2px;
+}
+
+.ppaccess-import__summary {
+	margin: 0 0 8px;
+	color: var(--ppi-ok);
+	font-weight: 600;
+}
+
+.ppaccess-import__summary.is-missing {
+	color: var(--ppi-err);
+}
+
+/* Tables */
+
+.ppaccess-import__scroll {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+.ppaccess-import__table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.ppaccess-import__table th,
+.ppaccess-import__table td {
+	padding: 8px;
+	border-bottom: 1px solid var(--ppi-line);
+	text-align: left;
+	vertical-align: top;
+}
+
+.ppaccess-import__table th {
+	background: #f8f9fb;
+	font-weight: 600;
+}
+
+.ppaccess-import__table td select {
+	width: 100%;
+	min-width: 160px;
+}
+
+.ppaccess-import__muted,
+.ppaccess-import__num {
+	color: var(--ppi-muted);
+}
+
+.ppaccess-import__num {
+	white-space: nowrap;
+}
+
+/* Review */
+
+.ppaccess-import__stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 10px;
+	margin: 6px 0 14px;
+}
+
+.ppaccess-import__stats:empty {
+	display: none;
+}
+
+.ppaccess-import__stat {
+	padding: 12px 14px;
+	border: 1px solid var(--ppi-line);
+	border-radius: 8px;
+	background: #f8f9fb;
+}
+
+.ppaccess-import__stat b {
+	display: block;
+	font-size: 22px;
+	line-height: 1.2;
+}
+
+.ppaccess-import__stat span {
+	color: var(--ppi-muted);
+}
+
+.ppaccess-import__msg {
+	margin: 10px 0;
+	padding: 12px 14px;
+	border-radius: 8px;
+}
+
+.ppaccess-import__msg--ok {
+	background: var(--ppi-ok-bg);
+	color: var(--ppi-ok);
+}
+
+.ppaccess-import__msg--warn {
+	background: var(--ppi-warn-bg);
+	color: var(--ppi-warn);
+}
+
+.ppaccess-import__msg--err {
+	background: var(--ppi-err-bg);
+	color: var(--ppi-err);
+}
+
+.ppaccess-import__list {
+	margin: 8px 0 16px 20px;
+	padding: 0;
+	list-style: disc;
+}
+
+ol.ppaccess-import__list {
+	list-style: decimal;
+}
+
+.ppaccess-import__list li {
+	margin: 6px 0;
+	line-height: 1.5;
+}
+
+.ppaccess-import__list--warn {
+	margin-left: 0;
+	padding: 10px 16px 10px 34px;
+	border-radius: 8px;
+	background: var(--ppi-warn-bg);
+	color: var(--ppi-warn);
+}
+
+.ppaccess-import__filter {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0;
+}
+
+.ppaccess-import__action {
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.ppaccess-import__action--create,
+.ppaccess-import__action--created {
+	color: var(--ppi-ok);
+}
+
+.ppaccess-import__action--update,
+.ppaccess-import__action--updated {
+	color: var(--ppi-navy);
+}
+
+.ppaccess-import__action--skip,
+.ppaccess-import__action--skipped {
+	color: var(--ppi-err);
+}
+
+.ppaccess-import__notes span {
+	display: block;
+}
+
+.ppaccess-import__notes span + span {
+	margin-top: 4px;
+}
+
+.ppaccess-import__warn {
+	color: var(--ppi-warn);
+}
+
+.ppaccess-import__warn::before {
+	content: "⚠ ";
+}
+
+.ppaccess-import__table--results td:nth-child(2),
+.ppaccess-import__table--results td:last-child {
+	overflow-wrap: anywhere;
+}
+
+.ppaccess-import__table--results td:nth-child(2) {
+	min-width: 120px;
+}
+
+.ppaccess-import__table--results td:last-child {
+	width: 40%;
+	min-width: 200px;
+}
+
+/* Confirm */
+
+.ppaccess-import__confirm {
+	padding: 16px 20px;
+	border: 1px solid #f1c7c7;
+	border-radius: 8px;
+	background: #fdf4f4;
+}
+
+.ppaccess-import__confirm-lead {
+	margin: 0 0 4px;
+	color: var(--ppi-red-dark);
+	font-weight: 600;
+}
+
+.ppaccess-import__confirm .ppaccess-import__list {
+	margin-bottom: 14px;
+}
+
+.ppaccess-import__confirm .description {
+	margin: 0;
+	color: var(--ppi-text);
+}
+
+.ppaccess-import__confirm .description:empty {
+	display: none;
+}
+
+.ppaccess-import__agree {
+	margin-top: 18px;
+	font-weight: 600;
+}
+
+.ppaccess-import__undo {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin-top: 16px;
+}
+
+.ppaccess-import__undo .ppaccess-import__file {
+	margin: 0;
+}
+
+.ppaccess-import__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 16px 0 0;
+}
+
+/* Progress, errors, and the Back / Next row */
+
+.ppaccess-import__progress {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 20px 0 0;
+}
+
+.ppaccess-import__progress progress {
+	width: min(360px, 100%);
+	height: 10px;
+}
+
+.ppaccess-import__nav {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 28px;
+	padding-top: 20px;
+	border-top: 1px solid #eef1f5;
+}
+
+.ppaccess-import__hint {
+	flex: 1;
+	margin: 0;
+	color: var(--ppi-muted);
+	font-size: 13px;
+	text-align: right;
+}
+
+.ppaccess-import__nav > :first-child[hidden] + .ppaccess-import__hint {
+	text-align: left;
+}
+
+.ppaccess-import .ppaccess-button:disabled,
+.ppaccess-import .ppaccess-button:disabled:hover {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.ppaccess-import .ppaccess-button:focus-visible {
+	outline: 2px solid var(--ppi-navy);
+	outline-offset: 2px;
+}
+
+.ppaccess-import .ppaccess-import__go {
+	border-color: var(--ppi-red);
+	background: var(--ppi-red);
+	color: #fff;
+	font-weight: 600;
+}
+
+.ppaccess-import .ppaccess-import__go:hover,
+.ppaccess-import .ppaccess-import__go:focus-visible {
+	border-color: var(--ppi-red-dark);
+	background: var(--ppi-red-dark);
+	color: #fff;
+}
+
+.ppaccess-import .ppaccess-import__go:focus-visible {
+	outline-color: var(--ppi-red-dark);
+}
+
+.ppaccess-import .ppaccess-import__go:disabled,
+.ppaccess-import .ppaccess-import__go:disabled:hover {
+	border-color: var(--ppi-red);
+	background: var(--ppi-red);
+	opacity: 0.45;
+}
+
+@media (max-width: 782px) {
+	.ppaccess-import__progress-steps {
+		display: none;
+	}
+
+	.ppaccess-import__count {
+		display: block;
+	}
+
+	.ppaccess-import__card {
+		padding: 20px 16px;
+	}
+
+	.ppaccess-import__step h2 {
+		font-size: 18px;
+	}
+
+	.ppaccess-import__table td select {
+		min-width: 120px;
+	}
+
+	.ppaccess-import__nav {
+		flex-direction: column-reverse;
+		align-items: stretch;
+	}
+
+	.ppaccess-import__nav .ppaccess-button {
+		width: 100%;
+		min-height: 44px;
+		white-space: normal;
+	}
+
+	.ppaccess-import__hint,
+	.ppaccess-import__nav > :first-child[hidden] + .ppaccess-import__hint {
+		text-align: center;
+	}
+}

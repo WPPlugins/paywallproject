@@ -43,6 +43,8 @@ final class ResetPaywallHandler extends FormHandler {
 		'paywall_upgrade_subhead',
 		'paywall_upgrade_cta_label',
 		'paywall_upgrade_cta_url',
+		'print_button_enabled',
+		'print_hide_selectors',
 	);
 
 	/**

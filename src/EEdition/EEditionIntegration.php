@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\EEdition;
 use PaywallProjectAccess\Frontend\FrontendUrlResolver;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Logger;
 use PaywallProjectAccess\Support\Settings;
 use Throwable;
@@ -95,12 +96,20 @@ final class EEditionIntegration {
 	/**
 	 * Point WordPress at the private copy.
 	 *
+	 * Themes and plugins call `get_attached_file()` with a WP_Post or a
+	 * numeric string, and core passes that straight to this filter, so the
+	 * ID is read loosely; anything that isn't an attachment ID is left alone.
+	 *
 	 * @param string|false $file          Path WordPress built.
-	 * @param int          $attachment_id Attachment.
+	 * @param mixed        $attachment_id Attachment ID (core passes an int).
 	 * @return string|false
 	 */
-	public function attached_file( $file, int $attachment_id ) {
-		$private = $this->files->private_path( $attachment_id );
+	public function attached_file( $file, mixed $attachment_id = 0 ) {
+		$id = HookArgs::id( $attachment_id );
+		if ( $id <= 0 ) {
+			return $file;
+		}
+		$private = $this->files->private_path( $id );
 		return null === $private ? $file : $private;
 	}
 
@@ -108,11 +117,12 @@ final class EEditionIntegration {
 	 * Hand out the protected URL instead of the uploads one.
 	 *
 	 * @param string $url           URL WordPress built.
-	 * @param int    $attachment_id Attachment.
+	 * @param mixed  $attachment_id Attachment ID (core passes an int).
 	 * @return string
 	 */
-	public function attachment_url( $url, int $attachment_id ) {
-		return $this->files->is_protected( $attachment_id ) ? $this->files->url( $attachment_id ) : $url;
+	public function attachment_url( $url, mixed $attachment_id = 0 ) {
+		$id = HookArgs::id( $attachment_id );
+		return $id > 0 && $this->files->is_protected( $id ) ? $this->files->url( $id ) : $url;
 	}
 
 	/**
@@ -122,12 +132,13 @@ final class EEditionIntegration {
 	 * every thumbnail in the media library would break.
 	 *
 	 * @param array<int,mixed>|false $out           Earlier result.
-	 * @param int                    $attachment_id Attachment.
+	 * @param mixed                  $attachment_id Attachment ID (core passes an int).
 	 * @param string|int[]           $size          Requested size.
 	 * @return array<int,mixed>|false
 	 */
-	public function image_downsize( $out, int $attachment_id, $size ) {
-		if ( false !== $out || ! $this->files->is_protected( $attachment_id ) ) {
+	public function image_downsize( $out, mixed $attachment_id = 0, $size = 'medium' ) {
+		$attachment_id = HookArgs::id( $attachment_id );
+		if ( false !== $out || $attachment_id <= 0 || ! $this->files->is_protected( $attachment_id ) ) {
 			return $out;
 		}
 		$meta  = wp_get_attachment_metadata( $attachment_id );
@@ -152,10 +163,11 @@ final class EEditionIntegration {
 	 * WordPress looks for the previews next to the file it is given, which for
 	 * a protected PDF is the private folder.
 	 *
-	 * @param int $attachment_id Attachment.
+	 * @param mixed $attachment_id Attachment ID (core passes an int).
 	 */
-	public function delete_files( int $attachment_id ): void {
-		$private = $this->files->private_path( $attachment_id );
+	public function delete_files( mixed $attachment_id ): void {
+		$attachment_id = HookArgs::id( $attachment_id );
+		$private       = $attachment_id > 0 ? $this->files->private_path( $attachment_id ) : null;
 		if ( null === $private ) {
 			return;
 		}
@@ -202,11 +214,11 @@ final class EEditionIntegration {
 	 * Show the paywall in place of a flipbook the reader can't open.
 	 *
 	 * @param false|string               $out  Earlier short-circuit.
-	 * @param string                     $tag  Shortcode tag.
+	 * @param mixed                      $tag  Shortcode tag (core passes a string).
 	 * @param array<string,mixed>|string $attr Attributes.
 	 * @return false|string
 	 */
-	public function gate_shortcode( $out, string $tag, $attr ) {
+	public function gate_shortcode( $out, mixed $tag = '', $attr = array() ) {
 		if ( false !== $out || 'dflip' !== $tag ) {
 			return $out;
 		}
@@ -223,10 +235,10 @@ final class EEditionIntegration {
 	 * Point a shortcode's output at protected URLs.
 	 *
 	 * @param string $output Shortcode HTML.
-	 * @param string $tag    Shortcode tag.
+	 * @param mixed  $tag    Shortcode tag (core passes a string).
 	 * @return string
 	 */
-	public function rewrite_shortcode( $output, string $tag ) {
+	public function rewrite_shortcode( $output, mixed $tag = '' ) {
 		return 'dflip' === $tag ? $this->rewrite_html( (string) $output ) : $output;
 	}
 
@@ -281,12 +293,13 @@ final class EEditionIntegration {
 	 * to the file, and they belong in uploads.
 	 *
 	 * @param array<string,mixed> $metadata      Attachment metadata.
-	 * @param int                 $attachment_id Attachment.
-	 * @param string              $context       'create' or 'update'.
+	 * @param mixed               $attachment_id Attachment ID (core passes an int).
+	 * @param mixed               $context       'create' or 'update'.
 	 * @return array<string,mixed>
 	 */
-	public function protect_new_upload( $metadata, int $attachment_id, string $context = 'create' ) {
-		if ( 'create' !== $context || ! $this->enabled() || 'application/pdf' !== get_post_mime_type( $attachment_id ) ) {
+	public function protect_new_upload( $metadata, mixed $attachment_id = 0, mixed $context = 'create' ) {
+		$attachment_id = HookArgs::id( $attachment_id );
+		if ( $attachment_id <= 0 || 'create' !== $context || ! $this->enabled() || 'application/pdf' !== get_post_mime_type( $attachment_id ) ) {
 			return $metadata;
 		}
 		$parent = (int) wp_get_post_parent_id( $attachment_id );

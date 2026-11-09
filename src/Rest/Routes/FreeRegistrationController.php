@@ -17,6 +17,8 @@ use PaywallProjectAccess\Registration\OtpService;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Support\RateBucket;
+use PaywallProjectAccess\Support\Request;
 use PaywallProjectAccess\Support\Settings;
 use WP_Error;
 use WP_REST_Request;
@@ -30,6 +32,15 @@ use WP_REST_Server;
  */
 final class FreeRegistrationController extends RestController {
 
+	/** Option name prefix of the per-IP email-check buckets. */
+	public const CHECK_BUCKET_PREFIX = 'ppaccess_free_check_ip_';
+
+	/** Window the email checks are counted in. */
+	public const CHECK_WINDOW = 15 * MINUTE_IN_SECONDS;
+
+	/** Email checks one IP address may make per window. */
+	public const CHECK_PER_IP = 30;
+
 	/**
 	 * Register routes.
 	 *
@@ -39,8 +50,34 @@ final class FreeRegistrationController extends RestController {
 		// The free-registration routes are intentionally public: they are the
 		// sign-up flow for visitors who have no account yet. Each step is gated by
 		// proof of inbox ownership rather than by login — see the notes per route.
-		// There is deliberately no "does this email exist?" route: the flow only
-		// reveals that an account exists after the email OTP is verified.
+		register_rest_route(
+			$this->namespace,
+			'/public/free-registration/check-email',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'check_email' ),
+				// Public on purpose: a visitor with no account must be able to ask
+				// which step comes next. An existing reader goes straight to
+				// sign-in instead of being emailed a code for an account they
+				// already have. Checkout's own email step answers the same question
+				// (/public/check-account-email), so this reveals nothing new, and
+				// it is harder to use for probing than that route:
+				// - the page's REST nonce is required (check_public_nonce), so
+				// another site cannot call it from a visitor's browser;
+				// - the site's CAPTCHA, when one is set, is required
+				// (Captcha::protected_routes());
+				// - lookups are capped per IP address (take_check_slot());
+				// - the reply is only exists: true/false.
+				'permission_callback' => array( $this, 'check_public_nonce' ),
+				'args'                => array(
+					'email' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_email',
+					),
+				),
+			)
+		);
 		register_rest_route(
 			$this->namespace,
 			'/public/free-registration/request-otp',
@@ -113,6 +150,57 @@ final class FreeRegistrationController extends RestController {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Tell the free-registration form whether an email already has an account,
+	 * so an existing reader is asked to sign in instead of being sent a code.
+	 *
+	 * A blocked email domain is not refused here: an account that already
+	 * exists may always sign in, and a new address on a blocked domain is
+	 * refused by request_otp() as before.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error Response.
+	 */
+	public function check_email( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$email = sanitize_email( (string) $request->get_param( 'email' ) );
+		if ( ! is_email( $email ) ) {
+			return new WP_Error( 'ppaccess_invalid_email', __( 'Please enter a valid email.', 'paywallproject' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! self::take_check_slot() ) {
+			return new WP_Error(
+				'ppaccess_email_check_throttled',
+				__( 'Too many requests. Please try again later.', 'paywallproject' ),
+				array(
+					'status'      => 429,
+					'retry_after' => self::CHECK_WINDOW,
+				)
+			);
+		}
+
+		return new WP_REST_Response( array( 'exists' => false !== get_user_by( 'email', $email ) ), 200 );
+	}
+
+	/**
+	 * Take one email-check slot for the caller's IP address.
+	 *
+	 * @return bool False when this IP has used up its lookups for the window.
+	 */
+	private static function take_check_slot(): bool {
+		/**
+		 * Filters how many free-registration email checks one IP address may
+		 * make per 15 minutes. Many readers can share one address (an office,
+		 * a school), so keep it well above what one reader needs.
+		 *
+		 * @param int $limit Checks per IP per window.
+		 */
+		$limit = (int) apply_filters( 'ppaccess_free_registration_check_limit', self::CHECK_PER_IP );
+		$ip    = Request::remote_ip();
+		$key   = '' !== $ip ? hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ) : 'unknown';
+		RateBucket::sweep( self::CHECK_BUCKET_PREFIX, time() - DAY_IN_SECONDS );
+		return RateBucket::take( self::CHECK_BUCKET_PREFIX . $key, $limit, self::CHECK_WINDOW );
 	}
 
 	/**

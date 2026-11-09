@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.1.0
+Stable tag: 4.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,10 @@ Yes. Stripe is the supported payment gateway for this version.
 
 Yes. PaywallProject takes a platform fee of 10% of each payment made through Connect with Stripe. Stripe's own fees apply as well.
 
+= Can my theme check whether a reader is a subscriber? =
+
+Yes. Call `ppaccess_is_active_subscriber()` for the current user, or pass a user ID. To check for specific plans, pass a list of level IDs as the second argument. Group plan members count as subscribers while their group's owner is subscribed. `ppaccess_get_subscriber_level_id()` returns the reader's level ID, or 0. Wrap calls in `function_exists()` so your theme keeps working if the plugin is turned off.
+
 = Where can I get help? =
 
 Visit [paywallproject.com](https://www.paywallproject.com/) for guides and support, or post in the plugin's support forum here on WordPress.org.
@@ -108,24 +112,32 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.2.0 =
+* Feature: Import subscribers from another platform with a step-by-step wizard in Tools → Import subscribers — straight from MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Subscriptions, Leaky Paywall, Stripe, Ghost or Memberful, or from an export file. Nothing changes until you confirm on the last step, and AI assistants can preview and run an import over MCP.
+* Feature: Saved subscriber export templates in Tools → Export subscribers, with optional quick buttons on the Subscribers page. Excel exports keep the leading zeros in ZIP codes.
+* Feature: Staff share links — editors can create a free link to a paywalled article, with an expiry and an optional limit on opens. Off until an admin turns it on in Settings → Advanced.
+* Feature: Articles print cleanly — headline, byline, photo and story, without menus, ads or the paywall — with an optional Print button.
+* Feature: A Spanish translation, and every reader-facing script can now be translated.
+* Feature: `ppaccess_is_active_subscriber()` and `ppaccess_get_subscriber_level_id()` let themes and plugins check whether a reader is a subscriber, group-plan members included.
+* Improvement: On the free-registration paywall, a reader who already has an account goes straight to sign-in instead of being emailed a code.
+* Improvement: The wordpress.org banner matches the new paywallproject.com look.
+* Fix: Free sign-up on the paywall works with reCAPTCHA v2 and Turnstile again, and the code field stays inside the sheet on phones.
+* Fix: Changing a subscriber's status to Canceled asks before cancelling in Stripe; before, it cancelled at once.
+* Fix: The Stripe reconciliation switch now also hides the canceled-subscriptions reconcile tool.
+* Fix: The plugin stays active when an updater such as WPKeeper updates and reactivates it in one request.
+* Fix: Saving a post no longer fails on sites whose theme passes a post object to WordPress's file functions.
+
 = 4.1.0 =
 * Feature: Connect AI assistants over MCP — set it up in one click (installs the MCP Adapter, connects, copies the config and tests it), then let Claude or another assistant look up and manage subscribers, subscriptions, levels, coupons, groups, gifts, post access, settings and emails, with a write limit and an audit log of every change.
 * Feature: Refund a Stripe charge from the transaction page — in full or in part, with a required reason and a preview of the amount before it goes through.
-* Feature: Staff can cancel, resume, reactivate and change a reader's plan from wp-admin, with a price preview first; partial refunds now show as partially refunded.
+* Feature: Staff can cancel, resume and reactivate a reader's subscription from wp-admin. A plan change, made on the reader's account page or through MCP, now charges exactly the price shown in its preview; partial refunds now show as partially refunded.
 * Feature: Abandoned-checkout reminders — readers who leave checkout, even before an account exists, get reminder emails that can each carry their own coupon and a secure link back to their checkout. A reader is only reminded when Stripe shows they never paid.
 * Feature: Protect e-edition PDFs and dFlip flipbooks behind the paywall, or protect a single PDF from the media library. Refused readers see an on-brand access page whose wording, links and cover you can edit.
 * Feature: A level can limit gift articles to some categories, or to all categories except some.
 * Improvement: Reconcile with Stripe now also fixes subscribers whose Stripe subscription has ended, pages through large Stripe accounts and skips lifetime levels.
-* Improvement: A reader who enters an existing account's email at checkout now gets a sign-in step right under the email field, with sign-in attempts throttled.
+* Improvement: On the default and hosted checkout layouts, a reader who enters an existing account's email now gets a sign-in step right under the email field, as the stepped layout already did. A sign-in link is emailed only when the reader asks for one, and sign-in attempts are throttled.
 * Improvement: The abandoned-checkout notice is hidden by default, with a setting to show it.
 * Improvement: The email editor says who gets each template, and when.
 * Improvement: New wordpress.org banner.
-
-= 4.0.1 =
-* Security: Hardened the 3-D Secure checkout finalization.
-* Security: Hardened how REST requests from logged-in members are authenticated.
-* Security: Removed the endpoint that revealed whether an email address has an account, and finishing a free signup now requires the verified one-time code.
-* Security: Every public route, admin form and database query is now checked, sanitized, prepared and escaped, following the WordPress.org plugin review.
-* Fix: The Newsletter Glue "Sync all subscribers" button in Tools no longer crashes.
 
 Older releases are listed in changelog.txt.

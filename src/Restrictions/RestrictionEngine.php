@@ -14,6 +14,7 @@ use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\PaywallDisplay;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Settings;
 use WP_Post;
 
@@ -80,10 +81,11 @@ final class RestrictionEngine {
 	 * full article is never present in the HTML source or DOM.
 	 * Bot bypass and always-free posts are served in full as normal.
 	 *
-	 * @param string $content Post content.
+	 * @param mixed $content Post content (core passes a string).
 	 * @return string Truncated or original content.
 	 */
-	public function filter_content( string $content ): string {
+	public function filter_content( mixed $content ): string {
+		$content = HookArgs::string( $content );
 		if ( ! is_singular() || is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return $content;
 		}
@@ -162,11 +164,12 @@ final class RestrictionEngine {
 	 * blocked/deferred posts get a plain teaser link instead of the paywall
 	 * card markup used on the page.
 	 *
-	 * @param string $content  Feed post content.
-	 * @param string $feed_type Feed type (rss2, atom, etc.), unused but required by the hook signature.
+	 * @param mixed $content   Feed post content (core passes a string).
+	 * @param mixed $feed_type Feed type (rss2, atom, etc.), unused but required by the hook signature.
 	 * @return string Truncated or original content.
 	 */
-	public function filter_content_feed( string $content, string $feed_type = '' ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- required by the_content_feed filter signature.
+	public function filter_content_feed( mixed $content, mixed $feed_type = '' ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- required by the_content_feed filter signature.
+		$content = HookArgs::string( $content );
 		if ( ! is_feed() ) {
 			return $content;
 		}
@@ -187,10 +190,11 @@ final class RestrictionEngine {
 	 * Gate the_excerpt_rss the same way as filter_content_feed(), closing the
 	 * case where a manually-set custom excerpt contains the full article text.
 	 *
-	 * @param string $content Feed excerpt content.
+	 * @param mixed $content Feed excerpt content (core passes a string).
 	 * @return string Truncated or original excerpt.
 	 */
-	public function filter_excerpt_feed( string $content ): string {
+	public function filter_excerpt_feed( mixed $content ): string {
+		$content = HookArgs::string( $content );
 		if ( ! is_feed() ) {
 			return $content;
 		}

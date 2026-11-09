@@ -44,6 +44,15 @@ final class PublicAuthController extends RestController {
 	/** Option name prefix of the sign-in link email rate buckets. */
 	public const SIGN_IN_MAIL_PREFIX = 'ppaccess_signin_mail_';
 
+	/** Option name prefix of the per-IP checkout email-check buckets. */
+	public const ACCOUNT_CHECK_PREFIX = 'ppaccess_account_check_ip_';
+
+	/** Window the checkout email checks are counted in. */
+	public const ACCOUNT_CHECK_WINDOW = 15 * MINUTE_IN_SECONDS;
+
+	/** Checkout email checks one IP address may make per window. */
+	public const ACCOUNT_CHECK_PER_IP = 30;
+
 	/**
 	 * Register all public auth REST routes.
 	 */
@@ -297,6 +306,19 @@ final class PublicAuthController extends RestController {
 			return new WP_Error( 'ppaccess_invalid_email', __( 'Please enter a valid email address.', 'paywallproject' ), array( 'status' => 400 ) );
 		}
 
+		// Checkout degrades when throttled: the reader carries on as a new
+		// account, and checkout refuses an email that has one (ppaccess_email_exists).
+		if ( ! self::take_account_check_slot() ) {
+			return new WP_Error(
+				'ppaccess_email_check_throttled',
+				__( 'Too many requests. Please try again later.', 'paywallproject' ),
+				array(
+					'status'      => 429,
+					'retry_after' => self::ACCOUNT_CHECK_WINDOW,
+				)
+			);
+		}
+
 		$user = get_user_by( 'email', $email );
 
 		return new WP_REST_Response(
@@ -305,6 +327,27 @@ final class PublicAuthController extends RestController {
 				'logged_in' => is_user_logged_in(),
 			)
 		);
+	}
+
+	/**
+	 * Take one checkout email-check slot for the caller's IP address.
+	 *
+	 * @return bool False when this IP has used up its lookups for the window.
+	 */
+	private static function take_account_check_slot(): bool {
+		/**
+		 * Filters how many checkout email checks (/public/check-account-email)
+		 * one IP address may make per 15 minutes. Many readers can share one
+		 * address (an office, a school), so keep it well above what one
+		 * reader needs.
+		 *
+		 * @param int $limit Checks per IP per window.
+		 */
+		$limit = (int) apply_filters( 'ppaccess_check_account_email_limit', self::ACCOUNT_CHECK_PER_IP );
+		$ip    = Request::remote_ip();
+		$key   = '' !== $ip ? hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ) : 'unknown';
+		RateBucket::sweep( self::ACCOUNT_CHECK_PREFIX, time() - DAY_IN_SECONDS );
+		return RateBucket::take( self::ACCOUNT_CHECK_PREFIX . $key, $limit, self::ACCOUNT_CHECK_WINDOW );
 	}
 
 	/**

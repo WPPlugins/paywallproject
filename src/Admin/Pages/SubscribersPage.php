@@ -119,6 +119,8 @@ final class SubscribersPage extends BasePage {
 
 		$table->prepare_items();
 
+		\PaywallProjectAccess\Admin\ExportTemplateButtons::render();
+
 		echo '<form method="get">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( $this->slug ) . '">';
 		echo '<div class="ppaccess-table-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">';

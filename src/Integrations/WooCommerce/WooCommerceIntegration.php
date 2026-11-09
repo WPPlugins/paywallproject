@@ -13,6 +13,7 @@ use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Logger;
 
 /**
@@ -109,14 +110,14 @@ final class WooCommerceIntegration {
 	 * physical-goods orders do) is covered by the first call, and one later
 	 * marked "completed" runs again so a bad first read cannot become permanent.
 	 *
-	 * @param int|object $order_id   Order ID.
-	 * @param string     $old_status Previous status.
-	 * @param string     $new_status New status.
-	 * @param mixed      $order      Order object, when WooCommerce supplies one.
+	 * @param mixed $order_id   Order ID or object.
+	 * @param mixed $old_status Previous status.
+	 * @param mixed $new_status New status.
+	 * @param mixed $order      Order object, when WooCommerce supplies one.
 	 * @return void
 	 */
-	public function handle_status_change( int|object $order_id, string $old_status = '', string $new_status = '', mixed $order = null ): void {
-		if ( ! in_array( $new_status, array( 'processing', 'completed' ), true ) ) {
+	public function handle_status_change( mixed $order_id, mixed $old_status = '', mixed $new_status = '', mixed $order = null ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- woocommerce_order_status_changed signature.
+		if ( ! in_array( HookArgs::string( $new_status ), array( 'processing', 'completed' ), true ) ) {
 			return;
 		}
 		$this->process_order( is_object( $order ) ? $order : $order_id );

@@ -13,6 +13,7 @@ use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
 use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -170,6 +171,7 @@ final class FrontendAssets {
 		wp_register_script( 'ppaccess-stripe', 'https://js.stripe.com/v3/', array(), PPACCESS_VERSION, true );
 		$this->register_core_scripts();
 		$deps = array(
+			'wp-i18n',
 			'ppaccess-core-api',
 			'ppaccess-core-money',
 			'ppaccess-core-coupon',
@@ -186,6 +188,7 @@ final class FrontendAssets {
 			PPACCESS_VERSION,
 			true
 		);
+		ScriptTranslations::attach( 'ppaccess-frontend' );
 		$account_page = (int) $this->settings->get( 'page_for_account', 0 );
 		$publishable  = '';
 		if ( 'inline' === $mode ) {
@@ -302,10 +305,11 @@ final class FrontendAssets {
 			wp_register_script(
 				$handle,
 				PPACCESS_PLUGIN_URL . $asset,
-				array(),
+				'ppaccess-core-api' === $handle ? array( 'wp-i18n' ) : array(),
 				PPACCESS_VERSION,
 				true
 			);
 		}
+		ScriptTranslations::attach( 'ppaccess-core-api' );
 	}
 }

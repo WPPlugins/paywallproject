@@ -179,10 +179,13 @@ final class Schema {
 				UNIQUE KEY redeem_token (redeem_token)
 			) {$charset_collate};",
 
-			// Single-use gift links for individual articles. One row = one link =
-			// one reader: `status` moves active -> redeemed the first time the link
-			// is opened, and `claim_hash` records which browser claimed it so that
-			// reader (and only that reader) can reload the page until expires_at.
+			// Gift links for individual articles. A subscriber gift (`kind` =
+			// subscriber) is one link = one reader: `status` moves active ->
+			// redeemed the first time the link is opened, and `claim_hash` records
+			// which browser claimed it so that reader (and only that reader) can
+			// reload the page until expires_at. A staff share link (`kind` = staff)
+			// stays active and counts each new browser in `opens`, up to
+			// `max_opens` (0 = no limit).
 			"CREATE TABLE {$article_gifts} (
 				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 				sender_user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -191,12 +194,16 @@ final class Schema {
 				recipient_email VARCHAR(190) NOT NULL DEFAULT '',
 				status VARCHAR(20) NOT NULL DEFAULT 'active',
 				claim_hash VARCHAR(64) NULL,
+				kind VARCHAR(16) NOT NULL DEFAULT 'subscriber',
+				max_opens INT UNSIGNED NOT NULL DEFAULT 0,
+				opens INT UNSIGNED NOT NULL DEFAULT 0,
 				expires_at DATETIME NOT NULL,
 				redeemed_at DATETIME NULL,
 				created_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
 				UNIQUE KEY token (token),
 				KEY sender_created (sender_user_id, created_at),
+				KEY kind_created (kind, created_at),
 				KEY post_id (post_id),
 				KEY status (status),
 				KEY expires_at (expires_at)

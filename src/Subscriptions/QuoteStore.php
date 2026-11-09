@@ -42,12 +42,13 @@ final class QuoteStore {
 	 * @param array<string,mixed> $amounts        Amounts the preview showed.
 	 * @param string              $stripe_mode    `test` or `live`.
 	 * @param int                 $proration_date Timestamp the preview prorated at.
+	 * @param int                 $ttl            Seconds the quote lasts.
 	 * @return string Quote ID.
 	 * @throws \RuntimeException When the quote cannot be stored.
 	 */
-	public function put( int $user_id, array $inputs, array $amounts, string $stripe_mode, int $proration_date ): string {
+	public function put( int $user_id, array $inputs, array $amounts, string $stripe_mode, int $proration_date, int $ttl = self::TTL ): string {
 		$this->purge_expired();
-		$id    = ( $this->now() + self::TTL ) . '-' . bin2hex( random_bytes( 16 ) );
+		$id    = ( $this->now() + max( 1, $ttl ) ) . '-' . bin2hex( random_bytes( 16 ) );
 		$added = add_option(
 			self::PREFIX . $id,
 			array(

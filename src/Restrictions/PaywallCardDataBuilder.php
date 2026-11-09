@@ -272,15 +272,18 @@ final class PaywallCardDataBuilder {
 			}
 
 			$plans[] = array(
-				'id'          => (int) $level->id,
-				'name'        => (string) $level->name,
-				'slug'        => (string) $level->slug,
-				'description' => (string) $level->description,
-				'price'       => (float) $level->price,
-				'currency'    => (string) $level->currency,
-				'interval'    => (string) $level->interval,
-				'recurring'   => (bool) $level->recurring,
-				'url'         => add_query_arg( $args, $subscribe_page ),
+				'id'             => (int) $level->id,
+				'name'           => (string) $level->name,
+				'slug'           => (string) $level->slug,
+				'description'    => (string) $level->description,
+				'price'          => (float) $level->price,
+				'currency'       => (string) $level->currency,
+				'interval'       => (string) $level->interval,
+				// The translated unit, for display. Themes that override the
+				// templates may still print the raw 'interval' key.
+				'interval_label' => \PaywallProjectAccess\Support\IntervalLabels::unit( (string) $level->interval ),
+				'recurring'      => (bool) $level->recurring,
+				'url'            => add_query_arg( $args, $subscribe_page ),
 			);
 		}
 

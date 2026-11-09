@@ -1,6 +1,6 @@
 <?php
 /**
- * Migration import form handler.
+ * The retired Leaky Paywall importer's form action.
  *
  * @package PaywallProjectAccess
  */
@@ -9,12 +9,14 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
-use PaywallProjectAccess\Migration\LeakyPaywallImporter;
-use PaywallProjectAccess\Support\Settings;
+use PaywallProjectAccess\Admin\Pages\ImportWizardPanel;
+use PaywallProjectAccess\Migration\Sources\LeakyPaywallSource;
 use PaywallProjectAccess\Support\Capabilities;
 
 /**
- * Migration import handler.
+ * Leaky Paywall is now a source in Tools → Import subscribers. A form or
+ * bookmark that still posts to the old importer's action lands on the
+ * wizard with Leaky Paywall chosen, and nothing is imported on the way.
  */
 final class MigrationImportHandler extends FormHandler {
 
@@ -28,24 +30,15 @@ final class MigrationImportHandler extends FormHandler {
 	}
 
 	/**
-	 * Handles the form submission.
+	 * Send the admin to the wizard.
 	 *
 	 * @return void
 	 */
 	public function handle(): void {
-		// This handler is kept as a fallback for non-JS environments.
-		// The primary migration path uses MigrationBatchHandler via AJAX.
 		if ( ! current_user_can( Capabilities::MANAGE ) ) {
 			wp_die( esc_html__( 'You do not have permission to perform this action.', 'paywallproject' ), 403 );
 		}
-		check_admin_referer( 'ppaccess_migration_import' );
-
-		/** @var Settings $settings */
-		$settings = $this->container->get( Settings::class );
-		if ( ! $settings->get( 'leaky_paywall_migrator_enabled' ) ) {
-			$this->redirect_with_notice( 'ppaccess-tools', __( 'The Leaky Paywall migrator is disabled. Enable it under Settings → Advanced.', 'paywallproject' ), 'error' );
-		}
-
-		$this->redirect_with_notice( 'ppaccess-tools', __( 'Please use the migration tool on the Tools page.', 'paywallproject' ) );
+		wp_safe_redirect( ImportWizardPanel::url( LeakyPaywallSource::ID ) );
+		exit;
 	}
 }

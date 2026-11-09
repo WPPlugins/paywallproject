@@ -274,6 +274,69 @@ allows five writes per minute. Returning zero refuses all writes and keeps reads
 add_filter( 'ppaccess_mcp_write_limit', static fn(): int => 5 );
 ```
 
+## Import subscribers from another system
+
+Give your AI client the export from your old paywall, such as a CSV, and ask
+it to move the subscribers in. The client maps the export's columns to
+PaywallProject fields and calls `list-levels` to match old plans to levels.
+Then it calls `preview-import-subscribers` with up to 500 rows. At most 100 of
+those rows can carry Stripe IDs.
+
+The preview changes nothing. It returns `create`, `update`, or `skip` for each
+row, with the reason for each skip and any warnings. Stripe IDs are checked in
+Stripe, read only. A row with only a `customer_id` gets that customer's running
+subscription. The preview flags a subscription whose metadata `user_id` or
+`level_id` came from the old system. Stripe renewals follow that metadata, so
+fix it in Stripe after the import. The import result gives the values to set.
+
+Review the preview, then approve `import-subscribers` with its `import_token`.
+The token lasts 30 minutes, and only the person who previewed can use it. The
+import writes exactly the previewed rows. It charges nothing, creates nothing
+in Stripe, and sends no email. Each row is recorded in the audit log. A retry
+with the same token returns the first result and writes nothing again. Preview
+the same rows again to confirm that nothing is left to change.
+
+### Straight from the old system
+
+Instead of rows, `preview-import-subscribers` can read the old system itself.
+Set `source` and send no rows:
+
+| `source` | Reads | Needs |
+| --- | --- | --- |
+| `leakypaywall` | Leaky Paywall's subscriber user meta and settings on this site, even with the plugin deactivated | Leaky Paywall subscribers on this site. Readers only: its group accounts, payments, and paywall settings come over in Tools → Import subscribers |
+| `memberpress`, `pmpro`, `rcp`, `woocommerce` | That plugin's tables on this site, even with the plugin deactivated | The plugin's data on this site |
+| `stripe` | The subscriptions in the connected Stripe account, canceled ones left out | Stripe connected |
+| `ghost`, `memberful` | Their API | A key the person pasted in Tools → Import subscribers within the last hour |
+
+Nothing is ever asked for or sent in the chat: the AI client never sees an API
+key. Each call reads up to 100 readers. Import that page with its
+`import_token`, then call again with `cursor` set to `source.next_cursor` until
+`source.done` is true.
+
+Each old plan maps to a level, and each old status to a PaywallProject status:
+
+- `plan_map` maps an old plan's key or label to a level slug or ID, or to
+  `"skip"`. `"*"` covers every plan you don't list, so
+  `{"price_123": "digital", "*": "skip"}` imports only that price.
+- `status_map` does the same for statuses.
+- Anything not mapped uses the suggested level or status. A plan is suggested
+  the level with the same name, the level whose Stripe price or product it is,
+  or, for WooCommerce, the level its product is mapped to.
+
+`source.plans` and `source.statuses` show the mapping used, with reader counts.
+`source.left_out` lists readers left out before the preview, with the reason:
+`plan_not_mapped`, `plan_left_out`, `status_left_out`, or `merged` (another
+record with the same email had a better status or a later end date).
+
+Some readers can't keep their billing: Memberful charges cards itself, and a
+WordPress plugin may bill through PayPal. Those rows come back with the warning
+`resubscribe_needed`. They keep access until their end date, and the import
+marks them. While a marked reader has no subscription here, the renewal
+reminder email reaches them before that date, even on a renewing level.
+WooCommerce Subscriptions readers keep WooCommerce billing: they are linked by
+their WooCommerce subscription number, and PaywallProject's WooCommerce
+integration keeps their access in step with each renewal.
+
 ## Check a connection
 
 - For a 401 response, check the username and Application Password. Confirm that
@@ -322,6 +385,7 @@ node -e 'const fs = require("node:fs"); const data = JSON.parse(fs.readFileSync(
 - `paywallproject-get-subscriber-stripe-state`
 - `paywallproject-get-system-status`
 - `paywallproject-get-transaction`
+- `paywallproject-import-subscribers`
 - `paywallproject-list-coupons`
 - `paywallproject-list-gifts`
 - `paywallproject-list-groups`
@@ -329,6 +393,7 @@ node -e 'const fs = require("node:fs"); const data = JSON.parse(fs.readFileSync(
 - `paywallproject-list-levels`
 - `paywallproject-list-transactions`
 - `paywallproject-preview-add-subscription`
+- `paywallproject-preview-import-subscribers`
 - `paywallproject-preview-plan-change`
 - `paywallproject-preview-reactivation`
 - `paywallproject-preview-refund`
@@ -344,6 +409,7 @@ node -e 'const fs = require("node:fs"); const data = JSON.parse(fs.readFileSync(
 - `paywallproject-resend-group-invite`
 - `paywallproject-resend-welcome-email`
 - `paywallproject-resume-subscription`
+- `paywallproject-run-export-template`
 - `paywallproject-save-coupon`
 - `paywallproject-save-email-template`
 - `paywallproject-save-ip-exception`

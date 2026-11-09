@@ -67,7 +67,7 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 						<span class="ppaccess-paywall-modal-plan-name"><?php echo esc_html( $plan['name'] ); ?></span>
 						<span class="ppaccess-paywall-modal-plan-price"><?php echo esc_html( $format_price( (float) $plan['price'], (string) $plan['currency'] ) ); ?></span>
 						<?php if ( $plan['recurring'] ) : ?>
-							<span class="ppaccess-paywall-modal-plan-interval"><?php echo esc_html( sprintf( '/ %s', (string) $plan['interval'] ) ); ?></span>
+							<span class="ppaccess-paywall-modal-plan-interval"><?php echo esc_html( sprintf( '/ %s', (string) ( $plan['interval_label'] ?? $plan['interval'] ) ) ); ?></span>
 						<?php endif; ?>
 					</a>
 				<?php endforeach; ?>

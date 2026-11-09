@@ -90,7 +90,7 @@ final class SubscribeShortcode {
 									<span class="ppaccess-level-from"><?php esc_html_e( 'From', 'paywallproject' ); ?></span>
 									<strong><?php echo esc_html( $this->format_money( (float) $suggested, $level->currency ) ); ?></strong>
 									<?php if ( $level->recurring ) : ?>
-										<span class="ppaccess-level-interval">/ <?php echo esc_html( $level->interval ); ?></span>
+										<span class="ppaccess-level-interval">/ <?php echo esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ); ?></span>
 									<?php endif; ?>
 								<?php else : ?>
 									<strong><?php esc_html_e( 'Pay what you want', 'paywallproject' ); ?></strong>
@@ -98,7 +98,7 @@ final class SubscribeShortcode {
 							<?php else : ?>
 								<strong><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
 								<?php if ( $level->recurring ) : ?>
-									<span class="ppaccess-level-interval">/ <?php echo esc_html( $level->interval ); ?></span>
+									<span class="ppaccess-level-interval">/ <?php echo esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ); ?></span>
 								<?php endif; ?>
 							<?php endif; ?>
 						</p>
@@ -188,7 +188,7 @@ final class SubscribeShortcode {
 			<p class="ppaccess-level-price">
 				<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( (float) $headline_amount, $level->currency ) ); ?></strong>
 				<?php if ( $level->recurring ) : ?>
-					/ <?php echo esc_html( $level->interval ); ?>
+					/ <?php echo esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ); ?>
 				<?php endif; ?>
 			</p>
 			<?php $this->checkout->render_subscribe_form( $level, $mode, $layout, $logged_in, $source_post_id, $prefill_coupon ); ?>

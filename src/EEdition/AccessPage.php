@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\EEdition;
 
 use PaywallProjectAccess\Restrictions\PaywallCardDataBuilder;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Sanitize;
 use PaywallProjectAccess\Support\Settings;
 
@@ -256,7 +257,7 @@ final class AccessPage {
 		$title = '' !== $data['issue'] ? $data['issue'] . ' · ' . $data['heading'] : $data['heading'];
 		add_filter( 'pre_get_document_title', static fn(): string => $title . ' – ' . $data['site_name'], 99 );
 		add_filter( 'wp_robots', 'wp_robots_no_robots' );
-		add_filter( 'body_class', static fn( array $classes ): array => array_merge( $classes, array( 'ppaccess-e-edition-access-page' ) ) );
+		add_filter( 'body_class', static fn( $classes ): array => array_merge( is_array( $classes ) ? $classes : array_filter( explode( ' ', HookArgs::string( $classes ) ) ), array( 'ppaccess-e-edition-access-page' ) ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ), 20 );
 
 		$main = $this->card_html( $data );

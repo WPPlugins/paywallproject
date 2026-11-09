@@ -1,6 +1,8 @@
 (function () {
 	'use strict';
 
+	var __ = window.wp.i18n.__;
+
 	function rowsFrom(id) {
 		var el = document.getElementById(id);
 		if (!el) { return null; }
@@ -122,11 +124,11 @@
 	}
 
 	function labelForPoint(options, label, value) {
-		return (label || 'Data point') + ': ' + (options.formatter || formatCount)(value);
+		return (label || __('Data point', 'paywallproject')) + ': ' + (options.formatter || formatCount)(value);
 	}
 
 	function dateText(label) {
-		if (!label) { return 'Data point'; }
+		if (!label) { return __('Data point', 'paywallproject'); }
 		var parts = label.split('-');
 		if (parts.length !== 3) { return label; }
 		return parts[1] + '/' + parts[2] + '/' + parts[0];
@@ -398,7 +400,7 @@
 		options = options || {};
 		empty(el);
 		if (!values.some(function (value) { return (parseFloat(value) || 0) > 0; })) {
-			renderEmptyState(el, options.emptyMessage || 'No data recorded for this period.');
+			renderEmptyState(el, options.emptyMessage || __('No data recorded for this period.', 'paywallproject'));
 			return;
 		}
 		var width = Math.max(el.clientWidth || 640, 320);
@@ -460,7 +462,7 @@
 				{ r: '8', stroke: 'transparent' },
 				{ r: '10', stroke: color, 'stroke-width': '2' },
 				function () {
-					showTooltip(el, tooltip, x, y, dateText(labels[index]), (options.valueLabel || 'Value') + ': ' + (options.formatter || formatCurrency)(value));
+					showTooltip(el, tooltip, x, y, dateText(labels[index]), (options.valueLabel || __('Value', 'paywallproject')) + ': ' + (options.formatter || formatCurrency)(value));
 				},
 				function () {
 					hideTooltip(tooltip);
@@ -471,7 +473,7 @@
 		});
 		appendDateLabels(chart, labels, width, height, padX);
 		var title = svg('title');
-		title.textContent = dateRangeText(labels) + ' | ' + (options.summaryLabel || 'Total') + ': ' + (options.formatter || formatCurrency)(totalValue(values));
+		title.textContent = dateRangeText(labels) + ' | ' + (options.summaryLabel || __('Total', 'paywallproject')) + ': ' + (options.formatter || formatCurrency)(totalValue(values));
 		chart.appendChild(title);
 		el.appendChild(chart);
 	}
@@ -480,7 +482,7 @@
 		options = options || {};
 		empty(el);
 		if (!values.some(function (value) { return (parseFloat(value) || 0) > 0; })) {
-			renderEmptyState(el, options.emptyMessage || 'No data recorded for this period.');
+			renderEmptyState(el, options.emptyMessage || __('No data recorded for this period.', 'paywallproject'));
 			return;
 		}
 		var width = Math.max(el.clientWidth || 640, 320);
@@ -513,7 +515,7 @@
 				{ fill: color },
 				{ fill: shade(color, 0.78) },
 				function () {
-					showTooltip(el, tooltip, padX + index * (barWidth + gap) + barWidth / 2, padY + chartHeight - h, dateText(labels[index]), (options.valueLabel || 'Value') + ': ' + (options.formatter || formatCount)(value));
+					showTooltip(el, tooltip, padX + index * (barWidth + gap) + barWidth / 2, padY + chartHeight - h, dateText(labels[index]), (options.valueLabel || __('Value', 'paywallproject')) + ': ' + (options.formatter || formatCount)(value));
 				},
 				function () {
 					hideTooltip(tooltip);
@@ -523,7 +525,7 @@
 		});
 		appendDateLabels(chart, labels, width, height, padX);
 		var title = svg('title');
-		title.textContent = dateRangeText(labels) + ' | ' + (options.summaryLabel || 'Total') + ': ' + (options.formatter || formatCount)(totalValue(values));
+		title.textContent = dateRangeText(labels) + ' | ' + (options.summaryLabel || __('Total', 'paywallproject')) + ': ' + (options.formatter || formatCount)(totalValue(values));
 		chart.appendChild(title);
 		el.appendChild(chart);
 	}
@@ -531,7 +533,7 @@
 	function renderRevenueChart(id) {
 		var data = rowsFrom(id);
 		if (!data) { return; }
-		renderLine(data.el, data.rows.map(function (r) { return r.total; }), data.rows.map(function (r) { return r.day; }), 260, PALETTE.revenue, { summaryLabel: '30-day revenue', valueLabel: 'Revenue', formatter: formatCurrency, emptyMessage: 'No revenue recorded in the last 30 days.', fillArea: true });
+		renderLine(data.el, data.rows.map(function (r) { return r.total; }), data.rows.map(function (r) { return r.day; }), 260, PALETTE.revenue, { summaryLabel: __('30-day revenue', 'paywallproject'), valueLabel: __('Revenue', 'paywallproject'), formatter: formatCurrency, emptyMessage: __('No revenue recorded in the last 30 days.', 'paywallproject'), fillArea: true });
 	}
 
 	function renderSparkline(id) {
@@ -551,13 +553,13 @@
 				paid: r.paid || 0,
 				conversions: r.conversions || 0
 			};
-		}), 320, 'No revenue or signups in this range.');
+		}), 320, __('No revenue or signups in this range.', 'paywallproject'));
 	}
 
 	function renderSignupsChart(id) {
 		var data = rowsFrom(id);
 		if (!data) { return; }
-		renderDualSignupsChart(data.el, data.rows, 260, 'No new signups recorded in the last 30 days.');
+		renderDualSignupsChart(data.el, data.rows, 260, __('No new signups recorded in the last 30 days.', 'paywallproject'));
 	}
 
 	/**
@@ -682,10 +684,10 @@
 
 		appendDateLabels(chart, rows.map(function (r) { return r.day; }), width, height, padL);
 		appendLegend(chart, padL, [
-			{ color: PALETTE.revenue, label: 'Revenue' },
-			{ color: PALETTE.paid, label: 'Paid' },
-			{ color: PALETTE.converted, label: 'Converted' },
-			{ color: PALETTE.free, label: 'Free' }
+			{ color: PALETTE.revenue, label: __('Revenue', 'paywallproject') },
+			{ color: PALETTE.paid, label: __('Paid', 'paywallproject') },
+			{ color: PALETTE.converted, label: __('Converted', 'paywallproject') },
+			{ color: PALETTE.free, label: __('Free', 'paywallproject') }
 		]);
 
 		// One hit target per day covering the full height, so the tooltip answers
@@ -721,7 +723,7 @@
 		empty(el);
 		var width = Math.max(el.clientWidth || 640, 320);
 		if (!rows.some(function (r) { return (parseInt(r.paid, 10) || 0) + (parseInt(r.free, 10) || 0) + (parseInt(r.conversions, 10) || 0) > 0; })) {
-			renderEmptyState(el, emptyMessage || 'No new signups recorded in this period.');
+			renderEmptyState(el, emptyMessage || __('No new signups recorded in this period.', 'paywallproject'));
 			return;
 		}
 		var tooltip = createTooltip(el);
@@ -786,16 +788,16 @@
 		});
 		appendDateLabels(chart, rows.map(function (r) { return r.day; }), width, height, padX);
 		appendLegend(chart, padX, [
-			{ color: PALETTE.paid, label: 'Paid' },
-			{ color: PALETTE.converted, label: 'Converted' },
-			{ color: PALETTE.free, label: 'Free' }
+			{ color: PALETTE.paid, label: __('Paid', 'paywallproject') },
+			{ color: PALETTE.converted, label: __('Converted', 'paywallproject') },
+			{ color: PALETTE.free, label: __('Free', 'paywallproject') }
 		]);
 		// Name the axis, so a column of bare numbers is not the only clue as to
 		// what is being counted.
 		chart.appendChild(svg('text', {
 			transform: 'translate(12, ' + (padY + chartHeight / 2) + ') rotate(-90)',
 			fill: '#6b7280', 'text-anchor': 'middle', style: 'font-size:11px'
-		}, 'New signups'));
+		}, __('New signups', 'paywallproject')));
 
 		el.appendChild(chart);
 	}

@@ -1,5 +1,7 @@
 (function () {
   const cfg = window.ppaccessGifts || {};
+  // Strings go through wp.i18n (a script dependency).
+  const { __, sprintf } = window.wp.i18n;
   const core = window.ppaccessCore || {};
 
   async function postJSON(path, payload) {
@@ -39,11 +41,11 @@
 
     const intro = document.createElement('p');
     if (result && result.delivery_email_sent) {
-      intro.textContent = 'Gift subscription purchased. The recipient email has been sent.';
+      intro.textContent = __('Gift subscription purchased. The recipient email has been sent.', 'paywallproject');
     } else if (result && result.delivery_error) {
-      intro.textContent = 'Gift subscription purchased, but the recipient email could not be sent automatically. Share the gift code or redemption link below.';
+      intro.textContent = __('Gift subscription purchased, but the recipient email could not be sent automatically. Share the gift code or redemption link below.', 'paywallproject');
     } else {
-      intro.textContent = 'Gift subscription purchased. The recipient email will be sent based on your delivery date.';
+      intro.textContent = __('Gift subscription purchased. The recipient email will be sent based on your delivery date.', 'paywallproject');
     }
     target.appendChild(intro);
 
@@ -51,7 +53,7 @@
       const codeRow = document.createElement('p');
       codeRow.className = 'ppaccess-gift-success-detail';
       const label = document.createElement('span');
-      label.textContent = 'Gift code';
+      label.textContent = __('Gift code', 'paywallproject');
       const code = document.createElement('code');
       code.textContent = result.redeem_code;
       codeRow.append(label, code);
@@ -62,7 +64,7 @@
       const linkRow = document.createElement('p');
       linkRow.className = 'ppaccess-gift-success-detail';
       const label = document.createElement('span');
-      label.textContent = 'Redemption link';
+      label.textContent = __('Redemption link', 'paywallproject');
       const link = document.createElement('a');
       link.href = result.redeem_link;
       link.textContent = result.redeem_link;
@@ -73,7 +75,8 @@
     if (result && result.delivery_error) {
       const error = document.createElement('p');
       error.className = 'ppaccess-gift-success-note';
-      error.textContent = 'Email status: ' + result.delivery_error;
+      /* translators: %s: why the gift email was not sent */
+      error.textContent = sprintf(__('Email status: %s', 'paywallproject'), result.delivery_error);
       target.appendChild(error);
     }
   }
@@ -88,9 +91,9 @@
   }
 
   function deliveryLabel(value) {
-    if (!value) return 'Today';
+    if (!value) return __('Today', 'paywallproject');
     const date = new Date(value + 'T00:00:00');
-    if (isNaN(date.getTime())) return 'Today';
+    if (isNaN(date.getTime())) return __('Today', 'paywallproject');
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
@@ -138,16 +141,16 @@
       const option = selectedLevelOption();
       const hasLevel = option && option.value;
       if (summaryPlan) {
-        summaryPlan.textContent = hasLevel ? (option.dataset.label || option.textContent || '').trim() : 'Select a gift';
+        summaryPlan.textContent = hasLevel ? (option.dataset.label || option.textContent || '').trim() : __('Select a gift', 'paywallproject');
       }
       if (summaryDuration) {
-        summaryDuration.textContent = hasLevel ? (option.dataset.duration || 'Gift access') : 'Pending';
+        summaryDuration.textContent = hasLevel ? (option.dataset.duration || __('Gift access', 'paywallproject')) : __('Pending', 'paywallproject');
       }
       if (summaryDelivery) {
         summaryDelivery.textContent = deliveryLabel(deliveryInput ? deliveryInput.value : '');
       }
       if (summaryTotal) {
-        summaryTotal.textContent = hasLevel ? (couponTotalLabel || option.dataset.priceLabel || formatMoney(option.dataset.amount, option.dataset.currency)) : 'Select a gift';
+        summaryTotal.textContent = hasLevel ? (couponTotalLabel || option.dataset.priceLabel || formatMoney(option.dataset.amount, option.dataset.currency)) : __('Select a gift', 'paywallproject');
       }
     }
 
@@ -176,7 +179,7 @@
         couponAmountCents = null;
         couponAppliedCode = null;
       }
-      setStage('Ready when your gift details are complete.');
+      setStage(__('Ready when your gift details are complete.', 'paywallproject'));
       updateSummary();
     }
 
@@ -213,7 +216,7 @@
       if (!level) {
         couponRequestId++;
         discardCouponDiscount();
-        setCouponMessage(root, 'Select a gift before entering a coupon code.', 'error');
+        setCouponMessage(root, __('Select a gift before entering a coupon code.', 'paywallproject'), 'error');
         return false;
       }
 
@@ -222,7 +225,7 @@
       }
 
       const thisRequest = ++couponRequestId;
-      setCouponMessage(root, 'Checking coupon...', 'pending');
+      setCouponMessage(root, __('Checking coupon...', 'paywallproject'), 'pending');
 
       try {
         const result = await postJSON('/public/gifts/coupon', {
@@ -243,7 +246,8 @@
         resetGiftState(true);
 
         const saved = Math.max(0, selectedBaseAmountCents() - selectedAmountCents());
-        setCouponMessage(root, 'Coupon ' + appliedCode + ' applied. You saved ' + formatMoney(saved, selectedCurrency()) + '.', 'success');
+        /* translators: 1: coupon code, 2: amount saved */
+        setCouponMessage(root, sprintf(__('Coupon %1$s applied. You saved %2$s.', 'paywallproject'), appliedCode, formatMoney(saved, selectedCurrency())), 'success');
         return true;
       } catch (error) {
         if (thisRequest !== couponRequestId) return false;
@@ -275,7 +279,7 @@
     function initCardElement() {
       if (!paymentTarget) return;
       if (!cfg.publishable_key || !window.Stripe) {
-        setMessage(root, 'Stripe is not configured.', 'error');
+        setMessage(root, __('Stripe is not configured.', 'paywallproject'), 'error');
         if (submit) submit.disabled = true;
         return;
       }
@@ -297,7 +301,7 @@
 
     function completePurchase(result) {
       form.hidden = true;
-      setStage('Gift purchased.');
+      setStage(__('Gift purchased.', 'paywallproject'));
       renderGiftSuccess(root, result || {});
     }
 
@@ -354,16 +358,16 @@
         const data = formData(form);
 
         if (amountCents > 0 && !cardComplete) {
-          throw new Error('Please enter your card details.');
+          throw new Error(__('Please enter your card details.', 'paywallproject'));
         }
 
         if (submit) submit.disabled = true;
-        setStage('Processing payment.');
-        setMessage(root, 'Processing payment...', '');
+        setStage(__('Processing payment.', 'paywallproject'));
+        setMessage(root, __('Processing payment...', 'paywallproject'), '');
 
         if (amountCents > 0) {
           if (!stripe || !card) {
-            throw new Error('Stripe is not configured.');
+            throw new Error(__('Stripe is not configured.', 'paywallproject'));
           }
 
           const buyerName = ((data.purchaser_first_name || '') + ' ' + (data.purchaser_last_name || '')).trim();
@@ -379,7 +383,7 @@
           });
 
           if (paymentMethod.error) {
-            throw new Error(paymentMethod.error.message || 'Card was declined.');
+            throw new Error(paymentMethod.error.message || __('Card was declined.', 'paywallproject'));
           }
 
           data.payment_method = paymentMethod.paymentMethod.id;
@@ -395,15 +399,16 @@
         }
 
         if (!intent.client_secret) {
-          throw new Error('Payment did not complete.');
+          throw new Error(__('Payment did not complete.', 'paywallproject'));
         }
 
         const result = await stripe.confirmCardPayment(intent.client_secret);
-        if (result.error) throw new Error(result.error.message || 'Payment failed.');
+        if (result.error) throw new Error(result.error.message || __('Payment failed.', 'paywallproject'));
 
         const pi = result.paymentIntent || {};
         if (pi.status !== 'succeeded') {
-          setMessage(root, 'Payment status: ' + (pi.status || 'pending') + '.', 'info');
+          /* translators: %s: Stripe payment status, such as processing */
+          setMessage(root, sprintf(__('Payment status: %s.', 'paywallproject'), pi.status || 'pending'), 'info');
           return;
         }
         const finalized = await postJSON('/public/gifts/finalize-payment', {
@@ -413,7 +418,7 @@
         });
         completePurchase(finalized);
       } catch (error) {
-        setStage('Ready when your gift details are complete.');
+        setStage(__('Ready when your gift details are complete.', 'paywallproject'));
         setMessage(root, error.message, 'error');
       } finally {
         if (submit) submit.disabled = false;
@@ -431,7 +436,7 @@
       if (submit) submit.disabled = true;
       try {
         const result = await postJSON('/public/gifts/redeem', formData(form));
-        setMessage(root, 'Gift activated. Redirecting...', 'success');
+        setMessage(root, __('Gift activated. Redirecting...', 'paywallproject'), 'success');
         window.location.href = result.redirect_url || cfg.account_url || '/';
       } catch (error) {
         setMessage(root, error.message, 'error');

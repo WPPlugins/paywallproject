@@ -79,7 +79,7 @@ final class EmailService {
 				'when' => __( 'For one-time (non-renewing) plans only: the set number of days before or after a subscriber’s access ends. Once per subscriber.', 'paywallproject' ),
 			),
 			'renewal_reminder'            => array(
-				'who'  => __( 'Readers on a one-time (non-renewing) plan. Renewing plans never get it.', 'paywallproject' ),
+				'who'  => __( 'Readers on a one-time (non-renewing) plan, and readers marked to re-subscribe after an import, until they subscribe. Other readers on renewing plans never get it.', 'paywallproject' ),
 				'when' => __( 'Before their access ends, once at each number of days you set below.', 'paywallproject' ),
 			),
 			'double_opt_in'               => array(
@@ -152,6 +152,38 @@ final class EmailService {
 			'who'  => '',
 			'when' => '',
 		);
+	}
+
+	/**
+	 * A template's name in the site language, for the email editor.
+	 * TEMPLATES keeps the English names as stable labels.
+	 *
+	 * @param string $key Template key from TEMPLATES.
+	 */
+	public static function template_label( string $key ): string {
+		$labels = array(
+			'new_subscriber'              => __( 'New subscriber welcome', 'paywallproject' ),
+			'admin_new_subscriber'        => __( 'Admin: new subscriber', 'paywallproject' ),
+			'admin_payment_succeeded'     => __( 'Admin: payment succeeded', 'paywallproject' ),
+			'admin_subscription_canceled' => __( 'Admin: subscription canceled', 'paywallproject' ),
+			'admin_subscription_expired'  => __( 'Admin: subscription expired', 'paywallproject' ),
+			'renewal_reminder'            => __( 'Renewal reminder', 'paywallproject' ),
+			'double_opt_in'               => __( 'Double opt-in confirmation', 'paywallproject' ),
+			'otp_code'                    => __( 'Email verification code', 'paywallproject' ),
+			'checkout_resume'             => __( 'Finish checkout sign-in link', 'paywallproject' ),
+			'abandoned_checkout'          => __( 'Abandoned checkout reminder', 'paywallproject' ),
+			'abandoned_checkout_second'   => __( 'Abandoned checkout reminder (second)', 'paywallproject' ),
+			'gift_subscription'           => __( 'Gift subscription delivery', 'paywallproject' ),
+			'gift_recipient'              => __( 'Gift recipient redemption', 'paywallproject' ),
+			'gift_purchaser'              => __( 'Gift purchaser receipt', 'paywallproject' ),
+			'admin_gift_subscription'     => __( 'Admin: gift subscription', 'paywallproject' ),
+			'article_gift'                => __( 'Gift article link', 'paywallproject' ),
+			'payment_failed'              => __( 'Payment failed', 'paywallproject' ),
+			'cancellation'                => __( 'Cancellation confirmation', 'paywallproject' ),
+			'group_invitation'            => __( 'Group account invitation', 'paywallproject' ),
+			'group_removal'               => __( 'Group account removal', 'paywallproject' ),
+		);
+		return $labels[ $key ] ?? (string) ( self::TEMPLATES[ $key ] ?? $key );
 	}
 
 	public const OPTION_TEMPLATES = 'ppaccess_email_templates';
@@ -541,15 +573,17 @@ final class EmailService {
 	 * @return array
 	 */
 	public function defaults(): array {
+		// Defaults only: a template saved on the Emails screen replaces these.
+		// Translators must keep each {placeholder} exactly as it is.
 		return array(
 			'new_subscriber'              => array(
-				'subject' => 'Welcome to {site_name}',
-				'body'    => "Hi {user_email},\n\nThanks for subscribing to {level_name}. Your subscription is active.",
+				'subject' => __( 'Welcome to {site_name}', 'paywallproject' ),
+				'body'    => __( "Hi {user_email},\n\nThanks for subscribing to {level_name}. Your subscription is active.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'admin_new_subscriber'        => array(
-				'subject' => 'New subscriber: {user_email}',
-				'body'    => "A new subscriber just signed up.\n\nEmail: {user_email}\nLevel: {level_name}\nShipping address: {shipping_address}",
+				'subject' => __( 'New subscriber: {user_email}', 'paywallproject' ),
+				'body'    => __( "A new subscriber just signed up.\n\nEmail: {user_email}\nLevel: {level_name}\nShipping address: {shipping_address}", 'paywallproject' ),
 				'enabled' => true,
 				// Level ids this notice is sent for. Empty means every level —
 				// the only safe default, since a stored list can't know about
@@ -557,95 +591,95 @@ final class EmailService {
 				'levels'  => array(),
 			),
 			'admin_payment_succeeded'     => array(
-				'subject' => 'Payment received: {amount} from {user_email}',
-				'body'    => "A payment was successfully processed.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nAmount: {amount}\nDate: {payment_date}\nReference: {transaction_ref}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}",
+				'subject' => __( 'Payment received: {amount} from {user_email}', 'paywallproject' ),
+				'body'    => __( "A payment was successfully processed.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nAmount: {amount}\nDate: {payment_date}\nReference: {transaction_ref}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'admin_subscription_canceled' => array(
-				'subject' => 'Subscription canceled: {user_email}',
-				'body'    => "A subscription was canceled.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}",
+				'subject' => __( 'Subscription canceled: {user_email}', 'paywallproject' ),
+				'body'    => __( "A subscription was canceled.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'admin_subscription_expired'  => array(
-				'subject'            => 'Subscription expired: {user_email}',
-				'body'               => "A subscription has expired.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nExpired: {expires_date}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}",
+				'subject'            => __( 'Subscription expired: {user_email}', 'paywallproject' ),
+				'body'               => __( "A subscription has expired.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nExpired: {expires_date}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
 				'enabled'            => true,
 				'schedule_direction' => 'after',
 				'schedule_days'      => 0,
 			),
 			'renewal_reminder'            => array(
-				'subject' => 'Your {level_name} subscription expires {expires_date}',
-				'body'    => "Hi {first_name},\n\nThanks for being a member of {site_name}. Your {level_name} subscription is set to expire on {expires_date}.\n\nThis plan doesn't renew automatically, so you'll need to renew to keep your access:\n{manage_url}\n\nAlready renewed? You can safely ignore this email.\n\nThank you for your support,\n{site_name}",
+				'subject' => __( 'Your {level_name} subscription expires {expires_date}', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nThanks for being a member of {site_name}. Your {level_name} subscription is set to expire on {expires_date}.\n\nThis plan doesn't renew automatically, so you'll need to renew to keep your access:\n{manage_url}\n\nAlready renewed? You can safely ignore this email.\n\nThank you for your support,\n{site_name}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'double_opt_in'               => array(
-				'subject' => 'Confirm your email',
-				'body'    => 'Confirm your email to activate your account: {confirm_link}',
+				'subject' => __( 'Confirm your email', 'paywallproject' ),
+				'body'    => __( 'Confirm your email to activate your account: {confirm_link}', 'paywallproject' ),
 				'enabled' => true,
 			),
 			'otp_code'                    => array(
-				'subject' => 'Your verification code for {site_name}',
-				'body'    => "Your verification code for {site_name} is:\n\n{otp_code}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.",
+				'subject' => __( 'Your verification code for {site_name}', 'paywallproject' ),
+				'body'    => __( "Your verification code for {site_name} is:\n\n{otp_code}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'checkout_resume'             => array(
-				'subject' => 'Sign in to finish subscribing to {site_name}',
-				'body'    => "Hi,\n\nUse this link to sign in and finish subscribing to {level_name}:\n\n<a href=\"{resume_link}\">Sign in and finish subscribing</a>\n\nThe link works once and expires in {link_expires}. If you didn't ask for it, you can ignore this email.",
+				'subject' => __( 'Sign in to finish subscribing to {site_name}', 'paywallproject' ),
+				'body'    => __( "Hi,\n\nUse this link to sign in and finish subscribing to {level_name}:\n\n<a href=\"{resume_link}\">Sign in and finish subscribing</a>\n\nThe link works once and expires in {link_expires}. If you didn't ask for it, you can ignore this email.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'abandoned_checkout'          => array(
-				'subject' => 'Still thinking about {level_name}?',
-				'body'    => "Hi {first_name},\n\nYou started subscribing to {site_name} but didn't finish. Your {level_name} plan ({level_price}) is one click away:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThe link takes you back to checkout. It works for 7 days.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>",
+				'subject' => __( 'Still thinking about {level_name}?', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nYou started subscribing to {site_name} but didn't finish. Your {level_name} plan ({level_price}) is one click away:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThe link takes you back to checkout. It works for 7 days.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'abandoned_checkout_second'   => array(
-				'subject' => 'Your {level_name} subscription is waiting',
-				'body'    => "Hi {first_name},\n\nLocal reporting depends on readers like you. Your {level_name} subscription ({level_price}) is still waiting for you:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThis is the last reminder we'll send about it.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>",
+				'subject' => __( 'Your {level_name} subscription is waiting', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nLocal reporting depends on readers like you. Your {level_name} subscription ({level_price}) is still waiting for you:\n\n<a href=\"{resume_link}\">Finish subscribing</a>\n\n{coupon_line}\n\nThis is the last reminder we'll send about it.\n\nThanks for reading,\n{site_name}\n\n<small>You're getting this because you started a checkout at {site_name}. <a href=\"{unsubscribe_link}\">Unsubscribe from these reminders</a>.<br>{business_address}</small>", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'gift_subscription'           => array(
-				'subject' => 'You have a gift subscription',
-				'body'    => '{sender_name} has gifted you a {level_name} subscription. Redeem here: {redeem_link}',
+				'subject' => __( 'You have a gift subscription', 'paywallproject' ),
+				'body'    => __( '{sender_name} has gifted you a {level_name} subscription. Redeem here: {redeem_link}', 'paywallproject' ),
 				'enabled' => true,
 			),
 			'gift_recipient'              => array(
-				'subject' => '{sender_name} sent you a gift subscription',
-				'body'    => "Hi {recipient_name},\n\n{sender_name} sent you a {level_name} subscription for {site_name}.\n\nRedeem it here: {redeem_link}\n\nRedemption code: {redeem_code}\n\n{gift_message}",
+				'subject' => __( '{sender_name} sent you a gift subscription', 'paywallproject' ),
+				'body'    => __( "Hi {recipient_name},\n\n{sender_name} sent you a {level_name} subscription for {site_name}.\n\nRedeem it here: {redeem_link}\n\nRedemption code: {redeem_code}\n\n{gift_message}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'gift_purchaser'              => array(
-				'subject' => 'Your gift subscription receipt',
-				'body'    => "Hi {sender_name},\n\nYour {level_name} gift for {recipient_name} has been processed.\n\nRecipient: {recipient_email}\nDelivery: {delivery_date}\nTotal: {amount}\n\nGift code: {redeem_code}\nRedemption link: {redeem_link}",
+				'subject' => __( 'Your gift subscription receipt', 'paywallproject' ),
+				'body'    => __( "Hi {sender_name},\n\nYour {level_name} gift for {recipient_name} has been processed.\n\nRecipient: {recipient_email}\nDelivery: {delivery_date}\nTotal: {amount}\n\nGift code: {redeem_code}\nRedemption link: {redeem_link}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'admin_gift_subscription'     => array(
-				'subject' => 'New gift subscription purchase',
-				'body'    => "A gift subscription was purchased.\n\nBuyer: {sender_name} <{sender_email}>\nRecipient: {recipient_name} <{recipient_email}>\nLevel: {level_name}\nAmount: {amount}\nDelivery: {delivery_date}\nGift ID: {gift_id}\nGift code: {redeem_code}",
+				'subject' => __( 'New gift subscription purchase', 'paywallproject' ),
+				'body'    => __( "A gift subscription was purchased.\n\nBuyer: {sender_name} <{sender_email}>\nRecipient: {recipient_name} <{recipient_email}>\nLevel: {level_name}\nAmount: {amount}\nDelivery: {delivery_date}\nGift ID: {gift_id}\nGift code: {redeem_code}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'article_gift'                => array(
-				'subject' => '{sender_name} shared an article with you',
-				'body'    => "{sender_name} used one of their {site_name} gift articles to share this with you:\n\n{article_title}\n\nRead it here: {gift_link}\n\nThis link is good for one read and expires {expires_date}.",
+				'subject' => __( '{sender_name} shared an article with you', 'paywallproject' ),
+				'body'    => __( "{sender_name} used one of their {site_name} gift articles to share this with you:\n\n{article_title}\n\nRead it here: {gift_link}\n\nThis link is good for one read and expires {expires_date}.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'payment_failed'              => array(
-				'subject' => 'Payment failed',
-				'body'    => 'We were not able to process your latest payment. Please update your card.',
+				'subject' => __( 'Payment failed', 'paywallproject' ),
+				'body'    => __( 'We were not able to process your latest payment. Please update your card.', 'paywallproject' ),
 				'enabled' => true,
 			),
 			'cancellation'                => array(
-				'subject' => 'Your subscription was canceled',
-				'body'    => 'Your subscription has been canceled. You can re-subscribe any time.',
+				'subject' => __( 'Your subscription was canceled', 'paywallproject' ),
+				'body'    => __( 'Your subscription has been canceled. You can re-subscribe any time.', 'paywallproject' ),
 				'enabled' => true,
 			),
 			'group_invitation'            => array(
-				'subject' => "You've been invited to join {group_name} on {site_name}",
-				'body'    => "Hi {first_name},\n\nYou've been invited to join the group \"{group_name}\" on {site_name}.\n\nAccept your invitation here: {invite_url}\n\nIf you did not expect this invitation, you can safely ignore this email.",
+				'subject' => __( "You've been invited to join {group_name} on {site_name}", 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nYou've been invited to join the group \"{group_name}\" on {site_name}.\n\nAccept your invitation here: {invite_url}\n\nIf you did not expect this invitation, you can safely ignore this email.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'group_removal'               => array(
-				'subject' => "You've been removed from {group_name} on {site_name}",
-				'body'    => "Hi {first_name},\n\nYou have been removed from the group \"{group_name}\" on {site_name}.\n\nIf you have questions, please contact the site administrator.",
+				'subject' => __( "You've been removed from {group_name} on {site_name}", 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nYou have been removed from the group \"{group_name}\" on {site_name}.\n\nIf you have questions, please contact the site administrator.", 'paywallproject' ),
 				'enabled' => true,
 			),
 		);

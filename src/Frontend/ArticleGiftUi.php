@@ -11,6 +11,8 @@ namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
+use PaywallProjectAccess\Support\HookArgs;
+use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
 use WP_Post;
 
@@ -24,6 +26,16 @@ use WP_Post;
  * @package PaywallProjectAccess\Frontend
  */
 final class ArticleGiftUi {
+
+	/** Settings that hold the plugin's own page ids, where no share control belongs. */
+	public const PLUGIN_PAGE_SETTINGS = array(
+		'page_for_account',
+		'page_for_subscribe',
+		'page_for_login',
+		'page_for_terms',
+		'page_for_gift_subscriptions',
+		'page_for_gift_redemptions',
+	);
 
 	/**
 	 * Posts already decorated in this request, so the control is never printed
@@ -72,10 +84,11 @@ final class ArticleGiftUi {
 	/**
 	 * Prepend the gift control to a single post's content.
 	 *
-	 * @param string $content Post content.
+	 * @param mixed $content Post content (core passes a string).
 	 * @return string Content, with the control prepended when applicable.
 	 */
-	public function prepend_to_content( string $content ): string {
+	public function prepend_to_content( mixed $content ): string {
+		$content = HookArgs::string( $content );
 		if ( ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
 			return $content;
 		}
@@ -123,10 +136,11 @@ final class ArticleGiftUi {
 		wp_enqueue_script(
 			'ppaccess-article-gifts',
 			PPACCESS_PLUGIN_URL . 'assets/frontend/js/article-gifts.js',
-			array( 'ppaccess-frontend' ),
+			array( 'wp-i18n', 'ppaccess-frontend' ),
 			PPACCESS_VERSION,
 			true
 		);
+		ScriptTranslations::attach( 'ppaccess-article-gifts' );
 	}
 
 	/**
@@ -181,15 +195,7 @@ final class ArticleGiftUi {
 	 * @return bool
 	 */
 	private function is_plugin_page( int $post_id ): bool {
-		$pages = array(
-			'page_for_account',
-			'page_for_subscribe',
-			'page_for_login',
-			'page_for_terms',
-			'page_for_gift_subscriptions',
-			'page_for_gift_redemptions',
-		);
-		foreach ( $pages as $setting ) {
+		foreach ( self::PLUGIN_PAGE_SETTINGS as $setting ) {
 			if ( $post_id === (int) $this->settings->get( $setting, 0 ) ) {
 				return true;
 			}

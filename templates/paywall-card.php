@@ -62,7 +62,7 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 						<p class="ppaccess-paywall-plan-price">
 							<strong><?php echo esc_html( $format_price( (float) $plan['price'], (string) $plan['currency'] ) ); ?></strong>
 							<?php if ( $plan['recurring'] ) : ?>
-								<span class="ppaccess-paywall-plan-interval">/ <?php echo esc_html( (string) $plan['interval'] ); ?></span>
+								<span class="ppaccess-paywall-plan-interval">/ <?php echo esc_html( (string) ( $plan['interval_label'] ?? $plan['interval'] ) ); ?></span>
 							<?php endif; ?>
 						</p>
 						<?php

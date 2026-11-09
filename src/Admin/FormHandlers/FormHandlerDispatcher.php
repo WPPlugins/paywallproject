@@ -26,6 +26,9 @@ final class FormHandlerDispatcher {
 		CreateSubscriberHandler::class,
 		ImportSubscribersHandler::class,
 		ExportSubscribersHandler::class,
+		SaveExportTemplateHandler::class,
+		DeleteExportTemplateHandler::class,
+		RunExportTemplateHandler::class,
 		ExportArticleGiftsHandler::class,
 		ExportWarmLeadsHandler::class,
 		ExportReadingHistoryHandler::class,
@@ -41,6 +44,7 @@ final class FormHandlerDispatcher {
 		MigrationImportHandler::class,
 		SaveWebhookHandler::class,
 		ResendGiftEmailHandler::class,
+		RevokeStaffShareHandler::class,
 		ClearEventLogHandler::class,
 		SaveCustomFieldHandler::class,
 		ResetPaywallHandler::class,
@@ -85,11 +89,6 @@ final class FormHandlerDispatcher {
 		}
 
 		// AJAX handlers (not admin-post.php based).
-		if ( ! $this->container->has( MigrationBatchHandler::class ) ) {
-			$this->container->factory( MigrationBatchHandler::class, static fn( Container $c ) => new MigrationBatchHandler( $c ) );
-		}
-		$this->container->get( MigrationBatchHandler::class )->register();
-
 		if ( ! $this->container->has( StripeStatusBatchHandler::class ) ) {
 			$this->container->factory( StripeStatusBatchHandler::class, static fn( Container $c ) => new StripeStatusBatchHandler( $c ) );
 		}
@@ -99,6 +98,11 @@ final class FormHandlerDispatcher {
 			$this->container->factory( SubscriberSearchHandler::class, static fn( Container $c ) => new SubscriberSearchHandler( $c ) );
 		}
 		$this->container->get( SubscriberSearchHandler::class )->register();
+
+		if ( ! $this->container->has( ImportWizardHandler::class ) ) {
+			$this->container->factory( ImportWizardHandler::class, static fn( Container $c ) => new ImportWizardHandler( $c ) );
+		}
+		$this->container->get( ImportWizardHandler::class )->register();
 
 		if ( ! $this->container->has( LevelPresetsHandler::class ) ) {
 			$this->container->factory( LevelPresetsHandler::class, static fn( Container $c ) => new LevelPresetsHandler( $c ) );

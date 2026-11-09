@@ -29,6 +29,15 @@ final class ArticleGiftRepository {
 	/** Sender or an admin invalidated the link before it was opened. */
 	public const STATUS_REVOKED = 'revoked';
 
+	/** A subscriber's gift: one link, one reader, counted against their quota. */
+	public const KIND_SUBSCRIBER = 'subscriber';
+
+	/** A staff share link: many readers, no quota, up to max_opens. */
+	public const KIND_STAFF = 'staff';
+
+	/** Stored expiry for a staff link that never expires. */
+	public const NEVER_EXPIRES = '9999-12-31 23:59:59';
+
 	/**
 	 * Get the database table name.
 	 *
@@ -47,9 +56,11 @@ final class ArticleGiftRepository {
 	 * @param string $token           Opaque link token.
 	 * @param string $recipient_email Optional recipient address.
 	 * @param string $expires_at      GMT expiry datetime (Y-m-d H:i:s).
+	 * @param string $kind            KIND_SUBSCRIBER or KIND_STAFF.
+	 * @param int    $max_opens       Staff links: readers allowed, 0 for no limit.
 	 * @return int Inserted row id, or 0 on failure.
 	 */
-	public function create( int $sender_user_id, int $post_id, string $token, string $recipient_email, string $expires_at ): int {
+	public function create( int $sender_user_id, int $post_id, string $token, string $recipient_email, string $expires_at, string $kind = self::KIND_SUBSCRIBER, int $max_opens = 0 ): int {
 		global $wpdb;
 		$ok = $wpdb->insert(
 			$this->table(),
@@ -59,11 +70,112 @@ final class ArticleGiftRepository {
 				'token'           => $token,
 				'recipient_email' => $recipient_email,
 				'status'          => self::STATUS_ACTIVE,
+				'kind'            => self::KIND_STAFF === $kind ? self::KIND_STAFF : self::KIND_SUBSCRIBER,
+				'max_opens'       => max( 0, $max_opens ),
+				'opens'           => 0,
 				'expires_at'      => $expires_at,
 				'created_at'      => current_time( 'mysql', true ),
 			)
 		);
 		return $ok ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Count one more reader on a staff link.
+	 *
+	 * One guarded UPDATE, so two readers opening the last free slot at once
+	 * cannot both get in: the second one matches no row.
+	 *
+	 * @param int $id Gift id.
+	 * @return bool True when this call took a slot.
+	 */
+	public function add_staff_open( int $id ): bool {
+		global $wpdb;
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET opens = opens + 1, redeemed_at = COALESCE( redeemed_at, %s )
+				WHERE id = %d AND kind = %s AND status = %s AND ( max_opens = 0 OR opens < max_opens )',
+				$this->table(),
+				current_time( 'mysql', true ),
+				$id,
+				self::KIND_STAFF,
+				self::STATUS_ACTIVE
+			)
+		);
+		return is_int( $updated ) && $updated > 0;
+	}
+
+	/**
+	 * Revoke a staff link, whoever created it.
+	 *
+	 * @param int $id Gift id.
+	 * @return bool True when a row was revoked.
+	 */
+	public function revoke_staff( int $id ): bool {
+		global $wpdb;
+		$updated = $wpdb->update(
+			$this->table(),
+			array( 'status' => self::STATUS_REVOKED ),
+			array(
+				'id'     => $id,
+				'kind'   => self::KIND_STAFF,
+				'status' => self::STATUS_ACTIVE,
+			)
+		);
+		return is_int( $updated ) && $updated > 0;
+	}
+
+	/**
+	 * Staff links, newest first, with the creator's name.
+	 *
+	 * @param int $limit Maximum rows.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function staff_links( int $limit = 100 ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT g.*, u.display_name AS creator_name, u.user_email AS creator_email
+				FROM %i g
+				LEFT JOIN %i u ON u.ID = g.sender_user_id
+				WHERE g.kind = %s
+				ORDER BY g.created_at DESC, g.id DESC
+				LIMIT %d',
+				$this->table(),
+				$wpdb->users,
+				self::KIND_STAFF,
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Staff link activity for a period, as a cohort of links created in it.
+	 *
+	 * @param string $from_gmt Inclusive start (Y-m-d H:i:s, GMT).
+	 * @param string $to_gmt   Inclusive end (Y-m-d H:i:s, GMT).
+	 * @return array{created:int,opens:int}
+	 */
+	public function staff_stats_between( string $from_gmt, string $to_gmt ): array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT COUNT(*) AS created, COALESCE( SUM( opens ), 0 ) AS opens
+				FROM %i
+				WHERE kind = %s AND created_at BETWEEN %s AND %s',
+				$this->table(),
+				self::KIND_STAFF,
+				$from_gmt,
+				$to_gmt
+			),
+			ARRAY_A
+		);
+		return array(
+			'created' => (int) ( $row['created'] ?? 0 ),
+			'opens'   => (int) ( $row['opens'] ?? 0 ),
+		);
 	}
 
 	/**
@@ -115,6 +227,7 @@ final class ArticleGiftRepository {
 			),
 			array(
 				'id'     => $id,
+				'kind'   => self::KIND_SUBSCRIBER,
 				'status' => self::STATUS_ACTIVE,
 			)
 		);
@@ -139,6 +252,7 @@ final class ArticleGiftRepository {
 			array(
 				'id'             => $id,
 				'sender_user_id' => $sender_user_id,
+				'kind'           => self::KIND_SUBSCRIBER,
 				'status'         => self::STATUS_ACTIVE,
 			)
 		);
@@ -150,6 +264,7 @@ final class ArticleGiftRepository {
 	 *
 	 * Revoked gifts still count: the quota limits how many links a subscriber
 	 * mints per month, otherwise create/revoke in a loop is an unlimited supply.
+	 * Staff links never count.
 	 *
 	 * @param int    $sender_user_id Owner user id.
 	 * @param string $since_gmt      Inclusive lower bound (Y-m-d H:i:s, GMT).
@@ -159,9 +274,10 @@ final class ArticleGiftRepository {
 		global $wpdb;
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				'SELECT COUNT(*) FROM %i WHERE sender_user_id = %d AND created_at >= %s',
+				'SELECT COUNT(*) FROM %i WHERE sender_user_id = %d AND kind = %s AND created_at >= %s',
 				$this->table(),
 				$sender_user_id,
+				self::KIND_SUBSCRIBER,
 				$since_gmt
 			)
 		);
@@ -192,9 +308,9 @@ final class ArticleGiftRepository {
 					COUNT( DISTINCT sender_user_id ) AS senders,
 					COUNT( DISTINCT post_id ) AS posts
 				FROM %i
-				WHERE created_at BETWEEN %s AND %s
+				WHERE kind = %s AND created_at BETWEEN %s AND %s
 				  AND sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')',
-				...array_merge( array( self::STATUS_REVOKED, $this->table(), $from_gmt, $to_gmt ), $exclude )
+				...array_merge( array( self::STATUS_REVOKED, $this->table(), self::KIND_SUBSCRIBER, $from_gmt, $to_gmt ), $exclude )
 			),
 			ARRAY_A
 		);
@@ -226,12 +342,12 @@ final class ArticleGiftRepository {
 					COUNT(*) AS sent,
 					SUM( CASE WHEN redeemed_at IS NOT NULL THEN 1 ELSE 0 END ) AS opened
 				FROM %i
-				WHERE created_at BETWEEN %s AND %s
+				WHERE kind = %s AND created_at BETWEEN %s AND %s
 				  AND sender_user_id NOT IN (' . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
 				GROUP BY post_id
 				ORDER BY sent DESC, opened DESC, post_id ASC
 				LIMIT %d',
-				...array_merge( array( $this->table(), $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
+				...array_merge( array( $this->table(), self::KIND_SUBSCRIBER, $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
 			),
 			ARRAY_A
 		);
@@ -260,9 +376,10 @@ final class ArticleGiftRepository {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT * FROM %i WHERE sender_user_id = %d AND created_at >= %s ORDER BY created_at DESC, id DESC LIMIT %d',
+				'SELECT * FROM %i WHERE sender_user_id = %d AND kind = %s AND created_at >= %s ORDER BY created_at DESC, id DESC LIMIT %d',
 				$this->table(),
 				$sender_user_id,
+				self::KIND_SUBSCRIBER,
 				$since_gmt,
 				max( 1, $limit )
 			),
@@ -299,12 +416,12 @@ final class ArticleGiftRepository {
 					COUNT( DISTINCT g.post_id ) AS posts
 				FROM %i g
 				INNER JOIN %i u ON u.ID = g.sender_user_id
-				WHERE g.created_at BETWEEN %s AND %s
+				WHERE g.kind = %s AND g.created_at BETWEEN %s AND %s
 				  AND g.sender_user_id NOT IN (" . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')
 				GROUP BY g.sender_user_id, u.user_email
 				ORDER BY sent DESC, opened DESC, g.sender_user_id ASC
 				LIMIT %d',
-				...array_merge( array( $this->table(), $wpdb->users, $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
+				...array_merge( array( $this->table(), $wpdb->users, self::KIND_SUBSCRIBER, $from_gmt, $to_gmt ), $exclude, array( max( 1, $limit ) ) )
 			),
 			ARRAY_A
 		);
@@ -338,11 +455,12 @@ final class ArticleGiftRepository {
 					g.redeemed_at
 				FROM %i g
 				LEFT JOIN %i u ON u.ID = g.sender_user_id
-				WHERE g.created_at BETWEEN %s AND %s
+				WHERE g.kind = %s AND g.created_at BETWEEN %s AND %s
 				ORDER BY g.created_at DESC, g.id DESC
 				LIMIT %d',
 				$this->table(),
 				$wpdb->users,
+				self::KIND_SUBSCRIBER,
 				$from_gmt,
 				$to_gmt,
 				max( 1, $limit )

@@ -375,6 +375,19 @@ final class SettingsDescriptors {
 					'default'  => '',
 					'sanitize' => 'hex_or_empty',
 				),
+				// Off by default: a Print button is a visible change to every
+				// article, so a site switches it on rather than finding it there.
+				'print_button_enabled'              => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				// Extra selectors to hide when printing, for theme parts the
+				// built-in list cannot know about. Unsafe selectors are dropped
+				// when the stylesheet is built (ArticlePrint::selectors()).
+				'print_hide_selectors'              => array(
+					'default'  => '',
+					'sanitize' => 'textarea',
+				),
 			),
 			'checkout'           => array(
 				'stripe_checkout_mode'   => array(
@@ -696,31 +709,34 @@ final class SettingsDescriptors {
 				),
 			),
 			'advanced'           => array(
-				'debug_logging'                  => array(
+				'debug_logging'            => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'event_log_retention_days'       => array(
+				'event_log_retention_days' => array(
 					'default'  => 90,
 					'sanitize' => 'int',
 					'min'      => 1,
 				),
-				'bot_bypass_enabled'             => array(
+				'bot_bypass_enabled'       => array(
 					'default'  => 1,
 					'sanitize' => 'bool',
 				),
-				'bot_bypass_reverse_dns'         => array(
+				'bot_bypass_reverse_dns'   => array(
 					'default'  => 1,
 					'sanitize' => 'bool',
 				),
 				// Off by default: the link it hands out carries full paywalled
 				// content, so a site opts into distributing that rather than
 				// finding it already running after an update.
-				'rss_feed_enabled'               => array(
+				'rss_feed_enabled'         => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'leaky_paywall_migrator_enabled' => array(
+				// Off by default. A staff link opens a paywalled article for
+				// anyone who has it, so a site chooses to let editors hand
+				// those out. Links already sent keep working when it is off.
+				'staff_share_enabled'      => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
@@ -728,7 +744,7 @@ final class SettingsDescriptors {
 				// Stripe, and the repair alongside it writes expiry dates, so a
 				// site turns it on to do a job rather than finding it sitting on
 				// the Tools page waiting to be clicked.
-				'stripe_reconcile_enabled'       => array(
+				'stripe_reconcile_enabled' => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
@@ -736,7 +752,7 @@ final class SettingsDescriptors {
 				// is a different kind of data from the rest of the plugin's
 				// counters, so it is switched on deliberately rather than
 				// arriving with an update.
-				'reading_history_enabled'        => array(
+				'reading_history_enabled'  => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),

@@ -107,6 +107,8 @@ final class AnalyticsPage extends BasePage {
 		$show_gifts   = $gift_stats['sent'] > 0 || $gift_service->any_level_offers_gifts();
 		$top_gifted   = $show_gifts ? $stats->top_gifted_content( $from, $to, 20 ) : array();
 		$gift_senders = $show_gifts ? $stats->top_gift_senders( $from, $to, 20 ) : array();
+		// Staff share links are counted on their own, never as subscriber gifts.
+		$staff_shares = $stats->staff_shares( $from, $to );
 
 		// Brought over from the Dashboard, which shows the same things on a fixed
 		// 30-day window. Here they follow the selected range. The last two are not
@@ -183,6 +185,21 @@ final class AnalyticsPage extends BasePage {
 							esc_html__( '%1$s opened · %2$s', 'paywallproject' ),
 							esc_html( number_format_i18n( (int) $gift_stats['opened'] ) ),
 							esc_html( sprintf( '%.0f%%', (float) $gift_stats['open_rate'] * 100 ) )
+						);
+						?>
+					</div>
+				</div>
+			<?php endif; ?>
+			<?php if ( $staff_shares['created'] > 0 ) : ?>
+				<div class="ppaccess-kpi-card" data-ppaccess-kpi="staff-shares">
+					<div class="label"><?php esc_html_e( 'Staff share links', 'paywallproject' ); ?></div>
+					<div class="value"><?php echo esc_html( number_format_i18n( (int) $staff_shares['created'] ) ); ?></div>
+					<div class="delta">
+						<?php
+						printf(
+							/* translators: %s: times readers opened staff share links */
+							esc_html__( '%s reader opens', 'paywallproject' ),
+							esc_html( number_format_i18n( (int) $staff_shares['opens'] ) )
 						);
 						?>
 					</div>

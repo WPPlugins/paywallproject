@@ -2,6 +2,13 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.0.1 =
+* Security: Hardened the 3-D Secure checkout finalization.
+* Security: Hardened how REST requests from logged-in members are authenticated.
+* Security: Removed the endpoint that revealed whether an email address has an account, and finishing a free signup now requires the verified one-time code.
+* Security: Every public route, admin form and database query is now checked, sanitized, prepared and escaped, following the WordPress.org plugin review.
+* Fix: The Newsletter Glue "Sync all subscribers" button in Tools no longer crashes.
+
 = 4.0.0 =
 * Breaking: The `PPACCESS_MANAGED_INSTALL` constant and the `ppaccess_managed_install` and `ppaccess_offer_own_stripe_keys` filters were removed. Payments now go through Connect with Stripe only. Sites already charging with stored keys keep working.
 * Feature: AI Shield — a new Settings → AI Shield tab, off by default, adds robots.txt rules that turn away AI training crawlers and AI search fetchers while Google, Bing and other search engines keep indexing. Pick the bots one by one, and copy a ready-made Cloudflare WAF rule for pages a CDN cache serves before WordPress sees them. The tab warns when a physical robots.txt file or an SEO plugin's rules still let a blocked crawler in.

@@ -237,12 +237,34 @@
 			if (slideupEl) { slideupEl.style.top = currentTop + 'px'; }
 		}
 
-		// Drive sheet position from wheel events (body scroll is locked).
-		window.addEventListener('wheel', function (e) {
-			setTop(currentTop - e.deltaY);
-		}, { passive: true });
+		// The page is locked, so a scroll gesture first raises the sheet to the
+		// top of the window, then scrolls the sheet's own content (it has
+		// overflow-y:auto). Scrolling back up does the reverse: the content
+		// returns to its top, then the sheet slides back down.
+		function insideSheet(target) {
+			return !!(slideupEl && target && target.nodeType === 1 && slideupEl.contains(target));
+		}
+		// delta > 0: the reader scrolls down. Returns true when the sheet moved,
+		// so the caller stops the browser from also scrolling its content.
+		function moveSheet(delta, target) {
+			if (!slideupEl || !delta) { return false; }
+			if (delta > 0 && currentTop > 0) {
+				setTop(currentTop - delta);
+				return true;
+			}
+			if (delta < 0 && currentTop < startTop && !(insideSheet(target) && slideupEl.scrollTop > 0)) {
+				setTop(currentTop - delta);
+				return true;
+			}
+			return false;
+		}
 
-		// Touch support.
+		window.addEventListener('wheel', function (e) {
+			if (e.ctrlKey) { return; } // pinch zoom
+			var delta = e.deltaMode === 1 ? e.deltaY * 16 : (e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY);
+			if (moveSheet(delta, e.target) && e.cancelable) { e.preventDefault(); }
+		}, { passive: false });
+
 		var touchStartY = null;
 		window.addEventListener('touchstart', function (e) {
 			touchStartY = e.touches[0].clientY;
@@ -251,8 +273,9 @@
 			if (touchStartY === null) { return; }
 			var delta = touchStartY - e.touches[0].clientY;
 			touchStartY = e.touches[0].clientY;
-			setTop(currentTop - delta);
-		}, { passive: true });
+			if (moveSheet(delta, e.target) && e.cancelable) { e.preventDefault(); }
+		}, { passive: false });
+		window.addEventListener('touchend', function () { touchStartY = null; }, { passive: true });
 	}
 
 	function showModalPaywall(containers, paywallHtml) {
@@ -393,6 +416,7 @@
 						} else {
 							showInlinePaywall(containers, paywallContent);
 						}
+					if (data.gift_notice) { showGiftNotice(data.gift_notice); }
 					dispatch('ppaccess:paywall_shown', { postId: postId, layout: layout, response: data });
 					return;
 				}
@@ -410,6 +434,18 @@
 				// On error, reveal so we never silently hide content.
 				reveal(getContainers());
 			});
+	}
+
+	// A gift or staff link that no longer works: tell the reader why the
+	// paywall is there, at the top of the paywall card.
+	function showGiftNotice(text) {
+		var card = document.querySelector('.ppaccess-paywall-card');
+		if (!card) { return; }
+		var note = document.createElement('p');
+		note.className = 'ppaccess-gift-notice';
+		note.setAttribute('role', 'status');
+		note.textContent = text;
+		card.insertBefore(note, card.firstChild);
 	}
 
 	function setNagLocCookie(postId) {

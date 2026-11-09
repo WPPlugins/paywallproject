@@ -29,6 +29,10 @@ use WP_Post;
  * still works until the link expires. Anyone else handed the same URL gets the
  * normal paywall.
  *
+ * A staff share link is the exception: it admits every new browser until it
+ * expires, is revoked, or reaches its max_opens. Each browser it admits gets a
+ * signed claim cookie, so a reload never counts as a second open.
+ *
  * @package PaywallProjectAccess\ArticleGifts
  */
 final class ArticleGiftRedeemer {
@@ -38,6 +42,23 @@ final class ArticleGiftRedeemer {
 
 	/** Cookie name prefix; the post id is appended so lookups stay single-row. */
 	private const COOKIE_PREFIX = 'ppaccess_gift_p';
+
+	/** Longest a claim cookie lives for a link that never expires. */
+	private const MAX_COOKIE_SECONDS = 365 * DAY_IN_SECONDS;
+
+	/** Why the last token this request saw let nobody in: '' or a FAIL_* value. */
+	public const FAIL_INVALID = 'invalid';
+	public const FAIL_REVOKED = 'revoked';
+	public const FAIL_EXPIRED = 'expired';
+	public const FAIL_USED    = 'used';
+	public const FAIL_LIMIT   = 'limit';
+
+	/**
+	 * Why grants_access() last turned a token away, for the paywall notice.
+	 *
+	 * @var string
+	 */
+	private string $failure = '';
 
 	/**
 	 * Constructor.
@@ -55,10 +76,15 @@ final class ArticleGiftRedeemer {
 	 * @return bool True when a gift grants access.
 	 */
 	public function grants_access( WP_Post $post, string $token ): bool {
-		$post_id = (int) $post->ID;
+		$post_id       = (int) $post->ID;
+		$this->failure = '';
 
 		if ( '' !== $token ) {
 			$gift = $this->gifts->find_by_token( $token );
+			if ( null !== $gift && $this->is_staff( $gift ) ) {
+				return $this->grant_staff( $gift, $post_id );
+			}
+			$this->failure = $this->failure_for( $gift, $post_id );
 			if ( $this->gift_is_usable( $gift, $post_id ) ) {
 				if ( ArticleGiftRepository::STATUS_REDEEMED === (string) $gift['status'] ) {
 					// Already spent — only the browser that claimed it reads on.
@@ -75,7 +101,121 @@ final class ArticleGiftRedeemer {
 		// reader may still hold a claim cookie of their own for this article, so
 		// returning to it (or being handed a stranger's dead link) never costs
 		// them the gift they legitimately opened.
-		return $this->cookie_grants( $post_id );
+		if ( $this->cookie_grants( $post_id ) ) {
+			$this->failure = '';
+			return true;
+		}
+		if ( '' !== $token && '' === $this->failure ) {
+			$this->failure = self::FAIL_USED;
+		}
+		return false;
+	}
+
+	/**
+	 * Why the last token passed to grants_access() let nobody in.
+	 *
+	 * @return string '' when access was granted or no token was given, else a FAIL_* value.
+	 */
+	public function failure(): string {
+		return $this->failure;
+	}
+
+	/**
+	 * The reader-facing line for a failure reason.
+	 *
+	 * @param string $failure A FAIL_* value.
+	 * @return string Message, or '' for an unknown reason.
+	 */
+	public static function failure_message( string $failure ): string {
+		switch ( $failure ) {
+			case self::FAIL_REVOKED:
+				return __( 'This free link has been turned off, so the article is locked again.', 'paywallproject' );
+			case self::FAIL_EXPIRED:
+				return __( 'This free link has expired, so the article is locked again.', 'paywallproject' );
+			case self::FAIL_USED:
+				return __( 'This gift link has already been opened by someone else.', 'paywallproject' );
+			case self::FAIL_LIMIT:
+				return __( 'This free link has been opened as many times as it allows.', 'paywallproject' );
+			case self::FAIL_INVALID:
+				return __( 'This free link is not valid for this article.', 'paywallproject' );
+		}
+		return '';
+	}
+
+	/**
+	 * Let a browser in through a staff share link, counting it once.
+	 *
+	 * @param array<string,mixed> $gift    Staff link row.
+	 * @param int                 $post_id Post being requested.
+	 * @return bool
+	 */
+	private function grant_staff( array $gift, int $post_id ): bool {
+		$failure = $this->failure_for( $gift, $post_id );
+		// A browser this link (or another gift) already let in reads on without
+		// using up another open, even after the link itself stops working.
+		if ( $this->cookie_grants( $post_id ) ) {
+			return true;
+		}
+		if ( '' === $failure ) {
+			if ( $this->gifts->add_staff_open( (int) $gift['id'] ) ) {
+				$nonce = wp_generate_password( 24, false );
+				$this->set_claim_cookie( $post_id, (int) $gift['id'], $nonce . '.' . self::staff_mac( (int) $gift['id'], $nonce ), $this->expires_timestamp( $gift ) );
+
+				/**
+				 * Fires when a staff share link lets a new reader in.
+				 *
+				 * @param int   $post_id Shared post id.
+				 * @param array $gift    Staff link row as it was before this open.
+				 */
+				do_action( 'ppaccess_staff_share_opened', $post_id, $gift );
+				return true;
+			}
+			$failure = self::FAIL_LIMIT;
+		}
+		$this->failure = $failure;
+		return false;
+	}
+
+	/**
+	 * Why a gift row cannot let anyone in to this post right now.
+	 *
+	 * @param array<string,mixed>|null $gift    Gift row.
+	 * @param int                      $post_id Post being requested.
+	 * @return string '' when it can, else a FAIL_* value.
+	 */
+	private function failure_for( ?array $gift, int $post_id ): string {
+		if ( null === $gift || (int) ( $gift['post_id'] ?? 0 ) !== $post_id ) {
+			return self::FAIL_INVALID;
+		}
+		if ( ArticleGiftRepository::STATUS_REVOKED === (string) ( $gift['status'] ?? '' ) ) {
+			return self::FAIL_REVOKED;
+		}
+		if ( $this->is_expired( $gift ) ) {
+			return self::FAIL_EXPIRED;
+		}
+		return '';
+	}
+
+	/**
+	 * Whether a gift row is a staff share link.
+	 *
+	 * @param array<string,mixed> $gift Gift row.
+	 * @return bool
+	 */
+	private function is_staff( array $gift ): bool {
+		return ArticleGiftRepository::KIND_STAFF === (string) ( $gift['kind'] ?? '' );
+	}
+
+	/**
+	 * Signature binding a staff claim cookie to its link. Staff links admit
+	 * many browsers, so there is no single claim_hash to compare against.
+	 *
+	 * @param int    $gift_id Gift id.
+	 * @param string $nonce   Random per-browser value.
+	 * @return string Hex digest.
+	 */
+	private static function staff_mac( int $gift_id, string $nonce ): string {
+		return hash_hmac( 'sha256', 'ppaccess_staff_share|' . $gift_id . '|' . $nonce, wp_salt( 'auth' ) );
 	}
 
 	/**
@@ -112,16 +252,7 @@ final class ArticleGiftRedeemer {
 	 * @return bool
 	 */
 	private function gift_is_usable( ?array $gift, int $post_id ): bool {
-		if ( null === $gift ) {
-			return false;
-		}
-		if ( (int) ( $gift['post_id'] ?? 0 ) !== $post_id ) {
-			return false;
-		}
-		if ( ArticleGiftRepository::STATUS_REVOKED === (string) ( $gift['status'] ?? '' ) ) {
-			return false;
-		}
-		return ! $this->is_expired( $gift );
+		return '' === $this->failure_for( $gift, $post_id );
 	}
 
 	/**
@@ -183,6 +314,11 @@ final class ArticleGiftRedeemer {
 		$claim = $this->cookie_claim( (int) ( $gift['post_id'] ?? 0 ) );
 		if ( null === $claim || $claim['gift_id'] !== (int) $gift['id'] ) {
 			return false;
+		}
+		if ( $this->is_staff( $gift ) ) {
+			$parts = explode( '.', $claim['secret'], 2 );
+			return 2 === count( $parts ) && '' !== $parts[0]
+				&& hash_equals( self::staff_mac( (int) $gift['id'], $parts[0] ), $parts[1] );
 		}
 		$stored = (string) ( $gift['claim_hash'] ?? '' );
 		return '' !== $stored && hash_equals( $stored, self::hash_secret( $claim['secret'] ) );
@@ -255,7 +391,7 @@ final class ArticleGiftRedeemer {
 			$name,
 			$value,
 			array(
-				'expires'  => $expires > time() ? $expires : time() + DAY_IN_SECONDS,
+				'expires'  => $expires > time() ? min( $expires, time() + self::MAX_COOKIE_SECONDS ) : time() + DAY_IN_SECONDS,
 				'path'     => '/',
 				'secure'   => is_ssl(),
 				'httponly' => true,

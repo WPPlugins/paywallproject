@@ -215,15 +215,20 @@ final class RestrictionsResolveController extends RestController {
 		}
 		$content = $engine->paywall_card_html( $post, $decision );
 
-		return new WP_REST_Response(
-			array(
-				'show_paywall'    => true,
-				'reason'          => $decision['reason'],
-				'layout'          => 'modal' === $layout ? 'modal' : 'inline',
-				'paywall_content' => $content,
-				'viewed_content'  => empty( $viewed_content ) ? (object) array() : $viewed_content,
-			),
-			200
+		$response = array(
+			'show_paywall'    => true,
+			'reason'          => $decision['reason'],
+			'layout'          => 'modal' === $layout ? 'modal' : 'inline',
+			'paywall_content' => $content,
+			'viewed_content'  => empty( $viewed_content ) ? (object) array() : $viewed_content,
 		);
+		// The reader followed a gift or staff link that no longer works. Say so
+		// above the paywall, instead of leaving them to wonder why it is there.
+		$gift_notice = ArticleGiftRedeemer::failure_message( $gifts->failure() );
+		if ( '' !== $gift_notice ) {
+			$response['gift_notice'] = $gift_notice;
+		}
+
+		return new WP_REST_Response( $response, 200 );
 	}
 }

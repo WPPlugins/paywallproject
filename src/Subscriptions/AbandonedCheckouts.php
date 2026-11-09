@@ -16,6 +16,7 @@ use PaywallProjectAccess\Emails\EmailUnsubscribes;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Support\Cron;
 use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Logger;
 use PaywallProjectAccess\Support\Settings;
 use RuntimeException;
@@ -265,10 +266,12 @@ final class AbandonedCheckouts {
 	/**
 	 * Register the personal-data eraser.
 	 *
-	 * @param array<string,mixed> $erasers Registered erasers.
+	 * @param mixed $erasers Registered erasers (core passes an array).
 	 * @return array<string,mixed>
 	 */
-	public function register_eraser( array $erasers ): array {
+	public function register_eraser( mixed $erasers ): array {
+		$erasers = is_array( $erasers ) ? $erasers : array();
+
 		$erasers['ppaccess-abandoned-checkouts'] = array(
 			'eraser_friendly_name' => __( 'Unfinished checkouts', 'paywallproject' ),
 			'callback'             => function ( string $email ): array {
@@ -531,10 +534,14 @@ final class AbandonedCheckouts {
 	/**
 	 * Close the reader's open records when their email changes.
 	 *
-	 * @param int $user_id Reader.
+	 * @param mixed $user_id Reader (core passes an int).
 	 * @return void
 	 */
-	public function on_profile_update( int $user_id ): void {
+	public function on_profile_update( mixed $user_id ): void {
+		$user_id = HookArgs::id( $user_id );
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		$current = $this->current_email_hash( $user_id );
 		if ( '' !== $current ) {
 			$this->records->close_stale( $user_id, $current, current_time( 'mysql', true ) );
@@ -544,10 +551,14 @@ final class AbandonedCheckouts {
 	/**
 	 * Close a deleted reader's open records.
 	 *
-	 * @param int $user_id Reader.
+	 * @param mixed $user_id Reader (core passes an int).
 	 * @return void
 	 */
-	public function on_user_deleted( int $user_id ): void {
+	public function on_user_deleted( mixed $user_id ): void {
+		$user_id = HookArgs::id( $user_id );
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		$this->records->close_stale( $user_id, '', current_time( 'mysql', true ) );
 	}
 
@@ -1046,7 +1057,7 @@ final class AbandonedCheckouts {
 	private function deliver( int $step, string $to, Level $level, string $coupon_code, string $resume_link, string $first_name, string $unsubscribe, string $address, ?int $user_id, array $headers ): bool {
 		$price = $this->currency->format( (float) $level->price, $level->currency );
 		if ( $level->recurring ) {
-			$price .= ' / ' . $level->interval;
+			$price .= ' / ' . \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval );
 		}
 		$coupon_line = '';
 		if ( '' !== $coupon_code ) {

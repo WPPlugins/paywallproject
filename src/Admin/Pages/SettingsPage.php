@@ -97,7 +97,7 @@ final class SettingsPage extends BasePage {
 				admin_url( 'admin.php' )
 			);
 			$class = $key === $tab ? 'is-active' : '';
-			printf( '<a class="%1$s" href="%2$s">%3$s</a>', esc_attr( $class ), esc_url( $url ), esc_html( $label ) );
+			printf( '<a class="%1$s" href="%2$s">%3$s</a>', esc_attr( $class ), esc_url( $url ), esc_html( \PaywallProjectAccess\Admin\AdminPageText::translate( $label ) ) );
 		}
 		echo '</div>';
 
@@ -1549,18 +1549,18 @@ final class SettingsPage extends BasePage {
 				<label><input type="checkbox" name="rss_feed_enabled" value="1" <?php checked( (int) $settings->get( 'rss_feed_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Let active subscribers add a personal, full-content RSS feed link from My Account.', 'paywallproject' ); ?></label>
 			</div>
 		</div>
-		<div class="ppaccess-form-row">
-			<label><?php esc_html_e( 'Leaky Paywall migrator', 'paywallproject' ); ?></label>
+		<div class="ppaccess-form-row" id="ppaccess-staff-share-setting">
+			<label><?php esc_html_e( 'Staff share links', 'paywallproject' ); ?></label>
 			<div>
-				<label><input type="checkbox" name="leaky_paywall_migrator_enabled" value="1" <?php checked( (int) $settings->get( 'leaky_paywall_migrator_enabled' ), 1 ); ?>> <?php esc_html_e( 'Show the Leaky Paywall importer on the Tools page.', 'paywallproject' ); ?></label>
-				<p class="description"><?php esc_html_e( 'Off by default. Enable this only while migrating from Leaky Paywall.', 'paywallproject' ); ?></p>
+				<label><input type="checkbox" id="staff_share_enabled" name="staff_share_enabled" value="1" <?php checked( (int) $settings->get( 'staff_share_enabled' ), 1 ); ?>> <?php esc_html_e( 'Let editors create free links to paywalled articles.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. When on, staff who can edit posts get a “Share free link” box in the post editor and a “Share free link” action in the post list. Anyone with a link can read that one article. Turning this off stops new links. Links already sent keep working until they expire or you revoke them under Gifts → Staff share links.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
 		<div class="ppaccess-form-row">
 			<label><?php esc_html_e( 'Stripe reconciliation', 'paywallproject' ); ?></label>
 			<div>
 				<label><input type="checkbox" name="stripe_reconcile_enabled" value="1" <?php checked( (int) $settings->get( 'stripe_reconcile_enabled' ), 1 ); ?>> <?php esc_html_e( 'Show the Stripe reconciliation report on the Tools page.', 'paywallproject' ); ?></label>
-				<p class="description"><?php esc_html_e( 'Off by default. The report compares every live Stripe subscription against this site and changes nothing; the repair beside it writes expiry dates. Enable it while checking or fixing a drift, then switch it back off.', 'paywallproject' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Off by default. Covers both Stripe reconcile tools: the payments report (changes nothing) with its expiry-date repair, and the canceled-subscriptions scan with Mark canceled and undo. Enable it while checking or fixing a drift, then switch it back off.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
 		<div class="ppaccess-form-row">

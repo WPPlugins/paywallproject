@@ -58,6 +58,18 @@ final class DashboardStats {
 	}
 
 	/**
+	 * Staff share link activity for a date range: links created in it, and how
+	 * many readers those links let in.
+	 *
+	 * @param string $from Start date (Y-m-d).
+	 * @param string $to   End date (Y-m-d).
+	 * @return array{created:int,opens:int}
+	 */
+	public function staff_shares( string $from, string $to ): array {
+		return $this->article_gifts->staff_stats_between( $from . ' 00:00:00', $to . ' 23:59:59' );
+	}
+
+	/**
 	 * Gift-article activity over a trailing window, for the dashboard snapshot.
 	 *
 	 * @param int $days Days to look back.

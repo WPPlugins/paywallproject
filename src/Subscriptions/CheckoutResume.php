@@ -14,6 +14,7 @@ namespace PaywallProjectAccess\Subscriptions;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Rest\RestController;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\RateBucket;
 use PaywallProjectAccess\Support\Request;
 
@@ -211,11 +212,15 @@ final class CheckoutResume {
 	/**
 	 * Revoke an account's links when its email or password changes.
 	 *
-	 * @param int      $user_id  WordPress user ID.
+	 * @param mixed    $user_id  WordPress user ID (core passes an int).
 	 * @param \WP_User $old_user The account before the update.
 	 * @return void
 	 */
-	public function revoke_on_profile_change( int $user_id, $old_user ): void {
+	public function revoke_on_profile_change( mixed $user_id, $old_user = null ): void {
+		$user_id = HookArgs::id( $user_id );
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		$user  = get_user_by( 'id', $user_id );
 		$email = self::current_email( $user_id );
 		if ( ! $user || null === $email || ! is_object( $old_user ) ) {
@@ -230,12 +235,15 @@ final class CheckoutResume {
 	/**
 	 * Revoke an account's links when its password is set directly.
 	 *
-	 * @param string $password New password (unused).
-	 * @param int    $user_id  WordPress user ID.
+	 * @param mixed $password New password (unused).
+	 * @param mixed $user_id  WordPress user ID (core passes an int).
 	 * @return void
 	 */
-	public function revoke_on_password_set( string $password, int $user_id ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- wp_set_password action signature.
-		$this->revoke( $user_id );
+	public function revoke_on_password_set( mixed $password, mixed $user_id = 0 ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- wp_set_password action signature.
+		$user_id = HookArgs::id( $user_id );
+		if ( $user_id > 0 ) {
+			$this->revoke( $user_id );
+		}
 	}
 
 	/**

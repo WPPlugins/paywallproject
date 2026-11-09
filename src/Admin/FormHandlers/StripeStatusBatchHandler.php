@@ -14,6 +14,7 @@ use PaywallProjectAccess\Subscriptions\StripeStatusReconciler;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditUnavailableException;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\Settings;
 
 /**
  * Scan, apply and undo in small batches, so no single request runs long on a
@@ -108,7 +109,12 @@ final class StripeStatusBatchHandler {
 	}
 
 	/**
-	 * Check capability and nonce, or end the request.
+	 * Check capability, nonce and the Settings switch, or end the request.
+	 *
+	 * The Tools page hides this tool while Settings → Advanced → "Stripe
+	 * reconciliation" is off, but these actions answer any admin with a
+	 * nonce, and apply and undo write statuses, so the switch is enforced
+	 * here as well.
 	 *
 	 * @return void
 	 */
@@ -117,6 +123,11 @@ final class StripeStatusBatchHandler {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'paywallproject' ) ), 403 );
 		}
 		check_ajax_referer( self::NONCE );
+		/** @var Settings $settings */
+		$settings = $this->container->get( Settings::class );
+		if ( ! $settings->get( 'stripe_reconcile_enabled' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Stripe reconciliation is disabled. Enable it under Settings → Advanced.', 'paywallproject' ) ), 403 );
+		}
 	}
 
 	/**

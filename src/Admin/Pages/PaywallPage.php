@@ -131,6 +131,8 @@ final class PaywallPage extends BasePage {
 		$cg_u_subhead = (string) $settings->get( 'comment_gate_upgrade_subhead', '' );
 		$cg_u_cta     = (string) $settings->get( 'comment_gate_upgrade_cta_label', '' );
 		$cg_u_url     = (string) $settings->get( 'comment_gate_upgrade_cta_url', '' );
+		$print_button = (int) $settings->get( 'print_button_enabled', 0 );
+		$print_hide   = (string) $settings->get( 'print_hide_selectors', '' );
 
 		// Preview placeholders for subscribe-only.
 		$preview_sub_heading = '' !== $sub_heading ? $sub_heading : __( "You've reached premium local news content", 'paywallproject' );
@@ -445,6 +447,20 @@ final class PaywallPage extends BasePage {
 							<div class="ppaccess-form-row">
 								<label for="comment_gate_upgrade_cta_url"><?php esc_html_e( 'Button URL', 'paywallproject' ); ?></label>
 								<div><input type="url" id="comment_gate_upgrade_cta_url" name="comment_gate_upgrade_cta_url" class="large-text" value="<?php echo esc_attr( $cg_u_url ); ?>" placeholder="<?php esc_attr_e( 'Defaults to your subscribe page', 'paywallproject' ); ?>"></div>
+							</div>
+						<?php $this->close_section(); ?>
+
+					<?php $this->open_section( 9, __( 'Printing', 'paywallproject' ), __( 'Articles always print cleanly: headline, byline, date, featured image and story, with the article link, site name and print date at the bottom. A locked article prints only the teaser and a line asking the reader to subscribe.', 'paywallproject' ) ); ?>
+							<div class="ppaccess-form-row">
+								<label><?php esc_html_e( 'Print button', 'paywallproject' ); ?></label>
+								<div><label><input type="checkbox" name="print_button_enabled" value="1" <?php checked( $print_button, 1 ); ?>> <?php esc_html_e( 'Show a Print button at the top of each article.', 'paywallproject' ); ?></label></div>
+							</div>
+							<div class="ppaccess-form-row">
+								<label for="print_hide_selectors"><?php esc_html_e( 'Also hide when printing', 'paywallproject' ); ?></label>
+								<div>
+									<textarea id="print_hide_selectors" name="print_hide_selectors" class="large-text code" rows="2" placeholder=".my-theme-banner, #newsletter-box"><?php echo esc_textarea( $print_hide ); ?></textarea>
+									<p class="description"><?php esc_html_e( 'Optional. CSS selectors for theme parts that still show up on paper, separated by commas. Headers, menus, sidebars, footers, ads, comments and share buttons are already hidden.', 'paywallproject' ); ?></p>
+								</div>
 							</div>
 						<?php $this->close_section(); ?>
 

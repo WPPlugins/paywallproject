@@ -9,6 +9,9 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\Pages;
 
+use PaywallProjectAccess\Admin\AdminPageRegistry;
+use PaywallProjectAccess\ArticleGifts\StaffShareService;
+use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Subscriptions\Gifts;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
@@ -39,7 +42,7 @@ final class GiftsPage extends BasePage {
 	 *
 	 * @var string
 	 */
-	protected string $intro = 'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails.';
+	protected string $intro = 'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails. Staff share links are on their own tab.';
 
 	/**
 	 * Renders the page content.
@@ -48,11 +51,17 @@ final class GiftsPage extends BasePage {
 	 */
 	protected function render_content(): void {
 		$this->maybe_render_settings_notice();
-		/** @var Gifts $gifts */
-		$gifts = $this->container->get( Gifts::class );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display parameters (view, filter, paging); no state change.
+		$view   = isset( $_GET['view'] ) && 'staff' === sanitize_key( wp_unslash( (string) $_GET['view'] ) ) ? 'staff' : 'subscriptions';
 		$status = isset( $_GET['ppaccess_gift_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ppaccess_gift_status'] ) ) : '';
 		// phpcs:enable
+		$this->render_views( $view );
+		if ( 'staff' === $view ) {
+			$this->render_staff_links();
+			return;
+		}
+		/** @var Gifts $gifts */
+		$gifts = $this->container->get( Gifts::class );
 		if ( '' !== $status && ! in_array( $status, Gifts::statuses(), true ) ) {
 			$status = '';
 		}
@@ -130,6 +139,140 @@ final class GiftsPage extends BasePage {
 					<?php endif; ?>
 				</tbody>
 			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Links between gift subscriptions and staff share links.
+	 *
+	 * @param string $view Current view.
+	 * @return void
+	 */
+	private function render_views( string $view ): void {
+		$views = array(
+			'subscriptions' => array( __( 'Gift subscriptions', 'paywallproject' ), admin_url( 'admin.php?page=' . $this->slug ) ),
+			'staff'         => array( __( 'Staff share links', 'paywallproject' ), admin_url( 'admin.php?page=' . $this->slug . '&view=staff' ) ),
+		);
+		echo '<ul class="subsubsub" style="float:none;margin:0 0 12px">';
+		$last = array_key_last( $views );
+		foreach ( $views as $key => $item ) {
+			printf(
+				'<li><a href="%1$s"%2$s>%3$s</a>%4$s</li>',
+				esc_url( $item[1] ),
+				$key === $view ? ' class="current" aria-current="page"' : '',
+				esc_html( $item[0] ),
+				$key === $last ? '' : ' |'
+			);
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * The staff share links table.
+	 *
+	 * @return void
+	 */
+	private function render_staff_links(): void {
+		/** @var StaffShareService $service */
+		$service = $this->container->get( StaffShareService::class );
+		$rows    = $service->links( 200 );
+		$enabled = StaffShareService::enabled();
+		$states  = array(
+			'active'  => __( 'Active', 'paywallproject' ),
+			'expired' => __( 'Expired', 'paywallproject' ),
+			'revoked' => __( 'Revoked', 'paywallproject' ),
+			'limit'   => __( 'Max opens reached', 'paywallproject' ),
+		);
+		if ( ! $enabled ) {
+			$this->render_staff_share_off_note( ! empty( $rows ) );
+			if ( empty( $rows ) ) {
+				return;
+			}
+		}
+		?>
+		<p class="description" style="margin:0 0 12px"><?php esc_html_e( 'Free links that staff created with “Share free link” in the post editor or the post list. Anyone with a link can read that one article without an account. They do not use subscriber gifts and are not counted as gifts in reports.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-card ppaccess-staff-links-wrap" style="padding:0;overflow:auto">
+			<table class="widefat striped ppaccess-staff-links" data-ppaccess-staff-links>
+				<thead>
+					<tr>
+						<th style="width:34%"><?php esc_html_e( 'Article', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Type', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Creator', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Created', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Expires', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Opens', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'paywallproject' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'paywallproject' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $rows ) ) : ?>
+						<tr class="no-items"><td colspan="8"><?php esc_html_e( 'No staff share links yet. Staff can create one with “Share free link” in the editor of any paywalled article, or from its row in the post list.', 'paywallproject' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $rows as $row ) : ?>
+							<tr data-ppaccess-staff-link="<?php echo esc_attr( (string) $row['id'] ); ?>">
+								<td data-colname="<?php esc_attr_e( 'Article', 'paywallproject' ); ?>">
+									<?php $title = get_the_title( (int) $row['post_id'] ); ?>
+									<strong><a href="<?php echo esc_url( (string) get_permalink( (int) $row['post_id'] ) ); ?>"><?php echo esc_html( '' !== $title ? $title : '#' . (int) $row['post_id'] ); ?></a></strong>
+									<input type="text" class="code ppaccess-staff-link-url" size="10" readonly value="<?php echo esc_attr( (string) $row['url'] ); ?>" aria-label="<?php esc_attr_e( 'Share link', 'paywallproject' ); ?>" onfocus="this.select()">
+								</td>
+								<td data-colname="<?php esc_attr_e( 'Type', 'paywallproject' ); ?>"><span class="ppaccess-status-badge ppaccess-status-staff" style="white-space:nowrap"><?php esc_html_e( 'Staff link', 'paywallproject' ); ?></span></td>
+								<td data-colname="<?php esc_attr_e( 'Creator', 'paywallproject' ); ?>"><?php echo esc_html( '' !== (string) $row['creator_name'] ? (string) $row['creator_name'] : __( '(deleted user)', 'paywallproject' ) ); ?></td>
+								<td data-colname="<?php esc_attr_e( 'Created', 'paywallproject' ); ?>"><?php echo esc_html( $row['created_at'] > 0 ? wp_date( 'Y-m-d H:i', (int) $row['created_at'] ) : '' ); ?></td>
+								<td data-colname="<?php esc_attr_e( 'Expires', 'paywallproject' ); ?>"><?php echo esc_html( $row['expires_at'] > 0 ? wp_date( 'Y-m-d H:i', (int) $row['expires_at'] ) : __( 'Never', 'paywallproject' ) ); ?></td>
+								<td data-colname="<?php esc_attr_e( 'Opens', 'paywallproject' ); ?>">
+									<?php
+									echo esc_html(
+										$row['max_opens'] > 0
+											/* translators: 1: times opened, 2: max opens allowed */
+											? sprintf( __( '%1$s of %2$s', 'paywallproject' ), number_format_i18n( (int) $row['opens'] ), number_format_i18n( (int) $row['max_opens'] ) )
+											: number_format_i18n( (int) $row['opens'] )
+									);
+									?>
+								</td>
+								<td data-colname="<?php esc_attr_e( 'Status', 'paywallproject' ); ?>"><span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( 'active' === $row['state'] ? 'active' : 'expired' ); ?>"><?php echo esc_html( $states[ $row['state'] ] ?? (string) $row['state'] ); ?></span></td>
+								<td data-colname="<?php esc_attr_e( 'Actions', 'paywallproject' ); ?>">
+									<?php if ( $row['can_revoke'] ) : ?>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0">
+											<input type="hidden" name="action" value="ppaccess_revoke_staff_share">
+											<input type="hidden" name="gift_id" value="<?php echo esc_attr( (string) $row['id'] ); ?>">
+											<?php wp_nonce_field( 'ppaccess_revoke_staff_share' ); ?>
+											<button type="submit" class="button button-small" data-ppaccess-staff-revoke><?php esc_html_e( 'Revoke', 'paywallproject' ); ?></button>
+										</form>
+									<?php else : ?>
+										<span class="description">—</span>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Note shown on the staff links tab while the setting is off.
+	 *
+	 * @param bool $has_links Whether links were issued before it was turned off.
+	 * @return void
+	 */
+	private function render_staff_share_off_note( bool $has_links ): void {
+		$url = admin_url( 'admin.php?page=' . AdminPageRegistry::ROOT_SLUG . '-settings&tab=advanced#ppaccess-staff-share-setting' );
+		?>
+		<div class="ppaccess-card" data-ppaccess-staff-share-off style="margin:0 0 16px">
+			<p style="margin:0 0 6px"><strong><?php esc_html_e( 'Staff share links are turned off.', 'paywallproject' ); ?></strong></p>
+			<p style="margin:0 0 10px"><?php esc_html_e( 'Turn them on to let editors create free links to paywalled articles from the post editor and the post list.', 'paywallproject' ); ?></p>
+			<?php if ( $has_links ) : ?>
+				<p class="description" style="margin:0 0 10px"><?php esc_html_e( 'Links created before it was turned off still work until they expire. You can revoke them below.', 'paywallproject' ); ?></p>
+			<?php endif; ?>
+			<?php if ( current_user_can( Capabilities::MANAGE ) ) : ?>
+				<a class="button button-primary" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Turn on in Settings → Advanced', 'paywallproject' ); ?></a>
+			<?php else : ?>
+				<p class="description" style="margin:0"><?php esc_html_e( 'An administrator can turn them on in PaywallProject → Settings → Advanced.', 'paywallproject' ); ?></p>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

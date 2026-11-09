@@ -16,6 +16,7 @@ use PaywallProjectAccess\Admin\Pages\SubscriberDetailPage;
 use PaywallProjectAccess\Admin\Pages\TransactionDetailPage;
 use PaywallProjectAccess\Container;
 use PaywallProjectAccess\Support\Capabilities;
+use PaywallProjectAccess\Support\HookArgs;
 
 /**
  * Registers the plugin's WordPress admin menu and enqueues page assets.
@@ -57,10 +58,13 @@ final class AdminMenu {
 	 * Support staff have no PaywallProject screens, so they connect an MCP
 	 * client from their own profile.
 	 *
-	 * @param \WP_User $user Profile being shown.
+	 * @param mixed $user Profile being shown (core passes a WP_User).
 	 * @return void
 	 */
-	public function render_profile_mcp( \WP_User $user ): void {
+	public function render_profile_mcp( mixed $user ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		( new McpSettingsPanel( $this->container ) )->render_profile_section( $user );
 	}
 
@@ -280,10 +284,11 @@ final class AdminMenu {
 	/**
 	 * Enqueues styles and scripts for this plugin's admin pages.
 	 *
-	 * @param string $hook Current admin page hook suffix.
+	 * @param mixed $hook Current admin page hook suffix (core passes a string).
 	 * @return void
 	 */
-	public function enqueue_assets( string $hook ): void {
+	public function enqueue_assets( mixed $hook = '' ): void {
+		$hook = HookArgs::string( $hook );
 		// Always enqueue menu icon CSS on admin pages.
 		wp_add_inline_style(
 			'wp-admin',
@@ -393,9 +398,34 @@ final class AdminMenu {
 			wp_enqueue_script(
 				'ppaccess-admin-charts',
 				PPACCESS_PLUGIN_URL . 'assets/admin/js/admin-charts.js',
+				array( 'wp-i18n' ),
+				PPACCESS_VERSION,
+				true
+			);
+			\PaywallProjectAccess\Support\ScriptTranslations::attach( 'ppaccess-admin-charts' );
+		}
+
+		if ( self::SLUG . '-tools' === $page && \PaywallProjectAccess\Admin\Pages\ImportWizardPanel::requested() ) {
+			wp_enqueue_style(
+				'ppaccess-admin-import',
+				PPACCESS_PLUGIN_URL . 'assets/admin/css/admin-import.css',
+				array( 'ppaccess-admin-shell' ),
+				PPACCESS_VERSION
+			);
+			wp_enqueue_script(
+				'ppaccess-admin-import',
+				PPACCESS_PLUGIN_URL . 'assets/admin/js/admin-import.js',
 				array(),
 				PPACCESS_VERSION,
 				true
+			);
+			wp_localize_script(
+				'ppaccess-admin-import',
+				'ppaccessImport',
+				\PaywallProjectAccess\Admin\Pages\ImportWizardPanel::script_config(
+					$this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->all(),
+					$this->container->get( \PaywallProjectAccess\Migration\Sources\ImportSources::class )->catalog( get_current_user_id() )
+				)
 			);
 		}
 

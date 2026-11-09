@@ -16,6 +16,7 @@ use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Rss\SubscriberFeed;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
+use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -165,7 +166,15 @@ final class AccountShortcode {
 		// (which creates a Stripe trial); surfacing "Trialing" would confuse the
 		// subscriber, so the badge and label mirror an active subscription.
 		$display_status   = ( Subscriber::STATUS_TRIALING === $status ) ? Subscriber::STATUS_ACTIVE : $status;
-		$status_label     = ucwords( str_replace( '_', ' ', $display_status ) );
+		$status_labels    = array(
+			Subscriber::STATUS_ACTIVE         => _x( 'Active', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PENDING_CANCEL => _x( 'Pending cancel', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PAST_DUE       => _x( 'Past due', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_CANCELED       => _x( 'Canceled', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_EXPIRED        => _x( 'Expired', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PENDING        => _x( 'Pending confirmation', 'account page plan status', 'paywallproject' ),
+		);
+		$status_label     = $status_labels[ $display_status ] ?? ucwords( str_replace( '_', ' ', $display_status ) );
 		$expires_statuses = array( Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_CANCELED, Subscriber::STATUS_EXPIRED );
 		$expires_val      = $subscriber->expires_at();
 		$show_expiry      = $expires_val > 0 || ! in_array( $status, array( Subscriber::STATUS_EXPIRED, Subscriber::STATUS_CANCELED ), true );
@@ -793,10 +802,11 @@ final class AccountShortcode {
 		wp_enqueue_script(
 			'ppaccess-article-gifts',
 			PPACCESS_PLUGIN_URL . 'assets/frontend/js/article-gifts.js',
-			array( 'ppaccess-frontend' ),
+			array( 'wp-i18n', 'ppaccess-frontend' ),
 			PPACCESS_VERSION,
 			true
 		);
+		ScriptTranslations::attach( 'ppaccess-article-gifts' );
 
 		$status_labels = array(
 			'active'   => __( 'Not opened yet', 'paywallproject' ),

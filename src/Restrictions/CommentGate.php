@@ -99,11 +99,11 @@ final class CommentGate {
 	 * Args a theme passes to comment_form() still win over these defaults, so
 	 * a theme's own reply title can remain above the gate message.
 	 *
-	 * @param array<string,mixed> $defaults comment_form() defaults.
-	 * @return array<string,mixed>
+	 * @param mixed $defaults comment_form() defaults (core passes an array).
+	 * @return mixed
 	 */
-	public function filter_form_defaults( array $defaults ): array {
-		if ( $this->viewer_can_comment() ) {
+	public function filter_form_defaults( mixed $defaults ): mixed {
+		if ( ! is_array( $defaults ) || $this->viewer_can_comment() ) {
 			return $defaults;
 		}
 		$defaults['title_reply']          = '';
@@ -120,10 +120,10 @@ final class CommentGate {
 	/**
 	 * Remove every comment form field for a disallowed viewer.
 	 *
-	 * @param array<string,string> $fields Field markup keyed by field name.
-	 * @return array<string,string>
+	 * @param mixed $fields Field markup keyed by field name (core passes an array).
+	 * @return mixed
 	 */
-	public function filter_form_fields( array $fields ): array {
+	public function filter_form_fields( mixed $fields ): mixed {
 		return $this->viewer_can_comment() ? $fields : array();
 	}
 
@@ -166,10 +166,10 @@ final class CommentGate {
 	/**
 	 * Server-side guard: block a disallowed comment submission.
 	 *
-	 * @param array<string,mixed> $commentdata Comment data.
-	 * @return array<string,mixed>
+	 * @param mixed $commentdata Comment data (core passes an array).
+	 * @return mixed
 	 */
-	public function enforce_submission( array $commentdata ): array {
+	public function enforce_submission( mixed $commentdata ): mixed {
 		if ( $this->user_can_comment() ) {
 			return $commentdata;
 		}

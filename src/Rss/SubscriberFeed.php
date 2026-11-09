@@ -101,12 +101,12 @@ final class SubscriberFeed {
 	 * query — the site's default /feed/ keeps listing every post (with
 	 * restricted bodies still gated by RestrictionEngine's feed filters).
 	 *
-	 * @param WP_Post[] $posts Matched posts.
-	 * @param WP_Query  $query The query that produced them.
-	 * @return WP_Post[] Filtered posts.
+	 * @param mixed $posts Matched posts (core passes an array of WP_Post).
+	 * @param mixed $query The query that produced them (core passes a WP_Query).
+	 * @return mixed Filtered posts.
 	 */
-	public function filter_feed_posts( array $posts, WP_Query $query ): array {
-		if ( ! $query->is_main_query() || self::FEED_NAME !== $query->get( 'feed' ) ) {
+	public function filter_feed_posts( mixed $posts, mixed $query = null ): mixed {
+		if ( ! is_array( $posts ) || ! $query instanceof WP_Query || ! $query->is_main_query() || self::FEED_NAME !== $query->get( 'feed' ) ) {
 			return $posts;
 		}
 		return array_values( array_filter( $posts, array( $this, 'post_is_allowed' ) ) );

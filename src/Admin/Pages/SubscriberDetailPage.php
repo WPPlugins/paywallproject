@@ -281,16 +281,12 @@ final class SubscriberDetailPage extends BasePage {
 			\PaywallProjectAccess\Support\InlineAssets::script(
 				<<<'PPACCESS_JS'
 			(function () {
-				var statusSel = document.querySelector( 'select[name=”status”]' );
-				var subId     = __PPACCESS_SUBSCRIPTION_ID__;
-				if ( ! statusSel || ! subId ) return;
+				var statusSel = document.querySelector( 'select[name="status"]' );
+				if ( ! statusSel ) return;
+				// Ask only when the status changes to Canceled, not on every save of a canceled subscriber.
+				var initial = statusSel.value;
 				statusSel.closest( 'form' ).addEventListener( 'submit', function ( e ) {
-					var val = statusSel.value;
-					var msg = '';
-					if ( val === 'canceled' ) {
-						msg = 'This will immediately cancel the Stripe subscription (' + subId + '). This cannot be undone in Stripe — the subscriber would need a new subscription to reactivate.\n\nContinue?';
-					}
-					if ( msg && ! window.confirm( msg ) ) {
+					if ( statusSel.value === 'canceled' && initial !== 'canceled' && ! window.confirm( __PPACCESS_CANCEL_CONFIRM__ ) ) {
 						e.preventDefault();
 					}
 				} );
@@ -298,7 +294,11 @@ final class SubscriberDetailPage extends BasePage {
 			PPACCESS_JS,
 				array(),
 				array(
-					'__PPACCESS_SUBSCRIPTION_ID__' => $subscription_id,
+					'__PPACCESS_CANCEL_CONFIRM__' => sprintf(
+						/* translators: %s: Stripe subscription ID, such as sub_123. */
+						__( "Cancel this subscriber's Stripe subscription (%s) now?\n\nAccess and billing end at once, in Stripe and here. This can't be undone: to come back, the subscriber needs a new subscription.", 'paywallproject' ),
+						$subscription_id
+					),
 				)
 			);
 			?>

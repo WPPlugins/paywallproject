@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Admin;
 
 use PaywallProjectAccess\Restrictions\ContentAccessService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -220,11 +221,18 @@ final class VisibilityMetabox {
 	/**
 	 * Saves the visibility settings when the post is saved.
 	 *
-	 * @param int      $post_id Post ID being saved.
-	 * @param \WP_Post $post    Post object being saved.
+	 * Plugins fire `save_post` themselves, sometimes with a WP_Post or a
+	 * string for the ID and no post at all, so both are read loosely.
+	 *
+	 * @param mixed $post_id Post ID being saved (core passes an int).
+	 * @param mixed $post    Post object being saved.
 	 * @return void
 	 */
-	public function save( int $post_id, \WP_Post $post ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP callback signature.
+	public function save( mixed $post_id, mixed $post = null ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP callback signature.
+		$post_id = HookArgs::id( $post_id );
+		if ( $post_id <= 0 ) {
+			return;
+		}
 		if ( ! ContentAccessService::can_edit( $post_id ) ) {
 			return;
 		}

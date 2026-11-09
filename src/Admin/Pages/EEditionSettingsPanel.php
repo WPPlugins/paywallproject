@@ -264,6 +264,10 @@ final class EEditionSettingsPanel {
 			var buttons = tool.querySelectorAll('[data-ppaccess-ee-run]');
 			var scope = document.getElementById('e_edition_scope');
 			var savedScope = scope ? scope.querySelector('option[selected]') : null;
+			var i18n = __PPACCESS_I18N__;
+			function fill(template, values) {
+				return template.replace(/%(\d)\$d/g, function (m, n) { return String(values[n - 1]); });
+			}
 
 			function run(op, after, changed, skipped) {
 				var body = new URLSearchParams();
@@ -275,7 +279,7 @@ final class EEditionSettingsPanel {
 				return fetch(tool.dataset.ajax, { method: 'POST', credentials: 'same-origin', body: body })
 					.then(function (r) { return r.json(); })
 					.then(function (res) {
-						if (!res || !res.success) { throw new Error(res && res.data && res.data.message ? res.data.message : 'Request failed'); }
+						if (!res || !res.success) { throw new Error(res && res.data && res.data.message ? res.data.message : i18n.failed); }
 						var d = res.data;
 						changed += d.changed; skipped += d.skipped;
 						(d.errors || []).forEach(function (msg) {
@@ -283,7 +287,7 @@ final class EEditionSettingsPanel {
 						});
 						bar.max = Math.max(1, d.total);
 						bar.value = Math.min(d.total, changed + skipped + errors.children.length);
-						status.textContent = (op === 'protect' ? 'Protected ' : 'Unprotected ') + changed + ', already done ' + skipped + ', failed ' + errors.children.length + ' of ' + d.total + '.';
+						status.textContent = fill(op === 'protect' ? i18n.protect : i18n.unprotect, [changed, skipped, errors.children.length, d.total]);
 						if (d.done) { return { changed: changed, skipped: skipped }; }
 						return run(op, d.next, changed, skipped);
 					});
@@ -296,19 +300,33 @@ final class EEditionSettingsPanel {
 					buttons.forEach(function (b) { b.disabled = true; });
 					errors.textContent = '';
 					bar.hidden = false; bar.value = 0;
-					status.textContent = 'Working…';
+					status.textContent = i18n.working;
 					run(op, 0, 0, 0).then(function () {
-						status.textContent += ' Done.';
+						status.textContent += ' ' + i18n.done;
 						status.dataset.done = op;
 					}).catch(function (e) {
-						status.textContent = 'Stopped: ' + e.message;
+						status.textContent = i18n.stopped.replace('%s', e.message);
 					}).finally(function () {
 						buttons.forEach(function (b) { b.disabled = false; });
 					});
 				});
 			});
 		})();
-		PPACCESS_JS
+		PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_I18N__' => array(
+					'failed'    => __( 'Request failed', 'paywallproject' ),
+					/* translators: 1: PDFs protected now, 2: PDFs already protected, 3: PDFs that failed, 4: total PDFs */
+					'protect'   => __( 'Protected %1$d, already done %2$d, failed %3$d of %4$d.', 'paywallproject' ),
+					/* translators: 1: PDFs unprotected now, 2: PDFs already unprotected, 3: PDFs that failed, 4: total PDFs */
+					'unprotect' => __( 'Unprotected %1$d, already done %2$d, failed %3$d of %4$d.', 'paywallproject' ),
+					'working'   => __( 'Working…', 'paywallproject' ),
+					'done'      => __( 'Done.', 'paywallproject' ),
+					/* translators: %s: error message */
+					'stopped'   => __( 'Stopped: %s', 'paywallproject' ),
+				),
+			)
 		);
 	}
 }

@@ -15,6 +15,7 @@ use PaywallProjectAccess\AiShield\AiShield;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRepository;
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
+use PaywallProjectAccess\ArticleGifts\StaffShareService;
 use PaywallProjectAccess\Admin\FormHandlers\FormHandlerDispatcher;
 use PaywallProjectAccess\Admin\VisibilityMetabox;
 use PaywallProjectAccess\Database\Migrator;
@@ -24,7 +25,9 @@ use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Emails\WelcomeEmail;
 use PaywallProjectAccess\Frontend\GroupDashboardShortcode;
 use PaywallProjectAccess\Frontend\GiftShortcodes;
+use PaywallProjectAccess\Frontend\ArticlePrint;
 use PaywallProjectAccess\Frontend\PasswordlessLogin;
+use PaywallProjectAccess\Frontend\StaffShareUi;
 use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Frontend\Schema as FrontendSchema;
 use PaywallProjectAccess\Frontend\ShortcodeRegistry;
@@ -45,7 +48,16 @@ use PaywallProjectAccess\EEdition\ProtectedFiles as EEditionFiles;
 use PaywallProjectAccess\Groups\GroupRepository;
 use PaywallProjectAccess\Groups\GroupBackfill;
 use PaywallProjectAccess\Groups\GroupService;
-use PaywallProjectAccess\Migration\LeakyPaywallImporter;
+use PaywallProjectAccess\Migration\DirectImport;
+use PaywallProjectAccess\Migration\LeakyPaywallHistory;
+use PaywallProjectAccess\Migration\LeakyPaywallSettings;
+use PaywallProjectAccess\Migration\Sources\ImportSources;
+use PaywallProjectAccess\Migration\Sources\LeakyPaywallSource;
+use PaywallProjectAccess\Migration\Sources\SourceCredentials;
+use PaywallProjectAccess\Migration\Sources\SourceDb;
+use PaywallProjectAccess\Migration\Sources\SourceHttp;
+use PaywallProjectAccess\Migration\SubscriberImportService;
+use PaywallProjectAccess\Migration\SubscriberImporter;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterGlueIntegration;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterPreferences;
@@ -99,6 +111,8 @@ use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\Cron;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Logger;
+use PaywallProjectAccess\Support\LegacyPrintCleanup;
+use PaywallProjectAccess\Export\ExportTemplateBuilder;
 use PaywallProjectAccess\Support\Settings;
 use PaywallProjectAccess\Support\SettingsService;
 
@@ -124,11 +138,24 @@ final class Plugin {
 	private Container $container;
 
 	/**
+	 * Option that asks the next request to finish an activation that could not
+	 * safely run in the request that triggered it. See activate().
+	 */
+	public const ACTIVATION_PENDING_OPTION = 'ppaccess_activation_pending';
+
+	/**
 	 * Whether the plugin has already been booted.
 	 *
 	 * @var bool
 	 */
 	private bool $booted = false;
+
+	/**
+	 * Whether register_services() has already filled the container.
+	 *
+	 * @var bool
+	 */
+	private bool $services_registered = false;
 
 	/**
 	 * Private constructor — use instance() to obtain the singleton.
@@ -171,6 +198,10 @@ final class Plugin {
 
 		$this->register_services();
 		$this->wire_hooks();
+
+		// Late on init, so post types and rewrite rules from every module are
+		// registered before an activation deferred by activate() flushes them.
+		add_action( 'init', array( $this, 'run_pending_activation' ), 99 );
 	}
 
 	/**
@@ -179,6 +210,14 @@ final class Plugin {
 	 * @return void
 	 */
 	private function register_services(): void {
+		// Activation and boot both need the services. Registering twice would
+		// throw (Container::factory() refuses duplicates), so the second call is
+		// a no-op.
+		if ( $this->services_registered ) {
+			return;
+		}
+		$this->services_registered = true;
+
 		$c = $this->container;
 
 		$c->factory( Settings::class, static fn() => new Settings() );
@@ -200,7 +239,8 @@ final class Plugin {
 		$c->factory( CouponRepository::class, static fn() => new CouponRepository() );
 		$c->factory( TransactionRepository::class, static fn() => new TransactionRepository() );
 		$c->factory( IpExceptionRepository::class, static fn() => new IpExceptionRepository() );
-		$c->factory( LeakyPaywallImporter::class, static fn( Container $cc ) => new LeakyPaywallImporter( $cc->get( LevelRepository::class ), $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( GroupService::class ) ) );
+		$c->factory( LeakyPaywallHistory::class, static fn( Container $cc ) => new LeakyPaywallHistory( SourceDb::site(), $cc->get( TransactionRepository::class ), $cc->get( GroupService::class ), LeakyPaywallSource::stored_settings(), LeakyPaywallSource::site_suffix() ) );
+		$c->factory( LeakyPaywallSettings::class, static fn( Container $cc ) => new LeakyPaywallSettings( $cc->get( Settings::class ), LeakyPaywallSource::stored_settings() ) );
 		$c->factory( StripeGateway::class, static fn( Container $cc ) => new StripeGateway( $cc->get( Settings::class ) ) );
 		$c->factory( AuditLog::class, static fn() => new AuditLog() );
 		$c->factory( QuoteStore::class, static fn() => new QuoteStore() );
@@ -225,6 +265,20 @@ final class Plugin {
 			)
 		);
 		$c->factory( SubscriberAdminService::class, static fn( Container $cc ) => new SubscriberAdminService( $cc->get( SubscriptionService::class ), $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ), $cc->get( QuoteStore::class ) ) );
+		$c->factory( SubscriberImportService::class, static fn( Container $cc ) => new SubscriberImportService( $cc->get( StripeGateway::class ), $cc->get( LevelRepository::class ), new SubscriberImporter(), $cc->get( QuoteStore::class ), $cc->get( AuditLog::class ) ) );
+		$c->factory( SourceCredentials::class, static fn() => new SourceCredentials() );
+		$c->factory(
+			ImportSources::class,
+			static fn( Container $cc ) => new ImportSources(
+				SourceDb::site(),
+				$cc->get( LevelRepository::class ),
+				$cc->get( StripeGateway::class ),
+				$cc->get( Settings::class ),
+				$cc->get( SourceCredentials::class ),
+				new SourceHttp()
+			)
+		);
+		$c->factory( DirectImport::class, static fn( Container $cc ) => new DirectImport( $cc->get( ImportSources::class ), $cc->get( SubscriberImportService::class ) ) );
 		$c->factory(
 			ShippingSurchargeService::class,
 			static fn( Container $cc ) => new ShippingSurchargeService(
@@ -308,6 +362,8 @@ final class Plugin {
 		$c->factory( ReadingHistoryRepository::class, static fn() => new ReadingHistoryRepository() );
 		$c->factory( ReadingHistoryPrivacy::class, static fn( Container $cc ) => new ReadingHistoryPrivacy( $cc->get( ReadingHistoryRepository::class ) ) );
 		$c->factory( SubscriberActivity::class, static fn( Container $cc ) => new SubscriberActivity( $cc->get( ReadingHistoryRepository::class ) ) );
+		$c->factory( ExportTemplateBuilder::class, static fn( Container $cc ) => new ExportTemplateBuilder( $cc->get( LevelRepository::class ) ) );
+		$c->factory( LegacyPrintCleanup::class, static fn() => new LegacyPrintCleanup() );
 		$c->factory( DashboardStats::class, static fn( Container $cc ) => new DashboardStats( $cc->get( TransactionRepository::class ), $cc->get( ArticleGiftRepository::class ) ) );
 		$c->factory( Slack::class, static fn( Container $cc ) => new Slack( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
 		$c->factory( Zapier::class, static fn( Container $cc ) => new Zapier( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
@@ -348,9 +404,12 @@ final class Plugin {
 				$cc->get( Logger::class )
 			)
 		);
+		$c->factory( StaffShareService::class, static fn( Container $cc ) => new StaffShareService( $cc->get( ArticleGiftRepository::class ), $cc->get( Logger::class ) ) );
+		$c->factory( StaffShareUi::class, static fn( Container $cc ) => new StaffShareUi( $cc->get( RestrictionEngine::class ), $cc->get( Settings::class ) ) );
 		$c->factory( RestrictionEngine::class, static fn( Container $cc ) => new RestrictionEngine( $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( IpBlocker::class ), $cc->get( PaywallCardDataBuilder::class ) ) );
 		$c->factory( GiftShortcodes::class, static fn( Container $cc ) => new GiftShortcodes( $cc->get( Gifts::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( StripeGateway::class ), $cc->get( CurrencyFormatter::class ) ) );
 		$c->factory( FrontendSchema::class, static fn( Container $cc ) => new FrontendSchema( $cc->get( RestrictionEngine::class ) ) );
+		$c->factory( ArticlePrint::class, static fn( Container $cc ) => new ArticlePrint( $cc->get( Settings::class ) ) );
 		$c->factory( PasswordlessLogin::class, static fn() => new PasswordlessLogin() );
 		$c->factory( ProfilePhoto::class, static fn() => new ProfilePhoto() );
 		$c->factory( IpBlocker::class, static fn( Container $cc ) => new IpBlocker( $cc->get( Settings::class ) ) );
@@ -450,6 +509,10 @@ final class Plugin {
 		$this->container->get( Capabilities::class )->register_filter();
 		$this->container->get( AbilitiesModule::class )->register();
 
+		// Bundled translations (languages/). Init is the first hook where the
+		// site and user language are both known.
+		add_action( 'init', array( \PaywallProjectAccess\Support\ScriptTranslations::class, 'load_textdomain' ), 0 );
+
 		// Cron / Action Scheduler bootstrap.
 		$this->container->get( Cron::class )->register();
 		add_action(
@@ -465,11 +528,14 @@ final class Plugin {
 		$this->container->get( SubscriberActivity::class )->register();
 		$this->container->get( ReadingHistoryPrivacy::class )->register();
 		$this->container->get( ShortcodeRegistry::class )->register();
+		$this->container->get( ArticlePrint::class )->register();
+		$this->container->get( StaffShareUi::class )->register();
 		$this->container->get( FrontendSchema::class )->register();
 		$this->container->get( PasswordlessLogin::class )->register();
 		$this->container->get( CheckoutResume::class )->register();
 		$this->container->get( AbandonedCheckouts::class )->register();
 		$this->container->get( CheckoutLeads::class )->register();
+		$this->container->get( LegacyPrintCleanup::class )->register();
 		$this->container->get( IpBlocker::class )->register();
 		$this->container->get( AiShield::class )->register();
 		$this->container->get( EEditionIntegration::class )->register();
@@ -593,14 +659,61 @@ final class Plugin {
 	/**
 	 * Plugin activation hook: sets up capabilities, runs migrations, and seeds defaults.
 	 *
+	 * When this copy of the plugin has already booted in the current request,
+	 * the work is left to the next request instead. That is what an update
+	 * run inside a live request looks like: Plugin_Upgrader::upgrade()
+	 * deactivates the plugin, replaces its files, and the caller then calls
+	 * activate_plugin() in the same PHP process (some remote site-management
+	 * tools do this; wp-admin's own updates and WP-CLI never deactivate).
+	 * WordPress does not include the main file again, so the classes in memory
+	 * are the ones loaded before the files changed, while any class loaded from
+	 * here on comes from the new release. Running migrations on that mix, or registering the
+	 * services a second time into the container that boot() already filled,
+	 * throws, the activation fails and WordPress leaves the plugin inactive.
+	 * The next request loads only the new files and finishes the job in
+	 * run_pending_activation().
+	 *
 	 * @return void
 	 */
 	public static function activate(): void {
 		$plugin = self::instance();
-		$plugin->register_services();
+		if ( $plugin->booted ) {
+			update_option( self::ACTIVATION_PENDING_OPTION, (string) time(), true );
+			return;
+		}
 
+		$plugin->register_services();
+		delete_option( self::ACTIVATION_PENDING_OPTION );
+		self::run_activation_tasks( $plugin->container );
+	}
+
+	/**
+	 * Finish an activation that activate() deferred. Runs on init of the first
+	 * request after it, once: deleting the option is the claim, so when
+	 * several requests arrive together only the one whose delete removed the
+	 * row does the work.
+	 *
+	 * @return void
+	 */
+	public function run_pending_activation(): void {
+		if ( false === get_option( self::ACTIVATION_PENDING_OPTION, false ) ) {
+			return;
+		}
+		if ( ! delete_option( self::ACTIVATION_PENDING_OPTION ) ) {
+			return;
+		}
+		self::run_activation_tasks( $this->container );
+	}
+
+	/**
+	 * The activation work itself. Every step is safe to repeat.
+	 *
+	 * @param Container $container A container that register_services() filled.
+	 * @return void
+	 */
+	private static function run_activation_tasks( Container $container ): void {
 		( new Capabilities() )->add();
-		$plugin->container->get( Migrator::class )->run();
+		$container->get( Migrator::class )->run();
 		( new Settings() )->seed_defaults();
 
 		self::ensure_heartbeat_scheduled();
@@ -626,6 +739,7 @@ final class Plugin {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'ppaccess_cron_heartbeat' );
+		LegacyPrintCleanup::run();
 		flush_rewrite_rules();
 	}
 }

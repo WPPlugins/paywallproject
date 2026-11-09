@@ -45,6 +45,7 @@ foreach ( array( 'live', 'test' ) as $ppaccess_mode ) {
 if ( empty( get_option( 'ppaccess_stripe_platform_connection', array() ) ) ) {
 	delete_option( 'ppaccess_stripe_platform_connection' );
 }
+delete_option( 'ppaccess_activation_pending' );
 delete_transient( 'ppaccess_connect_rate_checked' );
 delete_transient( 'ppaccess_connect_quoted_rate' );
 
@@ -59,4 +60,7 @@ if ( $drop_tables ) {
 	delete_option( 'ppaccess_db_version' );
 	delete_option( 'ppaccess_db_migrating' );
 	delete_option( 'ppaccess_drop_tables_on_uninstall' );
+	delete_option( 'ppaccess_export_templates' );
+	delete_option( 'ppaccess_mailing_list_templates' );
+	delete_option( 'ppaccess_legacy_print_cleanup' );
 }

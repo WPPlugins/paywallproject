@@ -951,14 +951,14 @@ final class StripeGateway implements Gateway {
 			return $this->request_idempotent( 'GET', 'charges/' . rawurlencode( $reference ), array() );
 		}
 		if ( ! str_starts_with( $reference, 'pi_' ) ) {
-			return array( 'error' => array( 'message' => 'Not a Stripe payment reference.' ) );
+			return array( 'error' => array( 'message' => __( 'Not a Stripe payment reference.', 'paywallproject' ) ) );
 		}
 		$intent = $this->request_idempotent( 'GET', 'payment_intents/' . rawurlencode( $reference ), array( 'expand[0]' => 'latest_charge' ) );
 		if ( isset( $intent['error'] ) ) {
 			return $intent;
 		}
 		$charge = $intent['latest_charge'] ?? null;
-		return is_array( $charge ) ? $charge : array( 'error' => array( 'message' => 'The payment has no charge to refund.' ) );
+		return is_array( $charge ) ? $charge : array( 'error' => array( 'message' => __( 'The payment has no charge to refund.', 'paywallproject' ) ) );
 	}
 
 	/**
@@ -1199,7 +1199,7 @@ final class StripeGateway implements Gateway {
 
 		$secret = $this->secret_key();
 		if ( '' === $secret ) {
-			return array( 'error' => array( 'message' => 'Stripe is not configured.' ) );
+			return array( 'error' => array( 'message' => __( 'Stripe is not configured.', 'paywallproject' ) ) );
 		}
 		$url     = 'https://api.stripe.com/v1/' . $endpoint;
 		$headers = array(

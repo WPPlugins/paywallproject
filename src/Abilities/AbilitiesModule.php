@@ -28,6 +28,7 @@ final class AbilitiesModule {
 		SubscriberAbilities::class,
 		TransactionAbilities::class,
 		ToolsAbilities::class,
+		ExportAbilities::class,
 		SubscriptionAbilities::class,
 		LevelAbilities::class,
 		CouponAbilities::class,
@@ -39,6 +40,7 @@ final class AbilitiesModule {
 		InsightAbilities::class,
 		SupportActionAbilities::class,
 		PlanAbilities::class,
+		ImportAbilities::class,
 	);
 
 	/**

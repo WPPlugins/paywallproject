@@ -1,6 +1,6 @@
 <?php
 /**
- * Tools page (import/export/event log/migration).
+ * Tools page (import/export/event log).
  *
  * @package PaywallProjectAccess
  */
@@ -12,6 +12,9 @@ namespace PaywallProjectAccess\Admin\Pages;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Custom plugin tables and reporting queries intentionally use wpdb with sanitized values.
 
 use PaywallProjectAccess\Admin\ListTables\SubscriberLevelPresets;
+use PaywallProjectAccess\Domain\Level;
+use PaywallProjectAccess\Export\ExportFileWriter;
+use PaywallProjectAccess\Export\ExportTemplates;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
@@ -45,7 +48,7 @@ final class ToolsPage extends BasePage {
 	 *
 	 * @var string
 	 */
-	protected string $intro = 'Import, export, inspect system events, and migrate from Leaky Paywall.';
+	protected string $intro = 'Import subscribers from another platform, export them, and inspect system events.';
 
 	/**
 	 * Renders the page content.
@@ -54,20 +57,31 @@ final class ToolsPage extends BasePage {
 	 */
 	protected function render_content(): void {
 		$this->maybe_render_settings_notice();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view routing.
+		$editing = isset( $_GET['export_template'] ) ? sanitize_key( wp_unslash( (string) $_GET['export_template'] ) ) : '';
+		if ( '' !== $editing ) {
+			$this->render_export_template_editor( $editing );
+			return;
+		}
+		if ( ImportWizardPanel::requested() ) {
+			ImportWizardPanel::render( $this->container->get( LevelRepository::class )->all() );
+			return;
+		}
 		$event_view = $this->event_view();
 		/** @var Settings $settings */
-		$settings               = $this->container->get( Settings::class );
-		$leaky_migrator_enabled = (bool) $settings->get( 'leaky_paywall_migrator_enabled' );
-		$reconcile_enabled      = (bool) $settings->get( 'stripe_reconcile_enabled' );
-		$newsletter_glue_on     = 1 === (int) $settings->get( 'newsletter_glue_enabled', 0 );
+		$settings           = $this->container->get( Settings::class );
+		$newsletter_glue_on = 1 === (int) $settings->get( 'newsletter_glue_enabled', 0 );
 		?>
 		<div class="ppaccess-tools-page">
 			<div class="ppaccess-tools-grid">
-				<section class="ppaccess-card ppaccess-tool-card">
+				<section class="ppaccess-card ppaccess-tool-card ppaccess-tool-card--export" id="ppaccess-export-subscribers">
 					<div class="ppaccess-tool-card__heading">
 						<span class="ppaccess-tool-card__icon dashicons dashicons-download" aria-hidden="true"></span>
 						<h3><?php esc_html_e( 'Export subscribers', 'paywallproject' ); ?></h3>
 					</div>
+					<div class="ppaccess-export-panes">
+					<div class="ppaccess-export-pane">
+					<h4><?php esc_html_e( 'One-off export', 'paywallproject' ); ?></h4>
 					<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<?php wp_nonce_field( 'ppaccess_export_subscribers' ); ?>
 						<input type="hidden" name="action" value="ppaccess_export_subscribers">
@@ -90,10 +104,10 @@ final class ToolsPage extends BasePage {
 							<label for="ppaccess-export-levels"><?php esc_html_e( 'Levels', 'paywallproject' ); ?></label>
 							<select name="ppaccess_levels[]" id="ppaccess-export-levels" multiple size="<?php echo esc_attr( (string) min( 5, count( $export_levels ) ) ); ?>">
 								<?php foreach ( $export_levels as $export_level ) : ?>
-									<option value="<?php echo (int) $export_level->id; ?>"><?php echo esc_html( $export_level->name ); ?></option>
+									<option value="<?php echo (int) $export_level->id; ?>" title="<?php echo esc_attr( $export_level->name ); ?>"><?php echo esc_html( $export_level->name ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<p class="description"><?php esc_html_e( 'Hold Ctrl/Cmd to select several. Leave unselected for all levels; a selection here overrides the preset above.', 'paywallproject' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Hold Ctrl/Cmd to select several. Leave unselected for all levels.', 'paywallproject' ); ?><?php echo ! empty( $export_presets ) ? ' ' . esc_html__( 'A level selection here overrides the saved preset.', 'paywallproject' ) : ''; ?></p>
 						<?php endif; ?>
 						<label for="ppaccess-export-status"><?php esc_html_e( 'Status', 'paywallproject' ); ?></label>
 						<select name="ppaccess_status" id="ppaccess-export-status">
@@ -103,7 +117,7 @@ final class ToolsPage extends BasePage {
 							<?php endforeach; ?>
 						</select>
 						<label for="ppaccess-export-expires-from"><?php esc_html_e( 'Expires between', 'paywallproject' ); ?></label>
-						<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+						<div class="ppaccess-export-dates">
 							<input type="date" name="ppaccess_expires_from" id="ppaccess-export-expires-from">
 							<span aria-hidden="true">–</span>
 							<input type="date" name="ppaccess_expires_to" id="ppaccess-export-expires-to">
@@ -111,31 +125,12 @@ final class ToolsPage extends BasePage {
 						<p class="description"><?php esc_html_e( 'Leave blank to ignore dates. When a range is set, "never expires" accounts are excluded.', 'paywallproject' ); ?></p>
 						<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Download CSV', 'paywallproject' ); ?></button>
 					</form>
+					</div>
+					<?php $this->render_export_templates(); ?>
+					</div>
 				</section>
 
-				<?php if ( $reconcile_enabled ) : ?>
-				<section class="ppaccess-card ppaccess-tool-card">
-					<div class="ppaccess-tool-card__heading">
-						<span class="ppaccess-tool-card__icon dashicons dashicons-randomize" aria-hidden="true"></span>
-						<h3><?php esc_html_e( 'Reconcile Stripe payments', 'paywallproject' ); ?></h3>
-					</div>
-					<p class="description">
-						<?php esc_html_e( 'Compares each live Stripe subscription\'s current period end against that subscriber\'s expiry date on this site, and lists any where the site is behind — a renewal that was paid in Stripe but never applied here. Only mismatches are included, so an empty report means everything is in step.', 'paywallproject' ); ?>
-					</p>
-					<p class="description">
-						<?php esc_html_e( 'Download the report first: it changes nothing, and it is the same list the repair acts on. Repair then moves each of those expiry dates forward to the period Stripe is billing. It only ever moves an expiry forward, only for a live Stripe subscription against a subscriber who is still active here, and it does not touch anyone\'s status. Everything it declines to touch is listed with the reason.', 'paywallproject' ); ?>
-					</p>
-					<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( 'ppaccess_reconcile_stripe' ); ?>
-						<input type="hidden" name="action" value="ppaccess_reconcile_stripe">
-						<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Download report (CSV)', 'paywallproject' ); ?></button>
-						<button class="ppaccess-button ppaccess-button--secondary" type="submit" name="repair" value="1"
-							onclick="return confirm( <?php echo esc_attr( wp_json_encode( __( 'This updates subscriber expiry dates from Stripe. Download the report first if you have not already. Continue?', 'paywallproject' ) ) ); ?> );">
-							<?php esc_html_e( 'Repair expiry dates', 'paywallproject' ); ?>
-						</button>
-					</form>
-				</section>
-				<?php endif; ?>
+				<?php $this->render_reconcile_payments_card(); ?>
 
 				<?php if ( $newsletter_glue_on ) : ?>
 					<?php $this->render_newsletter_glue_card(); ?>
@@ -146,267 +141,42 @@ final class ToolsPage extends BasePage {
 						<span class="ppaccess-tool-card__icon dashicons dashicons-upload" aria-hidden="true"></span>
 						<h3><?php esc_html_e( 'Import subscribers', 'paywallproject' ); ?></h3>
 					</div>
-					<form class="ppaccess-tool-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( 'ppaccess_import_subscribers' ); ?>
-						<input type="hidden" name="action" value="ppaccess_import_subscribers">
-						<input class="ppaccess-file-input" type="file" name="csv_file" accept=".csv" required>
-						<div class="ppaccess-tool-actions">
-							<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Import CSV', 'paywallproject' ); ?></button>
-							<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( PPACCESS_PLUGIN_URL . 'assets/admin/examples/subscribers-import-sample.csv?v=' . PPACCESS_VERSION ); ?>" download>
-								<?php esc_html_e( 'Download sample CSV', 'paywallproject' ); ?>
-							</a>
-						</div>
-						<p class="description">
+					<p class="description"><?php esc_html_e( 'Bring readers over from another system or a file. You\'ll review everything first — nothing changes until you confirm on the last step.', 'paywallproject' ); ?></p>
+					<?php
+					$found_sources = array_filter(
+						$this->container->get( \PaywallProjectAccess\Migration\Sources\ImportSources::class )->catalog( get_current_user_id() ),
+						static fn( array $source ): bool => 'site' === $source['kind']
+					);
+					?>
+					<?php if ( array() !== $found_sources ) : ?>
+						<p class="ppaccess-tool-card__found">
 							<?php
-								echo wp_kses(
-									__( 'Columns: email, first_name (optional), last_name (optional), level_id, status, expires, customer_id (optional), subscription_id (optional), gateway (optional), phone (optional), shipping_name (optional), shipping_line1 (optional), shipping_line2 (optional), shipping_city (optional), shipping_state (optional), shipping_postal_code (optional), shipping_country (optional). Expiration can be: UNIX timestamp, YYYY-MM-DD, or any date string supported by strtotime() (e.g., "+1 year", "Dec 31, 2099").', 'paywallproject' ),
-									array( 'code' => array() )
-								);
+							printf(
+								/* translators: %s: plugins found, with member counts. */
+								esc_html__( 'Found on this site: %s.', 'paywallproject' ),
+								esc_html(
+									implode(
+										', ',
+										array_map(
+											/* translators: 1: plugin, 2: members. */
+											static fn( array $source ): string => sprintf( __( '%1$s (%2$d members)', 'paywallproject' ), $source['label'], (int) $source['members'] ),
+											$found_sources
+										)
+									)
+								)
+							);
 							?>
 						</p>
-					</form>
-				</section>
-
-				<?php if ( $leaky_migrator_enabled ) : ?>
-				<section class="ppaccess-card ppaccess-tool-card ppaccess-tool-card--leaky-migration">
-					<div class="ppaccess-tool-card__heading">
-						<span class="ppaccess-tool-card__icon dashicons dashicons-migrate" aria-hidden="true"></span>
-						<h3><?php esc_html_e( 'Migration: Leaky Paywall importer', 'paywallproject' ); ?></h3>
+					<?php endif; ?>
+					<div class="ppaccess-tool-actions">
+						<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( ImportWizardPanel::url() ); ?>"><?php esc_html_e( 'Start an import', 'paywallproject' ); ?></a>
 					</div>
-					<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( 'ppaccess_migration_import' ); ?>
-						<input type="hidden" name="action" value="ppaccess_migration_import">
-						<?php
-						/** @var LevelRepository $level_repo */
-						$level_repo = $this->container->get( LevelRepository::class );
-						$pp_levels  = $level_repo->all();
-						if ( ! empty( $pp_levels ) ) :
-							?>
-							<details class="ppaccess-migration-level-map" style="margin-bottom:12px;">
-								<summary style="cursor:pointer;font-weight:600;font-size:13px;padding:6px 0;user-select:none;">
-									<?php
-									printf(
-										/* translators: %d = number of levels */
-										esc_html__( 'Level mapping (%d levels)', 'paywallproject' ),
-										count( $pp_levels )
-									);
-									?>
-								</summary>
-								<p class="description" style="margin-top:8px;">
-									<?php esc_html_e( 'For each PaywallProject level, enter the corresponding Leaky Paywall level ID (the number stored in user meta). Unmapped levels are skipped.', 'paywallproject' ); ?>
-								</p>
-								<table class="widefat striped ppaccess-level-map-table">
-									<thead>
-										<tr>
-											<th><?php esc_html_e( 'PaywallProject level', 'paywallproject' ); ?></th>
-											<th><?php esc_html_e( 'Leaky Paywall level ID', 'paywallproject' ); ?></th>
-										</tr>
-									</thead>
-									<tbody>
-										<?php foreach ( $pp_levels as $pp_level ) : ?>
-											<tr>
-												<td><?php echo esc_html( $pp_level->name ); ?></td>
-												<td>
-													<input type="number" min="0" step="1" style="width:80px;"
-														name="pp_level_map[<?php echo esc_attr( (string) $pp_level->id ); ?>]"
-														placeholder="e.g. 0">
-												</td>
-											</tr>
-										<?php endforeach; ?>
-									</tbody>
-								</table>
-							</details>
-						<?php endif; ?>
-						<div class="ppaccess-tool-actions">
-							<button class="ppaccess-button" id="ppaccess-migration-dry-run" type="button"><?php esc_html_e( 'Run import (dry run)', 'paywallproject' ); ?></button>
-							<button class="ppaccess-button ppaccess-button--danger" id="ppaccess-migration-commit" type="button"><?php esc_html_e( 'Commit changes', 'paywallproject' ); ?></button>
-						</div>
-						<div id="ppaccess-migration-progress" style="display:none;margin-top:12px;">
-							<div style="background:#e5e7eb;border-radius:4px;height:20px;overflow:hidden;">
-								<div id="ppaccess-migration-bar" style="background:#1d2327;height:100%;width:0%;transition:width 0.3s;"></div>
-							</div>
-							<p id="ppaccess-migration-status" style="margin:6px 0 0;font-size:13px;"></p>
-						</div>
-						<?php
-						\PaywallProjectAccess\Support\InlineAssets::script(
-							<<<'PPACCESS_JS'
-						( function() {
-							var nonce   = __PPACCESS_NONCE__;
-							var ajaxUrl = __PPACCESS_ADMIN_URL__;
-							var BATCH   = 100;
-
-							function getLevelMap() {
-								var map = {};
-								document.querySelectorAll( '[name^="pp_level_map["]' ).forEach( function( el ) {
-									var ppId = el.name.match( /\[(\d+)\]/ );
-									if ( ppId && el.value.trim() !== '' ) {
-										map[ ppId[1] ] = el.value.trim();
-									}
-								} );
-								return map;
-							}
-
-							function runBatches( commit ) {
-								var bar    = document.getElementById( 'ppaccess-migration-bar' );
-								var status = document.getElementById( 'ppaccess-migration-status' );
-								var wrap   = document.getElementById( 'ppaccess-migration-progress' );
-								var dryBtn    = document.getElementById( 'ppaccess-migration-dry-run' );
-								var commitBtn = document.getElementById( 'ppaccess-migration-commit' );
-
-								wrap.style.display   = 'block';
-								dryBtn.disabled      = true;
-								commitBtn.disabled   = true;
-								bar.style.width      = '0%';
-								status.textContent   = __PPACCESS_STARTING__;
-
-								var levelMap = getLevelMap();
-
-								var MAX_RETRIES = 3;
-
-								function unitFor( phase ) {
-									if ( 'transactions' === phase ) { return __PPACCESS_TXNS__; }
-									if ( 'groups' === phase ) { return __PPACCESS_GROUPS__; }
-									return __PPACCESS_USERS__;
-								}
-
-								// Migration runs in phases: users -> transactions -> groups. Each
-								// phase is batched by offset; the server returns next_phase to advance.
-								function sendBatch( phase, offset, totalSoFar, grandTotal, attempt ) {
-									attempt = attempt || 1;
-									var body = new URLSearchParams();
-									body.append( 'action',  'ppaccess_migration_batch' );
-									body.append( '_ajax_nonce', nonce );
-									body.append( 'commit',  commit ? '1' : '0' );
-									body.append( 'phase',   phase );
-									body.append( 'offset',  offset );
-									body.append( 'batch_size', BATCH );
-									Object.keys( levelMap ).forEach( function( ppId ) {
-										body.append( 'pp_level_map[' + ppId + ']', levelMap[ ppId ] );
-									} );
-
-									fetch( ajaxUrl, { method: 'POST', body: body } )
-										.then( function( r ) { return r.json(); } )
-										.then( function( data ) {
-											if ( ! data.success ) {
-												status.textContent = __PPACCESS_ERROR__;
-												dryBtn.disabled    = false;
-												commitBtn.disabled = false;
-												return;
-											}
-											var d         = data.data;
-											var done      = totalSoFar + d.processed;
-											var total     = grandTotal || d.total;
-											var pct       = total > 0 ? Math.round( ( done / total ) * 100 ) : 100;
-											bar.style.width    = pct + '%';
-											status.textContent = done + ' / ' + total + unitFor( phase );
-
-											var nextPhase = d.next_phase || ( d.done ? 'done' : phase );
-											if ( 'done' === nextPhase ) {
-												status.textContent  = commit
-													? __PPACCESS_DONE__
-													: __PPACCESS_PREVIEWED__;
-												dryBtn.disabled     = false;
-												commitBtn.disabled  = false;
-												if ( ! commit ) { location.reload(); }
-											} else if ( nextPhase !== phase ) {
-												bar.style.width = '0%';
-												sendBatch( nextPhase, 0, 0, 0, 1 );
-											} else {
-												sendBatch( phase, d.next_offset, done, total, 1 );
-											}
-										} )
-										.catch( function() {
-											if ( attempt < MAX_RETRIES ) {
-												status.textContent = __PPACCESS_RETRYING__;
-												setTimeout( function() { sendBatch( phase, offset, totalSoFar, grandTotal, attempt + 1 ); }, 1500 * attempt );
-												return;
-											}
-											status.textContent = __PPACCESS_NET_ERROR__;
-											dryBtn.disabled    = false;
-											commitBtn.disabled = false;
-										} );
-								}
-
-								sendBatch( 'users', 0, 0, 0, 1 );
-							}
-
-							document.getElementById( 'ppaccess-migration-dry-run' ).addEventListener( 'click', function() { runBatches( false ); } );
-							document.getElementById( 'ppaccess-migration-commit' ).addEventListener( 'click', function() {
-								if ( confirm( __PPACCESS_CONFIRM__ ) ) {
-									runBatches( true );
-								}
-							} );
-						} )();
-						PPACCESS_JS,
-							array(),
-							array(
-								'__PPACCESS_NONCE__'     => wp_create_nonce( 'ppaccess_migration_import' ),
-								'__PPACCESS_ADMIN_URL__' => admin_url( 'admin-ajax.php' ),
-								'__PPACCESS_STARTING__'  => __( 'Starting…', 'paywallproject' ),
-								'__PPACCESS_TXNS__'      => __( ' transactions', 'paywallproject' ),
-								'__PPACCESS_GROUPS__'    => __( ' groups', 'paywallproject' ),
-								'__PPACCESS_USERS__'     => __( ' users', 'paywallproject' ),
-								'__PPACCESS_ERROR__'     => __( 'Error — check the event log.', 'paywallproject' ),
-								'__PPACCESS_DONE__'      => __( 'Migration complete.', 'paywallproject' ),
-								'__PPACCESS_PREVIEWED__' => __( 'Preview complete. Review the details below.', 'paywallproject' ),
-								'__PPACCESS_RETRYING__'  => __( 'Network hiccup — retrying…', 'paywallproject' ),
-								'__PPACCESS_NET_ERROR__' => __( 'Network error — try again.', 'paywallproject' ),
-								'__PPACCESS_CONFIRM__'   => __( 'This will write subscriber data to the database. Continue?', 'paywallproject' ),
-							)
-						);
-						?>
-					</form>
 				</section>
-				<?php endif; ?>
 
 				<?php $this->render_stripe_status_card(); ?>
 			</div>
 
 			<?php $this->render_stripe_status_results(); ?>
-
-			<?php
-			$dry_run_details = get_transient( 'ppaccess_migration_dry_run_' . get_current_user_id() );
-			if ( $leaky_migrator_enabled && is_array( $dry_run_details ) && ! empty( $dry_run_details ) ) :
-				?>
-				<section class="ppaccess-card ppaccess-migration-dry-run-report">
-					<h3><?php esc_html_e( 'Dry run — user details', 'paywallproject' ); ?></h3>
-					<p class="description"><?php esc_html_e( 'Review what would happen to each subscriber if you run the import with "Commit changes" checked.', 'paywallproject' ); ?></p>
-					<div style="overflow-x:auto;">
-						<table class="widefat striped">
-							<thead>
-								<tr>
-									<th><?php esc_html_e( 'Email', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'LP level', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'PP level', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'LP status', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'New status', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'Expires', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'Gateway', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'Customer ID', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'Subscription', 'paywallproject' ); ?></th>
-									<th><?php esc_html_e( 'Shipping', 'paywallproject' ); ?></th>
-								</tr>
-							</thead>
-							<tbody>
-								<?php foreach ( $dry_run_details as $row ) : ?>
-									<tr>
-										<td><?php echo esc_html( (string) ( $row['email'] ?? '' ) ); ?></td>
-										<td><?php echo esc_html( (string) ( $row['lp_level'] ?? '' ) ); ?></td>
-										<td><?php echo esc_html( (string) ( $row['pp_level'] ?? '' ) ); ?></td>
-										<td><code><?php echo esc_html( (string) ( $row['lp_status'] ?? '' ) ); ?></code></td>
-										<td><code><?php echo esc_html( (string) ( $row['status'] ?? '' ) ); ?></code></td>
-										<td><?php echo esc_html( (string) ( $row['expires'] ?? '—' ) ); ?></td>
-										<td><?php echo esc_html( (string) ( $row['gateway'] ?? '—' ) ); ?></td>
-										<td><code><?php echo esc_html( (string) ( $row['customer_id'] ?? '—' ) ); ?></code></td>
-										<td><code><?php echo esc_html( (string) ( $row['subscription'] ?? '—' ) ); ?></code></td>
-										<td><?php echo esc_html( (string) ( $row['shipping'] ?? '—' ) ); ?></td>
-									</tr>
-								<?php endforeach; ?>
-							</tbody>
-						</table>
-					</div>
-				</section>
-			<?php endif; ?>
 
 			<section class="ppaccess-card ppaccess-event-log-card">
 				<div class="ppaccess-event-log-header">
@@ -455,11 +225,64 @@ final class ToolsPage extends BasePage {
 	}
 
 	/**
-	 * Whether the Stripe status reconciler can run here.
+	 * Whether Settings → Advanced → "Stripe reconciliation" is on.
+	 *
+	 * Both Stripe reconcile tools on this page sit behind it: the payments
+	 * report with its expiry repair, and the canceled-subscriptions scan with
+	 * Mark canceled and undo. Their handlers check it too.
+	 *
+	 * @return bool
+	 */
+	private function reconcile_enabled(): bool {
+		/** @var Settings $settings */
+		$settings = $this->container->get( Settings::class );
+		return (bool) $settings->get( 'stripe_reconcile_enabled' );
+	}
+
+	/**
+	 * The "Reconcile Stripe payments" tool card: report and expiry repair.
+	 *
+	 * @return void
+	 */
+	private function render_reconcile_payments_card(): void {
+		if ( ! $this->reconcile_enabled() ) {
+			return;
+		}
+		?>
+		<section class="ppaccess-card ppaccess-tool-card">
+			<div class="ppaccess-tool-card__heading">
+				<span class="ppaccess-tool-card__icon dashicons dashicons-randomize" aria-hidden="true"></span>
+				<h3><?php esc_html_e( 'Reconcile Stripe payments', 'paywallproject' ); ?></h3>
+			</div>
+			<p class="description">
+				<?php esc_html_e( 'Compares each live Stripe subscription\'s current period end against that subscriber\'s expiry date on this site, and lists any where the site is behind — a renewal that was paid in Stripe but never applied here. Only mismatches are included, so an empty report means everything is in step.', 'paywallproject' ); ?>
+			</p>
+			<p class="description">
+				<?php esc_html_e( 'Download the report first: it changes nothing, and it is the same list the repair acts on. Repair then moves each of those expiry dates forward to the period Stripe is billing. It only ever moves an expiry forward, only for a live Stripe subscription against a subscriber who is still active here, and it does not touch anyone\'s status. Everything it declines to touch is listed with the reason.', 'paywallproject' ); ?>
+			</p>
+			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ppaccess_reconcile_stripe' ); ?>
+				<input type="hidden" name="action" value="ppaccess_reconcile_stripe">
+				<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Download report (CSV)', 'paywallproject' ); ?></button>
+				<button class="ppaccess-button ppaccess-button--secondary" type="submit" name="repair" value="1"
+					onclick="return confirm( <?php echo esc_attr( wp_json_encode( __( 'This updates subscriber expiry dates from Stripe. Download the report first if you have not already. Continue?', 'paywallproject' ) ) ); ?> );">
+					<?php esc_html_e( 'Repair expiry dates', 'paywallproject' ); ?>
+				</button>
+			</form>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Whether the Stripe status reconciler shows here: the switch is on and
+	 * Stripe is connected.
 	 *
 	 * @return bool
 	 */
 	private function stripe_status_available(): bool {
+		if ( ! $this->reconcile_enabled() ) {
+			return false;
+		}
 		/** @var StripeGateway $stripe */
 		$stripe = $this->container->get( StripeGateway::class );
 		return $stripe->is_configured();
@@ -958,6 +781,279 @@ final class ToolsPage extends BasePage {
 					),
 				),
 			)
+		);
+	}
+
+	/**
+	 * Saved export templates: run, edit, or add one. Shown inside the Export
+	 * subscribers card.
+	 *
+	 * @return void
+	 */
+	private function render_export_templates(): void {
+		$templates = ExportTemplates::all();
+		$xlsx      = ExportFileWriter::xlsx_available();
+		?>
+		<div class="ppaccess-export-pane ppaccess-export-templates" data-ppaccess-export-templates>
+			<h4><?php esc_html_e( 'Saved templates', 'paywallproject' ); ?></h4>
+			<p class="description"><?php esc_html_e( 'A template keeps the filters, columns and file type, so the same export is one click every time. Pin a template to show it as a button on the Subscribers page.', 'paywallproject' ); ?></p>
+			<ul class="ppaccess-export-templates__list">
+				<?php foreach ( $templates as $tpl ) : ?>
+					<?php $is_xlsx = 'xlsx' === $tpl['format'] && $xlsx; ?>
+					<li class="ppaccess-export-templates__item" data-template-id="<?php echo esc_attr( (string) $tpl['id'] ); ?>">
+						<div class="ppaccess-export-templates__info">
+							<strong><?php echo esc_html( (string) $tpl['name'] ); ?></strong>
+							<?php if ( ! empty( $tpl['pinned'] ) ) : ?>
+								<span class="ppaccess-status-badge ppaccess-export-templates__badge"><?php esc_html_e( 'On Subscribers page', 'paywallproject' ); ?></span>
+							<?php endif; ?>
+							<div class="description">
+								<?php
+								echo esc_html(
+									( $is_xlsx ? __( 'Excel', 'paywallproject' ) : __( 'CSV', 'paywallproject' ) )
+									. ' · '
+									. implode( ', ', array_map( static fn( array $c ): string => (string) $c['label'], (array) $tpl['columns'] ) )
+								);
+								?>
+							</div>
+						</div>
+						<div class="ppaccess-export-templates__actions">
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<?php wp_nonce_field( 'ppaccess_run_export_template' ); ?>
+								<input type="hidden" name="action" value="ppaccess_run_export_template">
+								<input type="hidden" name="template" value="<?php echo esc_attr( (string) $tpl['id'] ); ?>">
+								<button class="ppaccess-button" type="submit" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: template name. */ __( 'Download %s', 'paywallproject' ), (string) $tpl['name'] ) ); ?>"><?php esc_html_e( 'Download', 'paywallproject' ); ?></button>
+							</form>
+							<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( $this->export_template_url( (string) $tpl['id'] ) ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: template name. */ __( 'Edit %s', 'paywallproject' ), (string) $tpl['name'] ) ); ?>"><?php esc_html_e( 'Edit', 'paywallproject' ); ?></a>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+			<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( $this->export_template_url( 'new' ) ); ?>"><?php esc_html_e( 'New template', 'paywallproject' ); ?></a>
+		</div>
+		<?php
+	}
+
+	/**
+	 * URL of the template editor.
+	 *
+	 * @param string $id Template id, or 'new'.
+	 * @return string
+	 */
+	private function export_template_url( string $id ): string {
+		return add_query_arg(
+			array(
+				'page'            => $this->slug,
+				'export_template' => $id,
+			),
+			admin_url( 'admin.php' )
+		);
+	}
+
+	/**
+	 * Export template editor.
+	 *
+	 * @param string $id Template id, or 'new'.
+	 * @return void
+	 */
+	private function render_export_template_editor( string $id ): void {
+		$found  = 'new' === $id ? null : ExportTemplates::find( $id );
+		$is_new = null === $found;
+		$tpl    = $found ?? ExportTemplates::normalize( array() );
+		/** @var LevelRepository $repo */
+		$repo    = $this->container->get( LevelRepository::class );
+		$columns = ExportTemplates::columns();
+		$sample  = 1767225600; // 2026-01-01.
+		$back    = admin_url( 'admin.php?page=' . $this->slug ) . '#ppaccess-export-subscribers';
+		?>
+		<p><a href="<?php echo esc_url( $back ); ?>">&larr; <?php esc_html_e( 'Back to Tools', 'paywallproject' ); ?></a></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-card ppaccess-export-editor" data-ppaccess-template-editor>
+			<input type="hidden" name="action" value="ppaccess_save_export_template">
+			<input type="hidden" name="id" value="<?php echo esc_attr( $is_new ? '' : (string) $tpl['id'] ); ?>">
+			<?php wp_nonce_field( 'ppaccess_save_export_template' ); ?>
+			<h2><?php echo esc_html( $is_new ? __( 'New export template', 'paywallproject' ) : sprintf( /* translators: %s: template name. */ __( 'Edit export template: %s', 'paywallproject' ), (string) $tpl['name'] ) ); ?></h2>
+
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_name"><?php esc_html_e( 'Template name', 'paywallproject' ); ?></label>
+				<div>
+					<input id="ppaccess_et_name" name="name" type="text" class="regular-text" required value="<?php echo esc_attr( $is_new ? '' : (string) $tpl['name'] ); ?>">
+					<p class="description"><?php esc_html_e( 'Also the label of the quick button and the start of the file name.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+
+			<h3><?php esc_html_e( 'Who is included', 'paywallproject' ); ?></h3>
+			<div class="ppaccess-form-row" role="group" aria-labelledby="ppaccess_et_levels_label">
+				<span id="ppaccess_et_levels_label" class="ppaccess-export-editor__label"><?php esc_html_e( 'Levels', 'paywallproject' ); ?></span>
+				<div>
+					<?php foreach ( $repo->all() as $level ) : ?>
+						<?php if ( $level instanceof Level ) : ?>
+							<label class="ppaccess-export-editor__check">
+								<input type="checkbox" name="levels[]" value="<?php echo esc_attr( (string) $level->id ); ?>" <?php checked( in_array( $level->id, (array) $tpl['levels'], true ) ); ?>>
+								<?php echo esc_html( $level->name ); ?>
+							</label>
+						<?php endif; ?>
+					<?php endforeach; ?>
+					<p class="description"><?php esc_html_e( 'Leave every level unticked to include all levels.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row" role="group" aria-labelledby="ppaccess_et_statuses_label">
+				<span id="ppaccess_et_statuses_label" class="ppaccess-export-editor__label"><?php esc_html_e( 'Statuses', 'paywallproject' ); ?></span>
+				<div>
+					<?php foreach ( ExportTemplates::status_labels() as $key => $label ) : ?>
+						<label class="ppaccess-export-editor__check">
+							<input type="checkbox" name="statuses[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, (array) $tpl['statuses'], true ) ); ?>>
+							<?php echo esc_html( $label ); ?>
+						</label>
+					<?php endforeach; ?>
+					<p class="description"><?php esc_html_e( 'With none ticked, the export uses active, trialing and pending cancel.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+
+			<h3><?php esc_html_e( 'Columns', 'paywallproject' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Use the arrows to change the column order, and rename any column heading.', 'paywallproject' ); ?></p>
+			<table class="widefat ppaccess-export-editor__columns" data-ppaccess-columns>
+				<thead><tr><th scope="col"><?php esc_html_e( 'Field', 'paywallproject' ); ?></th><th scope="col"><?php esc_html_e( 'Heading', 'paywallproject' ); ?></th><th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Order', 'paywallproject' ); ?></span></th></tr></thead>
+				<tbody>
+					<?php foreach ( (array) $tpl['columns'] as $col ) : ?>
+						<tr>
+							<td>
+								<select name="column_key[]" aria-label="<?php esc_attr_e( 'Field', 'paywallproject' ); ?>">
+									<?php foreach ( $columns as $key => $label ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $col['key'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</td>
+							<td><input type="text" name="column_label[]" value="<?php echo esc_attr( (string) $col['label'] ); ?>" aria-label="<?php esc_attr_e( 'Heading', 'paywallproject' ); ?>"></td>
+							<td class="ppaccess-export-editor__order">
+								<button type="button" class="button button-small" data-move="-1" aria-label="<?php esc_attr_e( 'Move up', 'paywallproject' ); ?>">↑</button>
+								<button type="button" class="button button-small" data-move="1" aria-label="<?php esc_attr_e( 'Move down', 'paywallproject' ); ?>">↓</button>
+								<button type="button" class="button button-small button-link-delete" data-remove aria-label="<?php esc_attr_e( 'Remove column', 'paywallproject' ); ?>">×</button>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<button type="button" class="button" data-add-column><?php esc_html_e( 'Add column', 'paywallproject' ); ?></button>
+
+			<h3><?php esc_html_e( 'File', 'paywallproject' ); ?></h3>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_format"><?php esc_html_e( 'File type', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_format" name="format">
+						<option value="csv" <?php selected( $tpl['format'], 'csv' ); ?>><?php esc_html_e( 'CSV', 'paywallproject' ); ?></option>
+						<?php if ( ExportFileWriter::xlsx_available() ) : ?>
+							<option value="xlsx" <?php selected( $tpl['format'], 'xlsx' ); ?>><?php esc_html_e( 'Excel (.xlsx), with a count per level on a second sheet', 'paywallproject' ); ?></option>
+						<?php endif; ?>
+					</select>
+					<?php if ( ExportFileWriter::xlsx_available() ) : ?>
+						<p class="description"><?php esc_html_e( 'Excel and Numbers drop the leading zero from ZIP codes like 01450 when they open a CSV. The CSV file itself keeps it, so mailing software reads it correctly. If people will open the file in a spreadsheet, choose Excel.', 'paywallproject' ); ?></p>
+					<?php endif; ?>
+					<label class="ppaccess-export-editor__line"><input type="checkbox" name="bom" value="1" <?php checked( $tpl['bom'] ); ?>> <?php esc_html_e( 'Add a byte order mark to the CSV so Excel reads accents correctly', 'paywallproject' ); ?></label>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_sort"><?php esc_html_e( 'Sort rows by', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_sort" name="sort">
+						<option value="zip" <?php selected( $tpl['sort'], 'zip' ); ?>><?php esc_html_e( 'ZIP, then last name', 'paywallproject' ); ?></option>
+						<option value="name" <?php selected( $tpl['sort'], 'name' ); ?>><?php esc_html_e( 'Last name', 'paywallproject' ); ?></option>
+						<option value="account" <?php selected( $tpl['sort'], 'account' ); ?>><?php esc_html_e( 'Account number', 'paywallproject' ); ?></option>
+					</select>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_date"><?php esc_html_e( 'Date format', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_date" name="date_format">
+						<?php foreach ( ExportTemplates::DATE_FORMS as $form ) : ?>
+							<option value="<?php echo esc_attr( $form ); ?>" <?php selected( $tpl['date_format'], $form ); ?>><?php echo esc_html( wp_date( $form, $sample ) ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'Dates use the site timezone. "Expires" is blank for subscriptions that never expire.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_address"><?php esc_html_e( 'Address', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_address" name="address_source">
+						<option value="shipping_billing" <?php selected( $tpl['address_source'], 'shipping_billing' ); ?>><?php esc_html_e( 'Shipping address, or billing when there is none', 'paywallproject' ); ?></option>
+						<option value="shipping" <?php selected( $tpl['address_source'], 'shipping' ); ?>><?php esc_html_e( 'Shipping address only', 'paywallproject' ); ?></option>
+					</select>
+					<label class="ppaccess-export-editor__line"><input type="checkbox" name="require_address" value="1" <?php checked( $tpl['require_address'] ); ?>> <?php esc_html_e( 'Only subscribers with a mailing address', 'paywallproject' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Leaves out digital-only and free accounts that have no street address and ZIP or city.', 'paywallproject' ); ?></p>
+					<label class="ppaccess-export-editor__line"><input type="checkbox" name="name_fallback" value="1" <?php checked( $tpl['name_fallback'] ); ?>> <?php esc_html_e( 'When the account has no first or last name, use the shipping name, billing name or display name', 'paywallproject' ); ?></label>
+					<label class="ppaccess-export-editor__line"><input type="checkbox" name="zip_plus4" value="1" <?php checked( $tpl['zip_plus4'] ); ?>> <?php esc_html_e( 'Keep ZIP codes as stored, with ZIP+4', 'paywallproject' ); ?></label>
+				</div>
+			</div>
+
+			<h3><?php esc_html_e( 'Subscribers page', 'paywallproject' ); ?></h3>
+			<div class="ppaccess-form-row">
+				<span class="ppaccess-export-editor__label"><?php esc_html_e( 'Quick button', 'paywallproject' ); ?></span>
+				<div>
+					<label><input id="ppaccess_et_pinned" type="checkbox" name="pinned" value="1" <?php checked( $tpl['pinned'] ); ?>> <?php esc_html_e( 'Show a button for this template on the Subscribers page', 'paywallproject' ); ?></label>
+					<p class="description"><?php esc_html_e( 'The button carries the template name and downloads this export in one click.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row" data-ppaccess-button-style <?php echo empty( $tpl['pinned'] ) ? 'hidden' : ''; ?>>
+				<label for="ppaccess_et_button_style"><?php esc_html_e( 'Button style', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_button_style" name="button_style">
+						<?php foreach ( ExportTemplates::button_style_labels() as $style => $style_label ) : ?>
+							<option value="<?php echo esc_attr( $style ); ?>" <?php selected( $tpl['button_style'], $style ); ?>><?php echo esc_html( $style_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'Red makes the button stand out. Your own CSS can still restyle it.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+
+			<div class="ppaccess-export-editor__submit">
+				<button class="ppaccess-button" type="submit"><?php esc_html_e( 'Save template', 'paywallproject' ); ?></button>
+				<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Cancel', 'paywallproject' ); ?></a>
+			</div>
+		</form>
+		<?php if ( ! $is_new ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-export-editor__delete">
+				<input type="hidden" name="action" value="ppaccess_delete_export_template">
+				<input type="hidden" name="id" value="<?php echo esc_attr( (string) $tpl['id'] ); ?>">
+				<?php wp_nonce_field( 'ppaccess_delete_export_template' ); ?>
+				<?php $delete_label = empty( $tpl['builtin'] ) ? __( 'Delete template', 'paywallproject' ) : __( 'Reset to defaults', 'paywallproject' ); ?>
+				<button class="button button-link-delete" type="submit" onclick="return confirm(this.dataset.confirm)" data-confirm="<?php echo esc_attr( empty( $tpl['builtin'] ) ? __( 'Delete this template?', 'paywallproject' ) : __( 'Reset this template to its defaults?', 'paywallproject' ) ); ?>"><?php echo esc_html( $delete_label ); ?></button>
+			</form>
+		<?php endif; ?>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+			(function () {
+				var pinned = document.getElementById('ppaccess_et_pinned');
+				var style = document.querySelector('[data-ppaccess-button-style]');
+				if (pinned && style) {
+					pinned.addEventListener('change', function () { style.hidden = !pinned.checked; });
+				}
+			})();
+			(function () {
+				var table = document.querySelector('[data-ppaccess-columns] tbody');
+				if (!table) { return; }
+				table.addEventListener('click', function (e) {
+					var btn = e.target.closest('button');
+					if (!btn) { return; }
+					var row = btn.closest('tr');
+					if (btn.hasAttribute('data-remove')) {
+						if (table.rows.length > 1) { row.remove(); }
+						return;
+					}
+					var move = parseInt(btn.getAttribute('data-move'), 10);
+					if (move < 0 && row.previousElementSibling) { table.insertBefore(row, row.previousElementSibling); }
+					if (move > 0 && row.nextElementSibling) { table.insertBefore(row.nextElementSibling, row); }
+					btn.focus();
+				});
+				document.querySelector('[data-add-column]').addEventListener('click', function () {
+					var last = table.rows[table.rows.length - 1];
+					var copy = last.cloneNode(true);
+					copy.querySelector('input').value = '';
+					table.appendChild(copy);
+					copy.querySelector('select').focus();
+				});
+			})();
+			PPACCESS_JS
 		);
 	}
 

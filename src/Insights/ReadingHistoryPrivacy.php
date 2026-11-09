@@ -50,10 +50,12 @@ final class ReadingHistoryPrivacy {
 	/**
 	 * Add the reading-history exporter.
 	 *
-	 * @param array<string,mixed> $exporters Registered exporters.
+	 * @param mixed $exporters Registered exporters (core passes an array).
 	 * @return array<string,mixed>
 	 */
-	public function register_exporter( array $exporters ): array {
+	public function register_exporter( mixed $exporters ): array {
+		$exporters = is_array( $exporters ) ? $exporters : array();
+
 		$exporters['ppaccess-reading-history'] = array(
 			'exporter_friendly_name' => __( 'Paywall reading history', 'paywallproject' ),
 			'callback'               => array( $this, 'export' ),
@@ -64,10 +66,12 @@ final class ReadingHistoryPrivacy {
 	/**
 	 * Add the reading-history eraser.
 	 *
-	 * @param array<string,mixed> $erasers Registered erasers.
+	 * @param mixed $erasers Registered erasers (core passes an array).
 	 * @return array<string,mixed>
 	 */
-	public function register_eraser( array $erasers ): array {
+	public function register_eraser( mixed $erasers ): array {
+		$erasers = is_array( $erasers ) ? $erasers : array();
+
 		$erasers['ppaccess-reading-history'] = array(
 			'eraser_friendly_name' => __( 'Paywall reading history', 'paywallproject' ),
 			'callback'             => array( $this, 'erase' ),

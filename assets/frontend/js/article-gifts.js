@@ -9,6 +9,9 @@
 	'use strict';
 
 	var cfg = window.ppaccessFrontend || {};
+	// Strings go through wp.i18n (a script dependency).
+	var __ = window.wp.i18n.__;
+	var sprintf = window.wp.i18n.sprintf;
 	var restBase = (cfg.rest || '').replace(/\/$/, '');
 
 	function post(path, body) {
@@ -42,8 +45,9 @@
 		var label = root.querySelector('.ppaccess-agift-quota');
 		if (label) {
 			label.textContent = quota.remaining > 0
-				? quota.remaining + ' of ' + quota.quota + ' gifts left this month'
-				: 'No gifts left this month';
+				/* translators: 1: gifts left, 2: monthly gift allowance */
+				? sprintf(__('%1$d of %2$d gifts left this month', 'paywallproject'), quota.remaining, quota.quota)
+				: __('No gifts left this month', 'paywallproject');
 		}
 		if (quota.remaining <= 0) {
 			var trigger = root.querySelector('[data-ppaccess-agift-open]');
@@ -75,7 +79,7 @@
 		post('/public/article-gifts', payload).then(function (res) {
 			button.disabled = false;
 			if (!res.ok) {
-				setMessage(root, (res.body && res.body.message) || 'Could not create the gift link.', true);
+				setMessage(root, (res.body && res.body.message) || __('Could not create the gift link.', 'paywallproject'), true);
 				updateQuota(root, res.body && res.body.quota ? res.body : null);
 				return;
 			}
@@ -84,13 +88,13 @@
 			setMessage(
 				root,
 				res.body.emailed
-					? 'Gift sent. The link is below if you want to share it yourself too.'
-					: 'Gift link ready. It works once, for whoever opens it first.'
+					? __('Gift sent. The link is below if you want to share it yourself too.', 'paywallproject')
+					: __('Gift link ready. It works once, for whoever opens it first.', 'paywallproject')
 			);
 			if (emailField) { emailField.value = ''; }
 		}).catch(function () {
 			button.disabled = false;
-			setMessage(root, 'Network error. Please try again.', true);
+			setMessage(root, __('Network error. Please try again.', 'paywallproject'), true);
 		});
 	}
 
@@ -102,18 +106,18 @@
 
 		var done = function () {
 			var original = button.textContent;
-			button.textContent = 'Copied';
+			button.textContent = __('Copied', 'paywallproject');
 			setTimeout(function () { button.textContent = original; }, 2000);
 		};
 
 		if (navigator.clipboard && navigator.clipboard.writeText) {
 			navigator.clipboard.writeText(field.value).then(done).catch(function () {
-				setMessage(root, 'Press Ctrl/Cmd+C to copy the link.', false);
+				setMessage(root, __('Press Ctrl/Cmd+C to copy the link.', 'paywallproject'), false);
 			});
 			return;
 		}
 		// Older browsers: the field is already selected, so nudge the reader.
-		setMessage(root, 'Press Ctrl/Cmd+C to copy the link.', false);
+		setMessage(root, __('Press Ctrl/Cmd+C to copy the link.', 'paywallproject'), false);
 	}
 
 	document.addEventListener('click', function (event) {
@@ -162,7 +166,7 @@
 				var row = revokeBtn.closest('[data-ppaccess-agift-row]');
 				if (row) {
 					var cell = row.querySelector('[data-ppaccess-agift-row-status]');
-					if (cell) { cell.textContent = (res.body && res.body.message) || 'Could not revoke.'; }
+					if (cell) { cell.textContent = (res.body && res.body.message) || __('Could not revoke.', 'paywallproject'); }
 				}
 			}).catch(function () {
 				revokeBtn.disabled = false;

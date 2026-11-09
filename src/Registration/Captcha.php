@@ -33,7 +33,7 @@ final class Captcha {
 	 */
 	public function register(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
-add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ) );
+		add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ) );
 		add_filter( 'rest_pre_dispatch', array( $this, 'maybe_verify_rest' ), 10, 3 );
 	}
 
@@ -179,7 +179,7 @@ add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ) );
 		* @param \WP_REST_Request $request The request being dispatched.
 		*/
 		if ( apply_filters( 'ppaccess_captcha_bypass', false, $request ) ) {
-            return $result;
+			return $result;
 		}
 
 		$token = $this->token_from_request( $request );
@@ -204,6 +204,8 @@ add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ) );
 			'/ppaccess/v1/public/subscribe',
 			'/ppaccess/v1/public/create-subscription-intent',
 			'/ppaccess/v1/public/free-registration/submit',
+			// Says whether an email has an account; the CAPTCHA makes probing costly.
+			'/ppaccess/v1/public/free-registration/check-email',
 		);
 	}
 

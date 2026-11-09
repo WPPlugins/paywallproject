@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Registration;
 
+use PaywallProjectAccess\Support\HookArgs;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -39,12 +40,18 @@ final class Redirects {
 	/**
 	 * Filter login redirect URL.
 	 *
-	 * @param string $redirect_to Current redirect URL.
-	 * @param string $request     Requested redirect URL.
-	 * @param mixed  $user          User object.
+	 * Plugins call `apply_filters( 'login_redirect', ... )` themselves, often
+	 * with null for the requested URL, so both URLs are read loosely.
+	 *
+	 * @param mixed $redirect_to Current redirect URL.
+	 * @param mixed $request     Requested redirect URL.
+	 * @param mixed $user        User object.
 	 * @return string Redirect URL.
 	 */
-	public function login_redirect( string $redirect_to, string $request, $user ) {
+	public function login_redirect( mixed $redirect_to = '', mixed $request = '', $user = null ) {
+		$redirect_to = HookArgs::string( $redirect_to );
+		$request     = HookArgs::string( $request );
+
 		$override = (string) $this->settings->get( 'login_redirect', '' );
 		// Gift redemption links carry ?ppaccess_gift — honour them directly so
 		// the recipient lands back on the redeem form, not a paywalled article.

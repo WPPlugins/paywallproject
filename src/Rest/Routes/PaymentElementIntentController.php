@@ -57,7 +57,7 @@ final class PaymentElementIntentController extends RestController {
 		$stripe = $this->container->get( StripeGateway::class );
 
 		if ( ! $stripe->is_configured() ) {
-			return new WP_REST_Response( array( 'message' => 'Stripe is not configured.' ), 503 );
+			return new WP_REST_Response( array( 'message' => __( 'Stripe is not configured.', 'paywallproject' ) ), 503 );
 		}
 
 		/** @var LevelRepository $repo */
@@ -66,7 +66,7 @@ final class PaymentElementIntentController extends RestController {
 		$level    = $level_id > 0 ? $repo->find( $level_id ) : null;
 
 		if ( ! $level ) {
-			return new WP_REST_Response( array( 'message' => 'Level not found.' ), 404 );
+			return new WP_REST_Response( array( 'message' => __( 'Level not found.', 'paywallproject' ) ), 404 );
 		}
 
 		// Always use a SetupIntent regardless of whether the level is recurring

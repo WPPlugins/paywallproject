@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
+use PaywallProjectAccess\ArticleGifts\StaffShareService;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Support\OperationException;
 use WP_Error;
@@ -47,6 +48,76 @@ final class ArticleGiftsController extends RestController {
 				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/staff/article-share',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_staff_share' ),
+				'permission_callback' => array( $this, 'check_staff_share' ),
+				'args'                => array(
+					'post_id'     => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+					'expiry_days' => array(
+						'type'    => 'integer',
+						'default' => StaffShareService::DEFAULT_EXPIRY_DAYS,
+						'enum'    => StaffShareService::EXPIRY_CHOICES,
+					),
+					'max_opens'   => array(
+						'type'    => 'integer',
+						'default' => 0,
+						'minimum' => 0,
+						'maximum' => StaffShareService::MAX_OPENS_LIMIT,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Permission check for staff share links: the setting is on, and a
+	 * logged-in user with a valid REST nonce holds the staff share capability.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return bool|WP_Error
+	 */
+	public function check_staff_share( WP_REST_Request $request ): bool|WP_Error {
+		if ( ! self::has_valid_rest_nonce( $request ) || ! is_user_logged_in() ) {
+			return new WP_Error( 'ppaccess_invalid_nonce', __( 'Invalid security token.', 'paywallproject' ), array( 'status' => 403 ) );
+		}
+		if ( ! StaffShareService::enabled() ) {
+			return new WP_Error( 'ppaccess_staff_share_disabled', StaffShareService::disabled_message(), array( 'status' => 403 ) );
+		}
+		if ( ! StaffShareService::current_user_can_share() ) {
+			return new WP_Error( 'ppaccess_staff_share_forbidden', __( 'You are not allowed to create free share links.', 'paywallproject' ), array( 'status' => 403 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Handle POST /staff/article-share — create a free staff share link.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function create_staff_share( WP_REST_Request $request ) {
+		try {
+			/** @var StaffShareService $service */
+			$service = $this->container->get( StaffShareService::class );
+			return new WP_REST_Response(
+				$service->create(
+					get_current_user_id(),
+					absint( $request->get_param( 'post_id' ) ),
+					(int) $request->get_param( 'expiry_days' ),
+					(int) $request->get_param( 'max_opens' )
+				)
+			);
+		} catch ( OperationException $e ) {
+			return $this->operation_error( $e );
+		}
 	}
 
 	/**
