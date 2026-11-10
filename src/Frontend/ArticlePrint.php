@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Restrictions\ContentAccessService;
+use PaywallProjectAccess\Support\ContentSelector;
 use PaywallProjectAccess\Support\Settings;
 use WP_Post;
 
@@ -112,7 +113,7 @@ final class ArticlePrint {
 			'ppaccessPrint',
 			array(
 				'post_id'   => (int) get_the_ID(),
-				'container' => (string) apply_filters( 'ppaccess_js_post_container', (string) $this->settings->get( 'js_post_container', 'article .entry-content' ) ),
+				'container' => (string) apply_filters( 'ppaccess_js_post_container', ContentSelector::resolve( (string) $this->settings->get( 'js_post_container', ContentSelector::DEFAULT ) ) ),
 				// Printed under the featured image when the theme shows none.
 				'caption'   => has_post_thumbnail() ? wp_strip_all_tags( (string) wp_get_attachment_caption( (int) get_post_thumbnail_id() ) ) : '',
 			)

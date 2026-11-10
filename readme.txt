@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.2.0
+Stable tag: 4.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,6 +111,15 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.2.1 =
+* Fix: Gift and staff share links open the full story on block themes such as Twenty Twenty-Five, with no change to the container setting.
+* Fix: The Print button lines up with the story on block themes, and the printed byline keeps its “Written by” and “in”.
+* Fix: Changing an export column’s field updates its heading, and default headings and the Mailing list name stay in the site’s language after you save a template.
+* Fix: The Staff share links tab has its own title and description.
+* Fix: Spanish: the one-off export’s Status options and the MCP guide title are translated.
+* Fix: Reconcile Stripe payments shows only when Stripe is connected.
+* Fix: The checkout form leaves space between the price and its first heading.
 
 = 4.2.0 =
 * Feature: Import subscribers from another platform with a step-by-step wizard in Tools → Import subscribers — straight from MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Subscriptions, Leaky Paywall, Stripe, Ghost or Memberful, or from an export file. Nothing changes until you confirm on the last step, and AI assistants can preview and run an import over MCP.

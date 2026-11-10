@@ -56,6 +56,36 @@ final class ExportTemplates {
 	public const BUTTON_STYLES = array( 'default', 'red', 'primary' );
 
 	/**
+	 * The default headings in English, as the msgids of columns(). A heading
+	 * saved as one of these, or as the translated default, is stored blank
+	 * and filled in on read, so it follows the site language (#347).
+	 */
+	private const ENGLISH_HEADINGS = array(
+		'name'          => 'Name',
+		'first_name'    => 'First name',
+		'last_name'     => 'Last name',
+		'email'         => 'Email',
+		'phone'         => 'Phone',
+		'address'       => 'Address',
+		'address_line1' => 'Address line 1',
+		'address_line2' => 'Address line 2',
+		'city'          => 'City',
+		'state'         => 'State',
+		'zip'           => 'Zip',
+		'country'       => 'Country',
+		'account'       => 'Account number',
+		'level'         => 'Level',
+		'status'        => 'Status',
+		'start_date'    => 'Start date',
+		'expires'       => 'Expires',
+	);
+
+	/**
+	 * The built-in Mailing list's name in English, as its msgid.
+	 */
+	private const MAILING_LIST_ENGLISH_NAME = 'Mailing list';
+
+	/**
 	 * Column keys and their default headings.
 	 *
 	 * @return array<string,string>
@@ -122,7 +152,7 @@ final class ExportTemplates {
 			self::MAILING_LIST_ID => self::normalize(
 				array(
 					'id'              => self::MAILING_LIST_ID,
-					'name'            => __( 'Mailing list', 'paywallproject' ),
+					'name'            => '',
 					'levels'          => array(),
 					'statuses'        => array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL ),
 					'columns'         => array( 'name', 'address', 'city', 'state', 'zip', 'expires' ),
@@ -222,7 +252,7 @@ final class ExportTemplates {
 		$tpl                        = self::normalize( $tpl );
 		$all                        = self::all();
 		$all[ (string) $tpl['id'] ] = $tpl;
-		update_option( self::OPTION, array_values( $all ), false );
+		self::store( $all );
 		return $tpl;
 	}
 
@@ -235,7 +265,53 @@ final class ExportTemplates {
 	public static function delete( string $id ): void {
 		$all = self::all();
 		unset( $all[ $id ] );
-		update_option( self::OPTION, array_values( $all ), false );
+		self::store( $all );
+	}
+
+	/**
+	 * Write templates to the option. A heading left at its field's default,
+	 * and the Mailing list's name left at its default, are stored blank so
+	 * they keep following the site language instead of freezing in the one
+	 * that was active when someone saved (#347).
+	 *
+	 * @param array<string,array<string,mixed>> $all Normalized templates.
+	 * @return void
+	 */
+	private static function store( array $all ): void {
+		$known  = self::columns();
+		$stored = array();
+		foreach ( $all as $tpl ) {
+			foreach ( $tpl['columns'] as $i => $col ) {
+				if ( self::is_default_heading( (string) $col['key'], (string) $col['label'], $known ) ) {
+					$tpl['columns'][ $i ]['label'] = '';
+				}
+			}
+			if ( self::MAILING_LIST_ID === $tpl['id'] && self::is_default_mailing_list_name( (string) $tpl['name'] ) ) {
+				$tpl['name'] = '';
+			}
+			$stored[] = $tpl;
+		}
+		update_option( self::OPTION, $stored, false );
+	}
+
+	/**
+	 * Whether a heading is its field's default, in English or the site language.
+	 *
+	 * @param string               $key   Column key.
+	 * @param string               $label Heading.
+	 * @param array<string,string> $known columns().
+	 */
+	private static function is_default_heading( string $key, string $label, array $known ): bool {
+		return ( $known[ $key ] ?? null ) === $label || ( self::ENGLISH_HEADINGS[ $key ] ?? null ) === $label;
+	}
+
+	/**
+	 * Whether a name is the Mailing list's default, in English or the site language.
+	 *
+	 * @param string $name Template name.
+	 */
+	private static function is_default_mailing_list_name( string $name ): bool {
+		return __( 'Mailing list', 'paywallproject' ) === $name || self::MAILING_LIST_ENGLISH_NAME === $name;
 	}
 
 	/**
@@ -257,7 +333,7 @@ final class ExportTemplates {
 			$label     = trim( (string) ( is_array( $col ) ? ( $col['label'] ?? '' ) : '' ) );
 			$columns[] = array(
 				'key'   => $key,
-				'label' => '' !== $label ? $label : $known[ $key ],
+				'label' => '' === $label || self::ENGLISH_HEADINGS[ $key ] === $label ? $known[ $key ] : $label,
 			);
 		}
 		if ( array() === $columns ) {
@@ -276,6 +352,9 @@ final class ExportTemplates {
 		$format   = (string) ( $tpl['format'] ?? 'csv' );
 		$name     = trim( (string) ( $tpl['name'] ?? '' ) );
 		$style    = (string) ( $tpl['button_style'] ?? 'default' );
+		if ( self::MAILING_LIST_ID === $id && ( '' === $name || self::is_default_mailing_list_name( $name ) ) ) {
+			$name = __( 'Mailing list', 'paywallproject' );
+		}
 		return array(
 			'id'              => $id,
 			'name'            => '' !== $name ? $name : __( 'Subscriber export', 'paywallproject' ),

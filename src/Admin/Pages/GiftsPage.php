@@ -45,6 +45,29 @@ final class GiftsPage extends BasePage {
 	protected string $intro = 'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails. Staff share links are on their own tab.';
 
 	/**
+	 * Renders the page, titled for the tab being shown.
+	 *
+	 * @return void
+	 */
+	public function render(): void {
+		if ( 'staff' === $this->current_view() ) {
+			$this->title = 'Staff share links';
+			$this->intro = 'Free links to paywalled articles that editors created with Share free link. Revoke a link here to lock the article again.';
+		}
+		parent::render();
+	}
+
+	/**
+	 * The tab being shown: gift subscriptions, or staff share links.
+	 *
+	 * @return string 'staff' or 'subscriptions'.
+	 */
+	private function current_view(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view routing.
+		return isset( $_GET['view'] ) && 'staff' === sanitize_key( wp_unslash( (string) $_GET['view'] ) ) ? 'staff' : 'subscriptions';
+	}
+
+	/**
 	 * Renders the page content.
 	 *
 	 * @return void
@@ -52,7 +75,7 @@ final class GiftsPage extends BasePage {
 	protected function render_content(): void {
 		$this->maybe_render_settings_notice();
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display parameters (view, filter, paging); no state change.
-		$view   = isset( $_GET['view'] ) && 'staff' === sanitize_key( wp_unslash( (string) $_GET['view'] ) ) ? 'staff' : 'subscriptions';
+		$view   = $this->current_view();
 		$status = isset( $_GET['ppaccess_gift_status'] ) ? sanitize_key( wp_unslash( (string) $_GET['ppaccess_gift_status'] ) ) : '';
 		// phpcs:enable
 		$this->render_views( $view );

@@ -100,7 +100,9 @@
 		var nodes = [];
 		selectors.forEach(function (sel) {
 			var found = document.querySelectorAll(sel);
-			for (var i = 0; i < found.length; i++) { nodes.push(found[i]); }
+			// A theme can match more than one selector with the same element
+			// (a post content block inside an <article>); handle each once.
+			for (var i = 0; i < found.length; i++) { if (nodes.indexOf(found[i]) === -1) { nodes.push(found[i]); } }
 		});
 		return nodes;
 	}

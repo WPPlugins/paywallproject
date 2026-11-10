@@ -112,8 +112,8 @@ final class ToolsPage extends BasePage {
 						<label for="ppaccess-export-status"><?php esc_html_e( 'Status', 'paywallproject' ); ?></label>
 						<select name="ppaccess_status" id="ppaccess-export-status">
 							<option value=""><?php esc_html_e( 'All statuses', 'paywallproject' ); ?></option>
-							<?php foreach ( array( 'active', 'trialing', 'pending_cancel', 'past_due', 'canceled', 'expired', 'pending_confirmation' ) as $export_status ) : ?>
-								<option value="<?php echo esc_attr( $export_status ); ?>"><?php echo esc_html( ucwords( str_replace( '_', ' ', $export_status ) ) ); ?></option>
+							<?php foreach ( ExportTemplates::status_labels() as $export_status => $export_status_label ) : ?>
+								<option value="<?php echo esc_attr( $export_status ); ?>"><?php echo esc_html( $export_status_label ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<label for="ppaccess-export-expires-from"><?php esc_html_e( 'Expires between', 'paywallproject' ); ?></label>
@@ -245,7 +245,7 @@ final class ToolsPage extends BasePage {
 	 * @return void
 	 */
 	private function render_reconcile_payments_card(): void {
-		if ( ! $this->reconcile_enabled() ) {
+		if ( ! $this->stripe_status_available() ) {
 			return;
 		}
 		?>
@@ -274,8 +274,9 @@ final class ToolsPage extends BasePage {
 	}
 
 	/**
-	 * Whether the Stripe status reconciler shows here: the switch is on and
-	 * Stripe is connected.
+	 * Whether the Stripe reconcile cards show here: the switch is on and
+	 * Stripe is connected. Both cards ask Stripe, so neither is any use
+	 * without a connection (#349).
 	 *
 	 * @return bool
 	 */
@@ -916,7 +917,7 @@ final class ToolsPage extends BasePage {
 					<?php foreach ( (array) $tpl['columns'] as $col ) : ?>
 						<tr>
 							<td>
-								<select name="column_key[]" aria-label="<?php esc_attr_e( 'Field', 'paywallproject' ); ?>">
+								<select name="column_key[]" data-key="<?php echo esc_attr( (string) $col['key'] ); ?>" aria-label="<?php esc_attr_e( 'Field', 'paywallproject' ); ?>">
 									<?php foreach ( $columns as $key => $label ) : ?>
 										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $col['key'], $key ); ?>><?php echo esc_html( $label ); ?></option>
 									<?php endforeach; ?>
@@ -1044,6 +1045,18 @@ final class ToolsPage extends BasePage {
 					if (move < 0 && row.previousElementSibling) { table.insertBefore(row, row.previousElementSibling); }
 					if (move > 0 && row.nextElementSibling) { table.insertBefore(row.nextElementSibling, row); }
 					btn.focus();
+				});
+				// A heading still at its field's default follows the field (#347);
+				// one the admin typed is kept.
+				table.addEventListener('change', function (e) {
+					var select = e.target;
+					if (!select.matches('select[name="column_key[]"]')) { return; }
+					var input = select.closest('tr').querySelector('input[name="column_label[]"]');
+					var prev = select.querySelector('option[value="' + select.getAttribute('data-key') + '"]');
+					if (input && ('' === input.value.trim() || (prev && input.value.trim() === prev.textContent.trim()))) {
+						input.value = select.options[select.selectedIndex].textContent.trim();
+					}
+					select.setAttribute('data-key', select.value);
 				});
 				document.querySelector('[data-add-column]').addEventListener('click', function () {
 					var last = table.rows[table.rows.length - 1];

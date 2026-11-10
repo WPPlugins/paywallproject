@@ -168,7 +168,7 @@ final class McpSettingsPanel {
 				<?php
 				$guide_path = dirname( __DIR__, 3 ) . '/docs/mcp.md';
 				$guide      = is_readable( $guide_path ) ? file_get_contents( $guide_path ) : __( 'The bundled MCP guide is unavailable. Reinstall the plugin to restore it.', 'paywallproject' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- This is a fixed bundled local file, not a remote URL.
-				echo wp_kses_post( self::guide_html( (string) $guide ) );
+				echo wp_kses_post( self::guide_html( self::with_translated_title( (string) $guide ) ) );
 				?>
 			</details>
 		</div>
@@ -385,6 +385,17 @@ final class McpSettingsPanel {
 			<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-mcp-copy="<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Copy', 'paywallproject' ); ?></button>
 		</div>
 		<?php
+	}
+
+	/**
+	 * The bundled guide with its opening heading in the site's language. The
+	 * guide body is English-only, but its title shows as the card's heading,
+	 * so it reads as untranslated on a Spanish site without this (#348).
+	 *
+	 * @param string $markdown Guide Markdown.
+	 */
+	public static function with_translated_title( string $markdown ): string {
+		return (string) preg_replace( '/\A# [^\n]*/', '# ' . __( 'Connect your site to an MCP client', 'paywallproject' ), $markdown, 1 );
 	}
 
 	/**

@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\Frontend;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
+use PaywallProjectAccess\Support\ContentSelector;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
@@ -77,8 +78,8 @@ final class FrontendAssets {
 			return;
 		}
 
-		$post_container = (string) $this->settings->get( 'js_post_container', 'article .entry-content' );
-		$page_container = (string) $this->settings->get( 'js_page_container', 'article .entry-content' );
+		$post_container = ContentSelector::resolve( (string) $this->settings->get( 'js_post_container', ContentSelector::DEFAULT ) );
+		$page_container = ContentSelector::resolve( (string) $this->settings->get( 'js_page_container', ContentSelector::DEFAULT ) );
 		$post_container = (string) apply_filters( 'ppaccess_js_post_container', $post_container );
 		$page_container = (string) apply_filters( 'ppaccess_js_page_container', $page_container );
 		$layout         = (string) $this->settings->get( 'paywall_layout', 'inline' );

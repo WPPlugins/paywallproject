@@ -14,6 +14,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin\Pages;
 
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Support\ContentSelector;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -60,8 +61,8 @@ final class RestrictionsPage extends BasePage {
 		$bypass_tags  = array_map( 'absint', (array) $settings->get( 'bypass_tags', array() ) );
 		$period_value = max( 1, (int) $settings->get( 'meter_period_value', 30 ) );
 		$period_unit  = (string) $settings->get( 'meter_period_unit', 'days' );
-		$js_post_sel  = (string) $settings->get( 'js_post_container', 'article .entry-content' );
-		$js_page_sel  = (string) $settings->get( 'js_page_container', 'article .entry-content' );
+		$js_post_sel  = ContentSelector::resolve( (string) $settings->get( 'js_post_container', ContentSelector::DEFAULT ) );
+		$js_page_sel  = ContentSelector::resolve( (string) $settings->get( 'js_page_container', ContentSelector::DEFAULT ) );
 		$row_renderer = new SettingsPage( $this->container );
 
 		/** @var LevelRepository $level_repo */

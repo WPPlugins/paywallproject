@@ -378,6 +378,19 @@ h1,
 	margin: 12pt 0 4pt !important;
 }
 
+/* A block theme's byline row ("Written by", author, "in", categories) stays
+ * one line rather than a stack of four (#344). */
+.wp-block-group.is-layout-flex:has(> .wp-block-post-author-name, > .wp-block-post-author, > .wp-block-post-terms, > .wp-block-post-date) {
+	display: flex !important;
+	flex-wrap: wrap !important;
+	align-items: baseline !important;
+	gap: 0 .3em !important;
+}
+
+.wp-block-group.is-layout-flex:has(> .wp-block-post-author-name, > .wp-block-post-author, > .wp-block-post-terms, > .wp-block-post-date) > * {
+	margin: 0 !important;
+}
+
 /* Kicker, byline and date. */
 .cat-links,
 .entry-categories,

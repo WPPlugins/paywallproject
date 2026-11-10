@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: PaywallProject 4.0.1\n"
+"Project-Id-Version: PaywallProject 4.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paywallproject\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-07T15:19:53+00:00\n"
+"POT-Creation-Date: 2026-11-10T01:44:20+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: paywallproject\n"
@@ -1247,7 +1247,7 @@ msgstr ""
 #: src/Admin/AdminMenu.php:188
 #: src/Admin/AdminMenu.php:189
 #: src/Admin/AdminMenu.php:196
-#: src/Admin/AdminPageText.php:59
+#: src/Admin/AdminPageText.php:61
 msgid "Transaction"
 msgstr ""
 
@@ -1262,20 +1262,20 @@ msgid "Dashboard"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:50
-#: src/Admin/AdminPageText.php:54
+#: src/Admin/AdminPageText.php:56
 #: src/Export/ExportFileWriter.php:96
 msgid "Subscribers"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:56
-#: src/Admin/AdminPageText.php:40
+#: src/Admin/AdminPageText.php:42
 #: src/Groups/GroupRepository.php:31
 msgid "Group Accounts"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:62
 #: src/Admin/Pages/ToolsPage.php:104
-#: src/Admin/Pages/ToolsPage.php:885
+#: src/Admin/Pages/ToolsPage.php:886
 msgid "Levels"
 msgstr ""
 
@@ -1296,17 +1296,17 @@ msgid "Restrictions"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:80
-#: src/Admin/AdminPageText.php:42
+#: src/Admin/AdminPageText.php:44
 msgid "IP Protection"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:86
-#: src/Admin/AdminPageText.php:47
+#: src/Admin/AdminPageText.php:49
 msgid "Paywall"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:92
-#: src/Admin/AdminPageText.php:60
+#: src/Admin/AdminPageText.php:62
 #: src/Admin/Pages/SubscriberDetailPage.php:345
 msgid "Transactions"
 msgstr ""
@@ -1331,13 +1331,13 @@ msgid "Emails"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:122
-#: src/Admin/AdminPageText.php:56
+#: src/Admin/AdminPageText.php:58
 #: src/Admin/Pages/McpSettingsPanel.php:154
 msgid "Tools"
 msgstr ""
 
 #: src/Admin/AdminPageRegistry.php:128
-#: src/Admin/AdminPageText.php:51
+#: src/Admin/AdminPageText.php:53
 #: src/Admin/Pages/ImportWizardPanel.php:567
 msgid "Settings"
 msgstr ""
@@ -1369,7 +1369,7 @@ msgstr ""
 #: src/Admin/AdminPageText.php:37
 #: src/Admin/ListTables/TransactionsListTable.php:374
 #: src/Admin/Pages/AnalyticsPage.php:173
-#: src/Admin/Pages/GiftsPage.php:154
+#: src/Admin/Pages/GiftsPage.php:177
 msgid "Gift subscriptions"
 msgstr ""
 
@@ -1381,131 +1381,142 @@ msgstr ""
 msgid "Inspect purchased gifts, delivery status, redemption status, and resend recipient emails. Staff share links are on their own tab."
 msgstr ""
 
+#: src/Admin/AdminPageText.php:40
+#: src/Admin/Pages/AnalyticsPage.php:195
+#: src/Admin/Pages/GiftsPage.php:178
+#: src/Admin/Pages/SettingsPage.php:1553
+msgid "Staff share links"
+msgstr ""
+
 #: src/Admin/AdminPageText.php:41
-msgid "Manage subscriber teams and track seat usage across all groups."
+msgid "Free links to paywalled articles that editors created with Share free link. Revoke a link here to lock the article again."
 msgstr ""
 
 #: src/Admin/AdminPageText.php:43
+msgid "Manage subscriber teams and track seat usage across all groups."
+msgstr ""
+
+#: src/Admin/AdminPageText.php:45
 msgid "IP-based metering — the sole gate for anonymous and free-registered visitors."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:44
+#: src/Admin/AdminPageText.php:46
 #: src/Admin/ListTables/SubscribersListTable.php:391
 msgid "Subscription levels"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:45
+#: src/Admin/AdminPageText.php:47
 msgid "Define the plans readers can subscribe to — pricing, billing intervals, and access rules."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:46
+#: src/Admin/AdminPageText.php:48
 msgid "Setup wizard"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:48
+#: src/Admin/AdminPageText.php:50
 msgid "Style the paywall card readers see — preset, layout, copy, plan tiles, and live preview."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:49
+#: src/Admin/AdminPageText.php:51
 #: src/Migration/LeakyPaywallSettings.php:242
 msgid "Content restrictions"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:50
+#: src/Admin/AdminPageText.php:52
 msgid "Decide which post types, taxonomies, and visitors hit the paywall."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:52
+#: src/Admin/AdminPageText.php:54
 msgid "General preferences, Stripe keys, captcha, and other plugin-wide configuration."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:53
+#: src/Admin/AdminPageText.php:55
 msgid "Subscriber detail"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:55
+#: src/Admin/AdminPageText.php:57
 msgid "Browse, filter, and manage every reader account in one place."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:57
+#: src/Admin/AdminPageText.php:59
 msgid "Import, export, inspect system events, and migrate from Leaky Paywall."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:58
+#: src/Admin/AdminPageText.php:60
 msgid "Import subscribers from another platform, export them, and inspect system events."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:61
+#: src/Admin/AdminPageText.php:63
 msgid "Every Stripe charge, refund, and free claim — searchable and filterable."
 msgstr ""
 
-#: src/Admin/AdminPageText.php:62
+#: src/Admin/AdminPageText.php:64
 msgid "General"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:63
+#: src/Admin/AdminPageText.php:65
 #: src/Admin/Pages/OnboardingPage.php:90
 #: src/Admin/Pages/OnboardingPage.php:237
 msgid "Pages"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:64
+#: src/Admin/AdminPageText.php:66
 #: src/Admin/Pages/ImportWizardPanel.php:231
 #: src/Admin/Pages/SubscribersPage.php:211
-#: src/Admin/Pages/ToolsPage.php:399
+#: src/Admin/Pages/ToolsPage.php:400
 msgid "Stripe"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:65
+#: src/Admin/AdminPageText.php:67
 #: src/Integrations/WooCommerce/AdminIntegration.php:72
 msgid "WooCommerce"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:66
+#: src/Admin/AdminPageText.php:68
 msgid "Captcha"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:67
+#: src/Admin/AdminPageText.php:69
 msgid "Slack"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:68
+#: src/Admin/AdminPageText.php:70
 msgid "Newsletter Glue"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:69
+#: src/Admin/AdminPageText.php:71
 #: src/EEdition/MediaControl.php:140
 msgid "E-edition"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:70
+#: src/Admin/AdminPageText.php:72
 msgid "Webhooks"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:71
+#: src/Admin/AdminPageText.php:73
 #: src/Admin/Pages/EmailsPage.php:446
 msgid "Abandoned checkout"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:72
+#: src/Admin/AdminPageText.php:74
 msgid "Email defaults"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:73
+#: src/Admin/AdminPageText.php:75
 msgid "Registration fields"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:74
+#: src/Admin/AdminPageText.php:76
 #: src/Admin/Pages/SettingsPage.php:1614
 #: src/AiShield/AiShield.php:384
 msgid "AI Shield"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:75
+#: src/Admin/AdminPageText.php:77
 msgid "Advanced"
 msgstr ""
 
-#: src/Admin/AdminPageText.php:76
+#: src/Admin/AdminPageText.php:78
 #: src/Admin/Pages/McpSettingsPanel.php:105
 msgid "AI and MCP"
 msgstr ""
@@ -1639,8 +1650,8 @@ msgstr ""
 #: src/Admin/Pages/LevelsPage.php:1394
 #: src/Admin/Pages/SubscriberDetailPage.php:150
 #: src/Admin/Pages/SubscribersPage.php:162
-#: src/Admin/Pages/ToolsPage.php:392
-#: src/Export/ExportTemplates.php:68
+#: src/Admin/Pages/ToolsPage.php:393
+#: src/Export/ExportTemplates.php:98
 #: src/Frontend/AccountShortcode.php:988
 #: src/Frontend/AuthShortcodes.php:34
 #: src/Frontend/CheckoutRenderer.php:270
@@ -1680,7 +1691,7 @@ msgstr ""
 #: src/Admin/CheckoutPreviewRenderer.php:218
 #: src/Admin/ListTables/CouponsListTable.php:203
 #: src/Admin/Pages/LevelsPage.php:179
-#: src/Admin/Pages/ToolsPage.php:826
+#: src/Admin/Pages/ToolsPage.php:827
 #: src/Frontend/CheckoutRenderer.php:716
 msgid "Edit"
 msgstr ""
@@ -1770,7 +1781,7 @@ msgstr ""
 #: src/Admin/Pages/ImportWizardPanel.php:413
 #: src/Admin/Pages/SubscriberDetailPage.php:243
 #: src/Admin/Pages/SubscriberDetailPage.php:269
-#: src/Export/ExportTemplates.php:76
+#: src/Export/ExportTemplates.php:106
 #: src/Frontend/CheckoutRenderer.php:905
 #: src/Frontend/CheckoutRenderer.php:1200
 #: src/Frontend/CheckoutRenderer.php:1260
@@ -2004,8 +2015,8 @@ msgstr ""
 #: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:75
 #: src/Admin/Pages/AnalyticsPage.php:421
 #: src/Admin/Pages/DashboardPage.php:403
-#: src/Admin/Pages/GiftsPage.php:199
-#: src/Admin/Pages/GiftsPage.php:215
+#: src/Admin/Pages/GiftsPage.php:222
+#: src/Admin/Pages/GiftsPage.php:238
 #: src/Admin/Pages/SubscriberDetailPage.php:587
 #: src/Admin/Pages/SubscriberDetailPage.php:685
 #: src/Insights/ReadingHistoryPrivacy.php:111
@@ -2020,10 +2031,10 @@ msgstr ""
 #: src/Admin/ListTables/CouponsListTable.php:65
 #: src/Admin/ListTables/SubscribersListTable.php:54
 #: src/Admin/ListTables/TransactionsListTable.php:63
-#: src/Admin/Pages/GiftsPage.php:73
-#: src/Admin/Pages/GiftsPage.php:94
-#: src/Admin/Pages/GiftsPage.php:205
-#: src/Admin/Pages/GiftsPage.php:234
+#: src/Admin/Pages/GiftsPage.php:96
+#: src/Admin/Pages/GiftsPage.php:117
+#: src/Admin/Pages/GiftsPage.php:228
+#: src/Admin/Pages/GiftsPage.php:257
 #: src/Admin/Pages/GroupAccountsPage.php:405
 #: src/Admin/Pages/ImportWizardPanel.php:231
 #: src/Admin/Pages/McpSettingsPanel.php:108
@@ -2034,7 +2045,7 @@ msgstr ""
 #: src/Admin/Pages/SubscribersPage.php:188
 #: src/Admin/Pages/ToolsPage.php:112
 #: src/Admin/Pages/TransactionDetailPage.php:124
-#: src/Export/ExportTemplates.php:79
+#: src/Export/ExportTemplates.php:109
 #: src/Frontend/AccountShortcode.php:989
 #: src/Frontend/GroupDashboardShortcode.php:112
 msgid "Status"
@@ -2338,8 +2349,8 @@ msgstr ""
 #: src/Admin/Pages/AnalyticsPage.php:834
 #: src/Admin/Pages/CouponsPage.php:132
 #: src/Admin/Pages/DashboardPage.php:181
-#: src/Admin/Pages/GiftsPage.php:200
-#: src/Admin/Pages/GiftsPage.php:220
+#: src/Admin/Pages/GiftsPage.php:223
+#: src/Admin/Pages/GiftsPage.php:243
 #: src/Admin/Pages/TransactionDetailPage.php:158
 msgid "Type"
 msgstr ""
@@ -2363,12 +2374,12 @@ msgstr ""
 #: src/Admin/ListTables/CouponsListTable.php:64
 #: src/Admin/ListTables/SubscribersListTable.php:55
 #: src/Admin/Pages/CouponsPage.php:184
-#: src/Admin/Pages/GiftsPage.php:203
-#: src/Admin/Pages/GiftsPage.php:223
+#: src/Admin/Pages/GiftsPage.php:226
+#: src/Admin/Pages/GiftsPage.php:246
 #: src/Admin/Pages/SubscriberDetailPage.php:123
 #: src/Admin/Pages/SubscribersPage.php:200
-#: src/Admin/Pages/ToolsPage.php:395
-#: src/Export/ExportTemplates.php:81
+#: src/Admin/Pages/ToolsPage.php:396
+#: src/Export/ExportTemplates.php:111
 #: src/Frontend/AccountShortcode.php:182
 msgid "Expires"
 msgstr ""
@@ -2379,9 +2390,9 @@ msgid "Subscribe link"
 msgstr ""
 
 #: src/Admin/ListTables/CouponsListTable.php:67
-#: src/Admin/Pages/GiftsPage.php:96
-#: src/Admin/Pages/GiftsPage.php:206
-#: src/Admin/Pages/GiftsPage.php:235
+#: src/Admin/Pages/GiftsPage.php:119
+#: src/Admin/Pages/GiftsPage.php:229
+#: src/Admin/Pages/GiftsPage.php:258
 #: src/Admin/Pages/GroupAccountsPage.php:293
 #: src/Admin/Pages/GroupAccountsPage.php:407
 #: src/Admin/Pages/IpProtectionPage.php:176
@@ -2432,7 +2443,7 @@ msgstr ""
 #: src/Admin/Pages/LevelsPage.php:122
 #: src/Admin/Pages/LevelsPage.php:259
 #: src/Admin/Pages/SubscriberDetailPage.php:219
-#: src/Export/ExportTemplates.php:65
+#: src/Export/ExportTemplates.php:95
 #: src/Frontend/AccountShortcode.php:987
 #: src/Frontend/GroupDashboardShortcode.php:110
 msgid "Name"
@@ -2443,17 +2454,17 @@ msgstr ""
 #: src/Admin/Pages/AnalyticsPage.php:638
 #: src/Admin/Pages/AnalyticsPage.php:898
 #: src/Admin/Pages/DashboardPage.php:430
-#: src/Admin/Pages/GiftsPage.php:91
+#: src/Admin/Pages/GiftsPage.php:114
 #: src/Admin/Pages/GroupAccountsPage.php:130
 #: src/Admin/Pages/GroupAccountsPage.php:290
 #: src/Admin/Pages/GroupAccountsPage.php:368
 #: src/Admin/Pages/ImportWizardPanel.php:231
 #: src/Admin/Pages/SubscriberDetailPage.php:185
 #: src/Admin/Pages/SubscribersPage.php:177
-#: src/Admin/Pages/ToolsPage.php:393
+#: src/Admin/Pages/ToolsPage.php:394
 #: src/Admin/Pages/TransactionDetailPage.php:154
 #: src/Export/ExportFileWriter.php:96
-#: src/Export/ExportTemplates.php:78
+#: src/Export/ExportTemplates.php:108
 msgid "Level"
 msgstr ""
 
@@ -2466,7 +2477,7 @@ msgstr ""
 #: src/Admin/Pages/CouponsPage.php:216
 #: src/Admin/Pages/LevelsPage.php:841
 #: src/Admin/Pages/SubscribersPage.php:228
-#: src/Admin/Pages/ToolsPage.php:1010
+#: src/Admin/Pages/ToolsPage.php:1011
 msgid "Cancel"
 msgstr ""
 
@@ -2497,9 +2508,9 @@ msgstr ""
 
 #: src/Admin/ListTables/SubscribersListTable.php:327
 #: src/Admin/Pages/AnalyticsPage.php:539
-#: src/Admin/Pages/GiftsPage.php:223
+#: src/Admin/Pages/GiftsPage.php:246
 #: src/Admin/Pages/SubscriberDetailPage.php:123
-#: src/Admin/Pages/ToolsPage.php:745
+#: src/Admin/Pages/ToolsPage.php:746
 #: src/Frontend/AccountShortcode.php:272
 #: src/Frontend/StaffShareUi.php:247
 msgid "Never"
@@ -2565,7 +2576,7 @@ msgstr ""
 
 #: src/Admin/ListTables/SubscribersListTable.php:420
 #: src/Admin/ListTables/TransactionsListTable.php:378
-#: src/Admin/Pages/GiftsPage.php:81
+#: src/Admin/Pages/GiftsPage.php:104
 msgid "Filter"
 msgstr ""
 
@@ -2577,7 +2588,7 @@ msgstr ""
 #: src/Admin/ListTables/TransactionsListTable.php:62
 #: src/Admin/Pages/AnalyticsPage.php:346
 #: src/Admin/Pages/DashboardPage.php:300
-#: src/Admin/Pages/GiftsPage.php:92
+#: src/Admin/Pages/GiftsPage.php:115
 #: src/Admin/Pages/SubscriberDetailPage.php:354
 #: src/Admin/Pages/TransactionDetailPage.php:114
 #: src/Admin/Pages/TransactionDetailPage.php:254
@@ -2876,12 +2887,6 @@ msgstr ""
 msgid "%1$s opened · %2$s"
 msgstr ""
 
-#: src/Admin/Pages/AnalyticsPage.php:195
-#: src/Admin/Pages/GiftsPage.php:155
-#: src/Admin/Pages/SettingsPage.php:1553
-msgid "Staff share links"
-msgstr ""
-
 #. translators: %s: times readers opened staff share links
 #: src/Admin/Pages/AnalyticsPage.php:201
 #, php-format
@@ -3015,7 +3020,7 @@ msgstr[1] ""
 
 #: src/Admin/Pages/AnalyticsPage.php:399
 #: src/Admin/Pages/AnalyticsPage.php:566
-#: src/Admin/Pages/ToolsPage.php:367
+#: src/Admin/Pages/ToolsPage.php:368
 msgid "Export CSV"
 msgstr ""
 
@@ -3039,7 +3044,7 @@ msgstr ""
 #: src/Admin/Pages/AnalyticsPage.php:605
 #: src/Admin/Pages/DashboardPage.php:372
 #: src/Admin/Pages/DashboardPage.php:402
-#: src/Admin/Pages/ToolsPage.php:391
+#: src/Admin/Pages/ToolsPage.php:392
 msgid "Reader"
 msgstr ""
 
@@ -3198,9 +3203,9 @@ msgstr ""
 #: src/Admin/Pages/AnalyticsPage.php:649
 #: src/Admin/Pages/AnalyticsPage.php:905
 #: src/Admin/Pages/DashboardPage.php:438
-#: src/Admin/Pages/GiftsPage.php:108
-#: src/Admin/Pages/GiftsPage.php:113
-#: src/Admin/Pages/GiftsPage.php:290
+#: src/Admin/Pages/GiftsPage.php:131
+#: src/Admin/Pages/GiftsPage.php:136
+#: src/Admin/Pages/GiftsPage.php:313
 #: src/Admin/Pages/GroupAccountsPage.php:315
 #: src/Admin/Pages/GroupAccountsPage.php:363
 msgid "(unknown)"
@@ -3489,8 +3494,8 @@ msgstr ""
 #: src/Admin/Pages/CheckoutPage.php:112
 #: src/Admin/Pages/PaywallPage.php:168
 #: src/Admin/Pages/PaywallPage.php:469
-#: src/Admin/Pages/RestrictionsPage.php:86
-#: src/Admin/Pages/RestrictionsPage.php:398
+#: src/Admin/Pages/RestrictionsPage.php:87
+#: src/Admin/Pages/RestrictionsPage.php:399
 #: src/Admin/Pages/SettingsPage.php:119
 #: src/Admin/Pages/SubscriberDetailPage.php:277
 msgid "Save changes"
@@ -3793,10 +3798,10 @@ msgid "dFlip"
 msgstr ""
 
 #: src/Admin/Pages/EEditionSettingsPanel.php:95
-#: src/Admin/Pages/GiftsPage.php:182
+#: src/Admin/Pages/GiftsPage.php:205
 #: src/Admin/Pages/ImportWizardPanel.php:417
 #: src/Admin/Pages/SubscribersPage.php:191
-#: src/Export/ExportTemplates.php:105
+#: src/Export/ExportTemplates.php:135
 #: src/Migration/Sources/LeakyPaywallSource.php:363
 #: src/Migration/Sources/StripeSource.php:158
 #: src/Migration/Sources/WooSubscriptionsSource.php:376
@@ -4021,7 +4026,7 @@ msgid "Template"
 msgstr ""
 
 #: src/Admin/Pages/EmailsPage.php:136
-#: src/Admin/Pages/ToolsPage.php:1009
+#: src/Admin/Pages/ToolsPage.php:1010
 msgid "Save template"
 msgstr ""
 
@@ -4210,63 +4215,63 @@ msgstr ""
 msgid "Revert this level to the default welcome email? The custom version will be removed."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:75
+#: src/Admin/Pages/GiftsPage.php:98
 msgid "All gifts"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:82
+#: src/Admin/Pages/GiftsPage.php:105
 msgid "Gift settings"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:88
-#: src/Admin/Pages/GiftsPage.php:202
-#: src/Admin/Pages/GiftsPage.php:222
+#: src/Admin/Pages/GiftsPage.php:111
+#: src/Admin/Pages/GiftsPage.php:225
+#: src/Admin/Pages/GiftsPage.php:245
 #: src/Admin/Pages/ImportWizardPanel.php:430
 #: src/Admin/Pages/OnboardingPage.php:254
 msgid "Created"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:89
+#: src/Admin/Pages/GiftsPage.php:112
 #: src/Frontend/GiftShortcodes.php:287
 msgid "Buyer"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:90
+#: src/Admin/Pages/GiftsPage.php:113
 #: src/Frontend/GiftShortcodes.php:271
 msgid "Recipient"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:93
+#: src/Admin/Pages/GiftsPage.php:116
 #: src/Frontend/GiftShortcodes.php:303
 #: src/Frontend/GiftShortcodes.php:355
 msgid "Delivery"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:95
+#: src/Admin/Pages/GiftsPage.php:118
 msgid "Stripe PI"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:101
+#: src/Admin/Pages/GiftsPage.php:124
 msgid "No gift subscriptions found."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:123
+#: src/Admin/Pages/GiftsPage.php:146
 msgid "Immediate"
 msgstr ""
 
 #. translators: %s: delivered date/time.
-#: src/Admin/Pages/GiftsPage.php:125
+#: src/Admin/Pages/GiftsPage.php:148
 #, php-format
 msgid "Sent %s"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:132
+#: src/Admin/Pages/GiftsPage.php:155
 msgid "Resend email"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:183
+#: src/Admin/Pages/GiftsPage.php:206
 #: src/Admin/Pages/SubscribersPage.php:195
-#: src/Export/ExportTemplates.php:110
+#: src/Export/ExportTemplates.php:140
 #: src/Frontend/AccountShortcode.php:815
 #: src/Migration/Sources/LeakyPaywallSource.php:369
 #: src/Migration/Sources/MemberPressSource.php:224
@@ -4275,75 +4280,75 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:184
+#: src/Admin/Pages/GiftsPage.php:207
 #: src/Frontend/AccountShortcode.php:814
 msgid "Revoked"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:185
+#: src/Admin/Pages/GiftsPage.php:208
 msgid "Max opens reached"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:194
+#: src/Admin/Pages/GiftsPage.php:217
 msgid "Free links that staff created with “Share free link” in the post editor or the post list. Anyone with a link can read that one article without an account. They do not use subscriber gifts and are not counted as gifts in reports."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:201
-#: src/Admin/Pages/GiftsPage.php:221
+#: src/Admin/Pages/GiftsPage.php:224
+#: src/Admin/Pages/GiftsPage.php:244
 msgid "Creator"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:204
-#: src/Admin/Pages/GiftsPage.php:224
+#: src/Admin/Pages/GiftsPage.php:227
+#: src/Admin/Pages/GiftsPage.php:247
 msgid "Opens"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:211
+#: src/Admin/Pages/GiftsPage.php:234
 msgid "No staff share links yet. Staff can create one with “Share free link” in the editor of any paywalled article, or from its row in the post list."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:218
+#: src/Admin/Pages/GiftsPage.php:241
 msgid "Share link"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:220
+#: src/Admin/Pages/GiftsPage.php:243
 msgid "Staff link"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:221
+#: src/Admin/Pages/GiftsPage.php:244
 msgid "(deleted user)"
 msgstr ""
 
 #. translators: 1: times opened, 2: max opens allowed
-#: src/Admin/Pages/GiftsPage.php:229
+#: src/Admin/Pages/GiftsPage.php:252
 #, php-format
 msgid "%1$s of %2$s"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:241
+#: src/Admin/Pages/GiftsPage.php:264
 #: src/Admin/Pages/McpSettingsPanel.php:219
 #: src/Admin/Pages/McpSettingsPanel.php:320
 #: src/Frontend/AccountShortcode.php:873
 msgid "Revoke"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:266
+#: src/Admin/Pages/GiftsPage.php:289
 msgid "Staff share links are turned off."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:267
+#: src/Admin/Pages/GiftsPage.php:290
 msgid "Turn them on to let editors create free links to paywalled articles from the post editor and the post list."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:269
+#: src/Admin/Pages/GiftsPage.php:292
 msgid "Links created before it was turned off still work until they expire. You can revoke them below."
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:272
+#: src/Admin/Pages/GiftsPage.php:295
 msgid "Turn on in Settings → Advanced"
 msgstr ""
 
-#: src/Admin/Pages/GiftsPage.php:274
+#: src/Admin/Pages/GiftsPage.php:297
 msgid "An administrator can turn them on in PaywallProject → Settings → Advanced."
 msgstr ""
 
@@ -4573,7 +4578,7 @@ msgstr ""
 #: src/Admin/Pages/ImportWizardPanel.php:396
 #: src/Admin/Pages/SubscriberDetailPage.php:157
 #: src/Admin/Pages/SubscribersPage.php:169
-#: src/Export/ExportTemplates.php:66
+#: src/Export/ExportTemplates.php:96
 #: src/Frontend/AccountShortcode.php:709
 #: src/Frontend/AccountShortcode.php:1025
 #: src/Frontend/CheckoutRenderer.php:258
@@ -4587,8 +4592,8 @@ msgstr ""
 #: src/Admin/Pages/ImportWizardPanel.php:397
 #: src/Admin/Pages/SubscriberDetailPage.php:161
 #: src/Admin/Pages/SubscribersPage.php:173
-#: src/Admin/Pages/ToolsPage.php:958
-#: src/Export/ExportTemplates.php:67
+#: src/Admin/Pages/ToolsPage.php:959
+#: src/Export/ExportTemplates.php:97
 #: src/Frontend/AccountShortcode.php:713
 #: src/Frontend/AccountShortcode.php:1029
 #: src/Frontend/CheckoutRenderer.php:264
@@ -4623,7 +4628,7 @@ msgid "All seats are filled. Increase the seat count above to add more members."
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:69
-#: src/Admin/Pages/ToolsPage.php:868
+#: src/Admin/Pages/ToolsPage.php:869
 msgid "Back to Tools"
 msgstr ""
 
@@ -4855,7 +4860,7 @@ msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:228
 #: src/Admin/Pages/ToolsPage.php:195
-#: src/Admin/Pages/ToolsPage.php:355
+#: src/Admin/Pages/ToolsPage.php:356
 msgid "Show"
 msgstr ""
 
@@ -4865,7 +4870,7 @@ msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:231
 #: src/Admin/Pages/SubscriberDetailPage.php:486
-#: src/Admin/Pages/ToolsPage.php:400
+#: src/Admin/Pages/ToolsPage.php:401
 msgid "Result"
 msgstr ""
 
@@ -4876,7 +4881,7 @@ msgid "Notes"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:242
-#: src/Admin/Pages/ToolsPage.php:380
+#: src/Admin/Pages/ToolsPage.php:381
 msgid "Back"
 msgstr ""
 
@@ -5025,7 +5030,7 @@ msgstr ""
 #: src/Admin/Pages/ImportWizardPanel.php:406
 #: src/Admin/Pages/SubscriberDetailPage.php:272
 #: src/Admin/Pages/SubscriberDetailPage.php:381
-#: src/Export/ExportTemplates.php:69
+#: src/Export/ExportTemplates.php:99
 msgid "Phone"
 msgstr ""
 
@@ -5034,19 +5039,19 @@ msgid "Shipping name"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:408
-#: src/Export/ExportTemplates.php:71
+#: src/Export/ExportTemplates.php:101
 msgid "Address line 1"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:409
-#: src/Export/ExportTemplates.php:72
+#: src/Export/ExportTemplates.php:102
 msgid "Address line 2"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:410
 #: src/Admin/Pages/SubscriberDetailPage.php:231
 #: src/Admin/Pages/SubscriberDetailPage.php:257
-#: src/Export/ExportTemplates.php:73
+#: src/Export/ExportTemplates.php:103
 #: src/Frontend/CheckoutRenderer.php:1196
 #: src/Frontend/CheckoutRenderer.php:1256
 #: src/Frontend/GiftShortcodes.php:531
@@ -5054,7 +5059,7 @@ msgid "City"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:411
-#: src/Export/ExportTemplates.php:74
+#: src/Export/ExportTemplates.php:104
 #: src/Frontend/CheckoutRenderer.php:1209
 #: src/Frontend/CheckoutRenderer.php:1269
 #: src/Frontend/GiftShortcodes.php:532
@@ -5077,7 +5082,7 @@ msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:418
 #: src/Admin/Pages/SubscribersPage.php:193
-#: src/Export/ExportTemplates.php:106
+#: src/Export/ExportTemplates.php:136
 #: src/Migration/Sources/StripeSource.php:159
 msgid "Trialing"
 msgstr ""
@@ -5124,8 +5129,8 @@ msgid "Updated"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:432
-#: src/Admin/Pages/ToolsPage.php:362
-#: src/Admin/Pages/ToolsPage.php:769
+#: src/Admin/Pages/ToolsPage.php:363
+#: src/Admin/Pages/ToolsPage.php:770
 msgid "Skipped"
 msgstr ""
 
@@ -6201,12 +6206,12 @@ msgid "Each row grants access to N posts of a given post type, optionally narrow
 msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:588
-#: src/Admin/Pages/RestrictionsPage.php:142
+#: src/Admin/Pages/RestrictionsPage.php:143
 msgid "Number allowed"
 msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:589
-#: src/Admin/Pages/RestrictionsPage.php:140
+#: src/Admin/Pages/RestrictionsPage.php:141
 msgid "Post type"
 msgstr ""
 
@@ -6417,8 +6422,8 @@ msgid "Required"
 msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:1390
-#: src/Admin/Pages/ToolsPage.php:914
-#: src/Admin/Pages/ToolsPage.php:919
+#: src/Admin/Pages/ToolsPage.php:915
+#: src/Admin/Pages/ToolsPage.php:920
 msgid "Field"
 msgstr ""
 
@@ -6759,6 +6764,10 @@ msgstr ""
 msgid "Test connection"
 msgstr ""
 
+#: src/Admin/Pages/McpSettingsPanel.php:398
+msgid "Connect your site to an MCP client"
+msgstr ""
+
 #: src/Admin/Pages/OnboardingPage.php:88
 #: src/Admin/Pages/OnboardingPage.php:121
 #: src/Admin/Pages/SettingsPage.php:847
@@ -7066,8 +7075,8 @@ msgstr ""
 
 #: src/Admin/Pages/PaywallPage.php:167
 #: src/Admin/Pages/PaywallPage.php:470
-#: src/Admin/Pages/RestrictionsPage.php:85
-#: src/Admin/Pages/RestrictionsPage.php:399
+#: src/Admin/Pages/RestrictionsPage.php:86
+#: src/Admin/Pages/RestrictionsPage.php:400
 msgid "Reset changes"
 msgstr ""
 
@@ -7240,8 +7249,8 @@ msgstr ""
 #: src/Admin/Pages/PaywallPage.php:413
 #: src/Admin/Pages/PaywallPage.php:436
 #: src/Admin/Pages/PaywallPage.php:1044
-#: src/Admin/Pages/ToolsPage.php:914
-#: src/Admin/Pages/ToolsPage.php:925
+#: src/Admin/Pages/ToolsPage.php:915
+#: src/Admin/Pages/ToolsPage.php:926
 msgid "Heading"
 msgstr ""
 
@@ -7448,204 +7457,204 @@ msgstr ""
 msgid "Sample article"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:85
-#: src/Admin/Pages/RestrictionsPage.php:399
+#: src/Admin/Pages/RestrictionsPage.php:86
+#: src/Admin/Pages/RestrictionsPage.php:400
 msgid "Reset all restriction settings to defaults?"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:91
+#: src/Admin/Pages/RestrictionsPage.php:92
 msgid "Use the settings below to set your content restrictions. You can also set individual post restrictions in the Visibility metabox on each post."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:94
+#: src/Admin/Pages/RestrictionsPage.php:95
 msgid "Metering"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:95
+#: src/Admin/Pages/RestrictionsPage.php:96
 msgid "Limited article window"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:110
+#: src/Admin/Pages/RestrictionsPage.php:111
 msgid "How long a viewed-article entry stays counted before the meter forgets it."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:117
+#: src/Admin/Pages/RestrictionsPage.php:118
 msgid "Article detection"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:118
+#: src/Admin/Pages/RestrictionsPage.php:119
 msgid "Article container selector (posts)"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:121
+#: src/Admin/Pages/RestrictionsPage.php:122
 msgid "CSS selector for the post body. The resolver hides this container until it decides whether to show the article or the paywall."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:124
+#: src/Admin/Pages/RestrictionsPage.php:125
 msgid "Article container selector (pages)"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:127
+#: src/Admin/Pages/RestrictionsPage.php:128
 msgid "CSS selector for page body content. Defaults match most themes."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:134
+#: src/Admin/Pages/RestrictionsPage.php:135
 msgid "Restriction rules"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:141
+#: src/Admin/Pages/RestrictionsPage.php:142
 msgid "Taxonomy"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:141
+#: src/Admin/Pages/RestrictionsPage.php:142
 msgid "category, tag, etc."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:169
+#: src/Admin/Pages/RestrictionsPage.php:170
 msgid "+ Add restricted content"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:171
+#: src/Admin/Pages/RestrictionsPage.php:172
 msgid "When no rules are added, all content is allowed. Add a rule to restrict matching content; Number Allowed is the free article allowance before the paywall appears."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:176
+#: src/Admin/Pages/RestrictionsPage.php:177
 msgid "Counting behavior"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:177
+#: src/Admin/Pages/RestrictionsPage.php:178
 msgid "Combined restrictions"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:179
+#: src/Admin/Pages/RestrictionsPage.php:180
 msgid "Use a single counter across all restriction rows. When off, each row counts independently."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:187
+#: src/Admin/Pages/RestrictionsPage.php:188
 msgid "Lapsed access"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:188
+#: src/Admin/Pages/RestrictionsPage.php:189
 msgid "Free-level fallback"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:190
+#: src/Admin/Pages/RestrictionsPage.php:191
 msgid "Let past-due, canceled, or expired subscribers on a paid level see whatever a free level can access."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:192
+#: src/Admin/Pages/RestrictionsPage.php:193
 msgid "Free level to mirror"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:195
+#: src/Admin/Pages/RestrictionsPage.php:196
 msgid "— Select a free level —"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:200
+#: src/Admin/Pages/RestrictionsPage.php:201
 msgid "Lapsed paid subscribers will see exactly what this level can access. Their status and level are unchanged — this only widens what they can read."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:204
+#: src/Admin/Pages/RestrictionsPage.php:205
 msgid "Lead-in and bypass"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:205
+#: src/Admin/Pages/RestrictionsPage.php:206
 msgid "Lead-in word count"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:208
+#: src/Admin/Pages/RestrictionsPage.php:209
 msgid "Number of words shown before the subscribe box. Works regardless of how the content is formatted (single paragraph, many paragraphs, or pasted text)."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:211
+#: src/Admin/Pages/RestrictionsPage.php:212
 msgid "Free window (days)"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:214
+#: src/Admin/Pages/RestrictionsPage.php:215
 msgid "Keep rule-restricted posts free for this many days after their publish date, then gate them normally (paywall or free registration). 0 disables the window. Does not affect posts explicitly set to \"Always require\" or specific levels — those always gate. Note: if you run a full-page cache, cached copies may stay free past the window until purged."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:217
+#: src/Admin/Pages/RestrictionsPage.php:218
 msgid "Bypass restrictions"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:241
+#: src/Admin/Pages/RestrictionsPage.php:242
 msgid "Selected roles always bypass the paywall. Administrator is always included."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:244
+#: src/Admin/Pages/RestrictionsPage.php:245
 msgid "Bypass categories"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:260
+#: src/Admin/Pages/RestrictionsPage.php:261
 msgid "Filter categories…"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:261
+#: src/Admin/Pages/RestrictionsPage.php:262
 msgid "Filter categories"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:278
+#: src/Admin/Pages/RestrictionsPage.php:279
 msgid "No categories found."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:281
+#: src/Admin/Pages/RestrictionsPage.php:282
 msgid "Posts in selected categories always bypass the paywall, regardless of restriction rules."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:284
+#: src/Admin/Pages/RestrictionsPage.php:285
 msgid "Bypass tags"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:302
+#: src/Admin/Pages/RestrictionsPage.php:303
 msgid "Filter tags…"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:303
+#: src/Admin/Pages/RestrictionsPage.php:304
 msgid "Filter tags"
 msgstr ""
 
 #. translators: %d: number of hidden tags
-#: src/Admin/Pages/RestrictionsPage.php:331
+#: src/Admin/Pages/RestrictionsPage.php:332
 #, php-format
 msgid "See %d more tag…"
 msgid_plural "See %d more tags…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Pages/RestrictionsPage.php:366
+#: src/Admin/Pages/RestrictionsPage.php:367
 msgid "No tags found."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:369
+#: src/Admin/Pages/RestrictionsPage.php:370
 msgid "Posts with selected tags always bypass the paywall, regardless of restriction rules."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:379
+#: src/Admin/Pages/RestrictionsPage.php:380
 msgid "Comments"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:381
+#: src/Admin/Pages/RestrictionsPage.php:382
 msgid "Restrict commenting"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:383
+#: src/Admin/Pages/RestrictionsPage.php:384
 msgid "Only allow subscribers to post comments"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:384
+#: src/Admin/Pages/RestrictionsPage.php:385
 msgid "Blocks comment submission for non-subscribers on themes using the standard comment form. Site staff (comment moderators) can always comment. Third-party comment systems (Disqus, wpDiscuz, etc.) are not affected."
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:387
+#: src/Admin/Pages/RestrictionsPage.php:388
 msgid "Allowed levels"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:389
+#: src/Admin/Pages/RestrictionsPage.php:390
 msgid "e.g. 1, 2"
 msgstr ""
 
-#: src/Admin/Pages/RestrictionsPage.php:390
+#: src/Admin/Pages/RestrictionsPage.php:391
 msgid "Comma-separated level IDs allowed to comment. Leave blank to allow any active subscriber. The prompt shown to everyone else — heading, subhead, button, and styling — is configured under Paywall."
 msgstr ""
 
@@ -8825,8 +8834,8 @@ msgid "The subscriber will use this email to log in. If a WordPress user with th
 msgstr ""
 
 #: src/Admin/Pages/SubscribersPage.php:194
-#: src/Admin/Pages/ToolsPage.php:416
-#: src/Export/ExportTemplates.php:109
+#: src/Admin/Pages/ToolsPage.php:417
+#: src/Export/ExportTemplates.php:139
 #: src/Migration/Sources/LeakyPaywallSource.php:367
 #: src/Migration/Sources/LeakyPaywallSource.php:368
 msgid "Canceled"
@@ -8946,516 +8955,516 @@ msgstr ""
 msgid "Repair expiry dates"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:306
+#: src/Admin/Pages/ToolsPage.php:307
 msgid "Reconcile with Stripe: canceled subscriptions"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:309
+#: src/Admin/Pages/ToolsPage.php:310
 msgid "Finds subscribers who are active here but whose Stripe subscription has ended — usually accounts imported from Leaky Paywall whose cancellation never reached this site. The scan only reads from Stripe and changes nothing."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:312
+#: src/Admin/Pages/ToolsPage.php:313
 msgid "Subscribers with no Stripe IDs (manual, comped, gift and group-member access) and one-time or lifetime levels are never touched. Anyone with another live subscription on their Stripe customer is reported, not changed."
 msgstr ""
 
 #. translators: %s: Stripe mode, "test" or "live".
-#: src/Admin/Pages/ToolsPage.php:318
+#: src/Admin/Pages/ToolsPage.php:319
 #, php-format
 msgid "Stripe mode: %s."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:324
+#: src/Admin/Pages/ToolsPage.php:325
 msgid "Scan (dry run)"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:352
+#: src/Admin/Pages/ToolsPage.php:353
 msgid "Reconcile with Stripe — results"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:357
+#: src/Admin/Pages/ToolsPage.php:358
 msgid "Mismatches"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:358
+#: src/Admin/Pages/ToolsPage.php:359
 msgid "Canceled or deleted in Stripe"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:359
+#: src/Admin/Pages/ToolsPage.php:360
 msgid "No live subscription in Stripe"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:360
-#: src/Admin/Pages/ToolsPage.php:767
+#: src/Admin/Pages/ToolsPage.php:361
+#: src/Admin/Pages/ToolsPage.php:768
 msgid "Different subscription live"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:361
+#: src/Admin/Pages/ToolsPage.php:362
 msgid "Errors"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:363
-#: src/Admin/Pages/ToolsPage.php:768
+#: src/Admin/Pages/ToolsPage.php:364
+#: src/Admin/Pages/ToolsPage.php:769
 msgid "In sync"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:364
+#: src/Admin/Pages/ToolsPage.php:365
 msgid "Everything"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:366
+#: src/Admin/Pages/ToolsPage.php:367
 msgid "Filter by email"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:368
-#: src/Admin/Pages/ToolsPage.php:749
+#: src/Admin/Pages/ToolsPage.php:369
+#: src/Admin/Pages/ToolsPage.php:750
 msgid "Mark canceled"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:373
+#: src/Admin/Pages/ToolsPage.php:374
 msgid "Each subscriber is re-checked with Stripe first; anyone live in Stripe now is left alone."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:374
+#: src/Admin/Pages/ToolsPage.php:375
 msgid "Nothing is changed in Stripe."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:375
+#: src/Admin/Pages/ToolsPage.php:376
 msgid "No emails are sent to subscribers or admins."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:376
+#: src/Admin/Pages/ToolsPage.php:377
 msgid "Every change is recorded, and you can undo the run."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:384
+#: src/Admin/Pages/ToolsPage.php:385
 msgid "Mark canceled makes the same change this site makes when Stripe reports a deleted subscription, re-checking each subscriber with Stripe first. Where Stripe has an end date, the expiry moves to it. Nothing is changed in Stripe, and no emails are sent to subscribers or admins. Each change is recorded and the run can be undone below."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:390
+#: src/Admin/Pages/ToolsPage.php:391
 msgid "Select all mismatches shown"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:394
+#: src/Admin/Pages/ToolsPage.php:395
 msgid "Local status"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:396
+#: src/Admin/Pages/ToolsPage.php:397
 msgid "Stripe status"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:397
+#: src/Admin/Pages/ToolsPage.php:398
 msgid "Canceled at"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:398
+#: src/Admin/Pages/ToolsPage.php:399
 msgid "Ended at"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:401
+#: src/Admin/Pages/ToolsPage.php:402
 msgid "Proposed action"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:410
+#: src/Admin/Pages/ToolsPage.php:411
 msgid "Reconcile with Stripe — recent runs"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:411
+#: src/Admin/Pages/ToolsPage.php:412
 msgid "Undo puts each subscriber back to the status and expiry they had before the run, unless something else has changed them since."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:415
+#: src/Admin/Pages/ToolsPage.php:416
 msgid "Run"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:417
+#: src/Admin/Pages/ToolsPage.php:418
 msgid "Undone"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:429
-#: src/Admin/Pages/ToolsPage.php:760
+#: src/Admin/Pages/ToolsPage.php:430
+#: src/Admin/Pages/ToolsPage.php:761
 msgid "Undo run"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:738
+#: src/Admin/Pages/ToolsPage.php:739
 msgid "Starting…"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:739
+#: src/Admin/Pages/ToolsPage.php:740
 msgid "Error — check the event log."
 msgstr ""
 
 #. translators: 1: subscribers scanned, 2: total.
-#: src/Admin/Pages/ToolsPage.php:741
+#: src/Admin/Pages/ToolsPage.php:742
 #, php-format
 msgid "Checked %1$d of %2$d subscribers with Stripe…"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:742
+#: src/Admin/Pages/ToolsPage.php:743
 msgid "Scan complete. Nothing has been changed."
 msgstr ""
 
 #. translators: 1: total, 2: mismatches, 3: different subscription, 4: errors, 5: skipped, 6: in sync.
-#: src/Admin/Pages/ToolsPage.php:744
+#: src/Admin/Pages/ToolsPage.php:745
 #, php-format
 msgid "%1$d subscribers checked: %2$d mismatches, %3$d with a different subscription live, %4$d errors, %5$d skipped, %6$d in sync."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:746
+#: src/Admin/Pages/ToolsPage.php:747
 msgid "Mark canceled; keep expiry"
 msgstr ""
 
 #. translators: %s: date.
-#: src/Admin/Pages/ToolsPage.php:748
+#: src/Admin/Pages/ToolsPage.php:749
 #, php-format
 msgid "Mark canceled; expiry → %s"
 msgstr ""
 
 #. translators: %d: number of subscribers.
-#: src/Admin/Pages/ToolsPage.php:751
+#: src/Admin/Pages/ToolsPage.php:752
 #, php-format
 msgid "Mark %d canceled"
 msgstr ""
 
 #. translators: %d: number of subscribers.
-#: src/Admin/Pages/ToolsPage.php:753
+#: src/Admin/Pages/ToolsPage.php:754
 #, php-format
 msgid "Mark %d subscribers canceled on this site?"
 msgstr ""
 
 #. translators: %d: number of subscribers.
-#: src/Admin/Pages/ToolsPage.php:755
+#: src/Admin/Pages/ToolsPage.php:756
 #, php-format
 msgid "Yes, mark %d canceled"
 msgstr ""
 
 #. translators: 1: done, 2: total.
-#: src/Admin/Pages/ToolsPage.php:757
+#: src/Admin/Pages/ToolsPage.php:758
 #, php-format
 msgid "Applied %1$d of %2$d…"
 msgstr ""
 
 #. translators: 1: canceled, 2: processed.
-#: src/Admin/Pages/ToolsPage.php:759
+#: src/Admin/Pages/ToolsPage.php:760
 #, php-format
 msgid "Done: %1$d of %2$d marked canceled. The rest changed in Stripe since the scan; see Proposed action."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:761
+#: src/Admin/Pages/ToolsPage.php:762
 msgid "Put every subscriber in this run back to the status and expiry they had before it? No emails are sent."
 msgstr ""
 
 #. translators: %d: number restored.
-#: src/Admin/Pages/ToolsPage.php:763
+#: src/Admin/Pages/ToolsPage.php:764
 #, php-format
 msgid "Undone (%d restored)"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:765
+#: src/Admin/Pages/ToolsPage.php:766
 msgid "Canceled in Stripe"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:766
+#: src/Admin/Pages/ToolsPage.php:767
 msgid "No live subscription"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:770
+#: src/Admin/Pages/ToolsPage.php:771
 msgid "Error"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:773
+#: src/Admin/Pages/ToolsPage.php:774
 msgid "Marked canceled"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:774
+#: src/Admin/Pages/ToolsPage.php:775
 msgid "Restored by undo"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:775
+#: src/Admin/Pages/ToolsPage.php:776
 msgid "Not restored: changed since"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:776
+#: src/Admin/Pages/ToolsPage.php:777
 msgid "Not changed: live in Stripe now"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:777
+#: src/Admin/Pages/ToolsPage.php:778
 msgid "Not changed: another subscription is live"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:778
+#: src/Admin/Pages/ToolsPage.php:779
 msgid "Not changed: out of scope now"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:779
+#: src/Admin/Pages/ToolsPage.php:780
 msgid "Not changed: Stripe error"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:780
+#: src/Admin/Pages/ToolsPage.php:781
 msgid "Already canceled"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:798
+#: src/Admin/Pages/ToolsPage.php:799
 msgid "Saved templates"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:799
+#: src/Admin/Pages/ToolsPage.php:800
 msgid "A template keeps the filters, columns and file type, so the same export is one click every time. Pin a template to show it as a button on the Subscribers page."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:807
+#: src/Admin/Pages/ToolsPage.php:808
 msgid "On Subscribers page"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:812
+#: src/Admin/Pages/ToolsPage.php:813
 msgid "Excel"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:812
-#: src/Admin/Pages/ToolsPage.php:942
+#: src/Admin/Pages/ToolsPage.php:813
+#: src/Admin/Pages/ToolsPage.php:943
 msgid "CSV"
 msgstr ""
 
 #. translators: %s: template name.
-#: src/Admin/Pages/ToolsPage.php:824
+#: src/Admin/Pages/ToolsPage.php:825
 #, php-format
 msgid "Download %s"
 msgstr ""
 
 #. translators: %s: template name.
-#: src/Admin/Pages/ToolsPage.php:824
+#: src/Admin/Pages/ToolsPage.php:825
 msgid "Download"
 msgstr ""
 
 #. translators: %s: template name.
-#: src/Admin/Pages/ToolsPage.php:826
+#: src/Admin/Pages/ToolsPage.php:827
 #, php-format
 msgid "Edit %s"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:831
+#: src/Admin/Pages/ToolsPage.php:832
 msgid "New template"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:873
+#: src/Admin/Pages/ToolsPage.php:874
 msgid "New export template"
 msgstr ""
 
 #. translators: %s: template name.
-#: src/Admin/Pages/ToolsPage.php:873
+#: src/Admin/Pages/ToolsPage.php:874
 #, php-format
 msgid "Edit export template: %s"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:876
+#: src/Admin/Pages/ToolsPage.php:877
 msgid "Template name"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:879
+#: src/Admin/Pages/ToolsPage.php:880
 msgid "Also the label of the quick button and the start of the file name."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:883
+#: src/Admin/Pages/ToolsPage.php:884
 msgid "Who is included"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:895
+#: src/Admin/Pages/ToolsPage.php:896
 msgid "Leave every level unticked to include all levels."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:899
+#: src/Admin/Pages/ToolsPage.php:900
 msgid "Statuses"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:907
+#: src/Admin/Pages/ToolsPage.php:908
 msgid "With none ticked, the export uses active, trialing and pending cancel."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:911
+#: src/Admin/Pages/ToolsPage.php:912
 msgid "Columns"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:912
+#: src/Admin/Pages/ToolsPage.php:913
 msgid "Use the arrows to change the column order, and rename any column heading."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:914
+#: src/Admin/Pages/ToolsPage.php:915
 msgid "Order"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:927
+#: src/Admin/Pages/ToolsPage.php:928
 msgid "Move up"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:928
+#: src/Admin/Pages/ToolsPage.php:929
 msgid "Move down"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:929
+#: src/Admin/Pages/ToolsPage.php:930
 msgid "Remove column"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:935
+#: src/Admin/Pages/ToolsPage.php:936
 msgid "Add column"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:937
+#: src/Admin/Pages/ToolsPage.php:938
 msgid "File"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:939
+#: src/Admin/Pages/ToolsPage.php:940
 msgid "File type"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:944
+#: src/Admin/Pages/ToolsPage.php:945
 msgid "Excel (.xlsx), with a count per level on a second sheet"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:948
+#: src/Admin/Pages/ToolsPage.php:949
 msgid "Excel and Numbers drop the leading zero from ZIP codes like 01450 when they open a CSV. The CSV file itself keeps it, so mailing software reads it correctly. If people will open the file in a spreadsheet, choose Excel."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:950
+#: src/Admin/Pages/ToolsPage.php:951
 msgid "Add a byte order mark to the CSV so Excel reads accents correctly"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:954
+#: src/Admin/Pages/ToolsPage.php:955
 msgid "Sort rows by"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:957
+#: src/Admin/Pages/ToolsPage.php:958
 msgid "ZIP, then last name"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:959
-#: src/Export/ExportTemplates.php:77
+#: src/Admin/Pages/ToolsPage.php:960
+#: src/Export/ExportTemplates.php:107
 msgid "Account number"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:964
+#: src/Admin/Pages/ToolsPage.php:965
 msgid "Date format"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:971
+#: src/Admin/Pages/ToolsPage.php:972
 msgid "Dates use the site timezone. \"Expires\" is blank for subscriptions that never expire."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:975
-#: src/Export/ExportTemplates.php:70
+#: src/Admin/Pages/ToolsPage.php:976
+#: src/Export/ExportTemplates.php:100
 #: src/Frontend/GiftShortcodes.php:528
 msgid "Address"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:978
+#: src/Admin/Pages/ToolsPage.php:979
 msgid "Shipping address, or billing when there is none"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:979
+#: src/Admin/Pages/ToolsPage.php:980
 msgid "Shipping address only"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:981
+#: src/Admin/Pages/ToolsPage.php:982
 msgid "Only subscribers with a mailing address"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:982
+#: src/Admin/Pages/ToolsPage.php:983
 msgid "Leaves out digital-only and free accounts that have no street address and ZIP or city."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:983
+#: src/Admin/Pages/ToolsPage.php:984
 msgid "When the account has no first or last name, use the shipping name, billing name or display name"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:984
+#: src/Admin/Pages/ToolsPage.php:985
 msgid "Keep ZIP codes as stored, with ZIP+4"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:988
+#: src/Admin/Pages/ToolsPage.php:989
 msgid "Subscribers page"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:990
+#: src/Admin/Pages/ToolsPage.php:991
 msgid "Quick button"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:992
+#: src/Admin/Pages/ToolsPage.php:993
 msgid "Show a button for this template on the Subscribers page"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:993
+#: src/Admin/Pages/ToolsPage.php:994
 msgid "The button carries the template name and downloads this export in one click."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:997
+#: src/Admin/Pages/ToolsPage.php:998
 msgid "Button style"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1004
+#: src/Admin/Pages/ToolsPage.php:1005
 msgid "Red makes the button stand out. Your own CSS can still restyle it."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1018
+#: src/Admin/Pages/ToolsPage.php:1019
 msgid "Delete template"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1018
+#: src/Admin/Pages/ToolsPage.php:1019
 msgid "Reset to defaults"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1019
+#: src/Admin/Pages/ToolsPage.php:1020
 msgid "Delete this template?"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1019
+#: src/Admin/Pages/ToolsPage.php:1020
 msgid "Reset this template to its defaults?"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1108
+#: src/Admin/Pages/ToolsPage.php:1121
 msgid "No warning or error events logged."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1112
+#: src/Admin/Pages/ToolsPage.php:1125
 msgid "No debug events logged."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1115
+#: src/Admin/Pages/ToolsPage.php:1128
 msgid "No events logged."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1130
+#: src/Admin/Pages/ToolsPage.php:1143
 msgid "Email delivery log"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1139
+#: src/Admin/Pages/ToolsPage.php:1152
 msgid "Open template"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1152
+#: src/Admin/Pages/ToolsPage.php:1165
 msgid "Stripe settings"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1213
+#: src/Admin/Pages/ToolsPage.php:1226
 msgid "Sync to Newsletter Glue"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1216
+#: src/Admin/Pages/ToolsPage.php:1229
 msgid "Adds the subscribers you already have to your Newsletter Glue list and fills in their subscription details. New changes sync on their own; run this once after turning the sync on, or again if the list gets out of step. People who were removed from the list in Newsletter Glue are not added back, and nobody is unsubscribed or resubscribed."
 msgstr ""
 
 #. translators: 1: run status, 2: people processed, 3: total people, 4: added, 5: updated, 6: skipped, 7: failed.
-#: src/Admin/Pages/ToolsPage.php:1224
+#: src/Admin/Pages/ToolsPage.php:1237
 #, php-format
 msgid "%1$s: %2$d of %3$d processed — %4$d added, %5$d updated, %6$d skipped, %7$d failed."
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1225
+#: src/Admin/Pages/ToolsPage.php:1238
 msgid "Running"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1225
+#: src/Admin/Pages/ToolsPage.php:1238
 msgid "Last run"
 msgstr ""
 
-#: src/Admin/Pages/ToolsPage.php:1240
+#: src/Admin/Pages/ToolsPage.php:1253
 msgid "Sync all subscribers"
 msgstr ""
 
@@ -10331,45 +10340,46 @@ msgstr ""
 msgid "(no level)"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:75
+#: src/Export/ExportTemplates.php:105
 msgid "Zip"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:80
+#: src/Export/ExportTemplates.php:110
 msgid "Start date"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:92
+#: src/Export/ExportTemplates.php:122
 msgid "Default (white with a border)"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:93
+#: src/Export/ExportTemplates.php:123
 msgid "Red"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:94
+#: src/Export/ExportTemplates.php:124
 msgid "Primary (dark blue)"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:107
+#: src/Export/ExportTemplates.php:137
 msgid "Pending cancel"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:108
+#: src/Export/ExportTemplates.php:138
 #: src/Migration/Sources/LeakyPaywallSource.php:366
 #: src/Migration/Sources/StripeSource.php:160
 msgid "Past due"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:111
+#: src/Export/ExportTemplates.php:141
 msgid "Pending confirmation"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:125
+#: src/Export/ExportTemplates.php:314
+#: src/Export/ExportTemplates.php:356
 msgid "Mailing list"
 msgstr ""
 
-#: src/Export/ExportTemplates.php:281
+#: src/Export/ExportTemplates.php:360
 msgid "Subscriber export"
 msgstr ""
 
@@ -10755,18 +10765,18 @@ msgstr ""
 msgid "Your gift link"
 msgstr ""
 
-#: src/Frontend/ArticlePrint.php:212
+#: src/Frontend/ArticlePrint.php:213
 msgid "Print"
 msgstr ""
 
 #. translators: 1: site name, 2: site domain
-#: src/Frontend/ArticlePrint.php:239
+#: src/Frontend/ArticlePrint.php:240
 #, php-format
 msgid "Subscribe to read the full story at %1$s (%2$s)."
 msgstr ""
 
 #. translators: %s: date the article was printed
-#: src/Frontend/ArticlePrint.php:251
+#: src/Frontend/ArticlePrint.php:252
 #, php-format
 msgid "Printed %s"
 msgstr ""

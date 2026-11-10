@@ -476,6 +476,10 @@ body.ppaccess-slideup-open {
 	color: #1e2747;
 	line-height: 1;
 }
+/* The checkout's price line sits right above the form's first section
+ * heading, whose top margin is zeroed; a theme that gives paragraphs no bottom
+ * margin (Twenty Twenty-Five) left the two touching (#350). */
+.ppaccess-subscribe > .ppaccess-level-price { margin-bottom: 24px; }
 .ppaccess-level-interval { font-size: 14px; color: #6b7280; font-weight: 400; }
 .ppaccess-level-card .ppaccess-level-description {
 	color: #2f2f2f;
@@ -2715,10 +2719,13 @@ button.ppaccess-agift-revoke {
 	.ppaccess-print-footer,
 	.ppaccess-print-caption { display: none !important; }
 }
+/* Top and bottom only: a block theme centres its content column with auto
+ * side margins, and the bar has to keep them to line up with the story (#344). */
 .ppaccess-print-bar {
 	display: flex;
 	justify-content: flex-end;
-	margin: 0 0 16px !important;
+	margin-top: 0 !important;
+	margin-bottom: 16px !important;
 }
 button.ppaccess-print-button {
 	display: inline-flex !important;

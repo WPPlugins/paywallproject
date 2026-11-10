@@ -37,6 +37,8 @@ final class AdminPageText {
 			'Gift subscriptions'   => __( 'Gift subscriptions', 'paywallproject' ),
 			'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails.' => __( 'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails.', 'paywallproject' ),
 			'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails. Staff share links are on their own tab.' => __( 'Inspect purchased gifts, delivery status, redemption status, and resend recipient emails. Staff share links are on their own tab.', 'paywallproject' ),
+			'Staff share links'    => __( 'Staff share links', 'paywallproject' ),
+			'Free links to paywalled articles that editors created with Share free link. Revoke a link here to lock the article again.' => __( 'Free links to paywalled articles that editors created with Share free link. Revoke a link here to lock the article again.', 'paywallproject' ),
 			'Group Accounts'       => __( 'Group Accounts', 'paywallproject' ),
 			'Manage subscriber teams and track seat usage across all groups.' => __( 'Manage subscriber teams and track seat usage across all groups.', 'paywallproject' ),
 			'IP Protection'        => __( 'IP Protection', 'paywallproject' ),

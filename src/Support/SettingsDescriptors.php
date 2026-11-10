@@ -150,11 +150,11 @@ final class SettingsDescriptors {
 					'min'      => 0,
 				),
 				'js_post_container'          => array(
-					'default'  => 'article .entry-content',
+					'default'  => ContentSelector::DEFAULT,
 					'sanitize' => 'text',
 				),
 				'js_page_container'          => array(
-					'default'  => 'article .entry-content',
+					'default'  => ContentSelector::DEFAULT,
 					'sanitize' => 'text',
 				),
 				'meter_period_value'         => array(

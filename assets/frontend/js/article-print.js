@@ -34,6 +34,7 @@
 	// holds, one of these: headline, featured image, byline, date, kicker,
 	// standfirst, the paywall teaser or the plugin's print additions.
 	var KEEP_INSIDE = KEEP + ', .ppaccess-print-caption, .ppaccess-paywall-leadin, .entry-meta, .byline, .posted-on, .cat-links, .entry-categories, .entry-date, time, .wp-block-post-date, .wp-block-post-author, .wp-block-post-author-name, .wp-block-post-terms, .ct-meta-element, .post-meta, .entry-subtitle, .subtitle, .entry-summary, .wp-block-post-excerpt';
+	var BYLINE = '.wp-block-post-author, .wp-block-post-author-name, .wp-block-post-terms, .wp-block-post-date';
 	var TITLE = 'h1.entry-title, .entry-title, .wp-block-post-title, h1';
 	var CHROME = '.site-header, #masthead, #header, .ct-header, header.wp-block-template-part, [role="banner"], nav, footer, [role="contentinfo"], .site-footer, #colophon';
 	var LOCKED = '.ppaccess-paywall-card, .ppaccess-paywall-leadin, .ppaccess-paywall-modal, .ppaccess-slideup-root';
@@ -85,7 +86,23 @@
 			node.classList.add(HIDDEN);
 			return;
 		}
-		Array.prototype.forEach.call(node.children, prune);
+		var row = isBylineRow(node);
+		Array.prototype.forEach.call(node.children, function (child) {
+			if (row && isBylineWord(child)) { return; }
+			prune(child);
+		});
+	}
+
+	// Block themes build the byline from separate blocks: Twenty Twenty-Five
+	// writes "Written by", the author, "in", the categories, each its own
+	// block in one row. The plain words hold no byline block themselves, so
+	// they were hidden and the printed byline read "Jane Doe Local News" (#344).
+	function isBylineRow(node) {
+		return Array.prototype.some.call(node.children, function (child) { return matches(child, BYLINE); });
+	}
+
+	function isBylineWord(node) {
+		return matches(node, 'p, span') && !node.children.length && node.textContent.trim().length <= 40;
 	}
 
 	// Blocks beside the story inside the article: related posts, author boxes,
