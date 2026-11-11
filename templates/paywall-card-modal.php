@@ -88,5 +88,12 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"><?php echo esc_html( $data['cta_label'] ); ?></a>
 			</div>
 		<?php endif; ?>
+		<?php if ( ! empty( $data['meter_opt_out']['post_id'] ) ) : ?>
+			<form class="ppaccess-paywall-opt-out" method="post" action="<?php echo esc_url( (string) $data['meter_opt_out']['url'] ); ?>">
+				<input type="hidden" name="<?php echo esc_attr( \PaywallProjectAccess\Restrictions\MeterOptOut::FIELD ); ?>" value="<?php echo esc_attr( (string) (int) $data['meter_opt_out']['post_id'] ); ?>">
+				<input type="hidden" name="<?php echo esc_attr( \PaywallProjectAccess\Restrictions\MeterOptOut::NONCE_FIELD ); ?>" value="<?php echo esc_attr( (string) $data['meter_opt_out']['nonce'] ); ?>">
+				<button type="submit" class="ppaccess-paywall-opt-out-button"><?php echo esc_html( (string) $data['meter_opt_out']['label'] ); ?></button>
+			</form>
+		<?php endif; ?>
 	</div>
 </div>

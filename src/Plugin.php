@@ -78,6 +78,7 @@ use PaywallProjectAccess\Restrictions\IpBlocker;
 use PaywallProjectAccess\Restrictions\IpExceptionRepository;
 use PaywallProjectAccess\Restrictions\IpLogPruner;
 use PaywallProjectAccess\Restrictions\PaywallCardDataBuilder;
+use PaywallProjectAccess\Restrictions\MeterOptOutHandler;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
 use PaywallProjectAccess\Rest\RestRouter;
 use PaywallProjectAccess\Rss\SubscriberFeed;
@@ -407,6 +408,7 @@ final class Plugin {
 		$c->factory( StaffShareService::class, static fn( Container $cc ) => new StaffShareService( $cc->get( ArticleGiftRepository::class ), $cc->get( Logger::class ) ) );
 		$c->factory( StaffShareUi::class, static fn( Container $cc ) => new StaffShareUi( $cc->get( RestrictionEngine::class ), $cc->get( Settings::class ) ) );
 		$c->factory( RestrictionEngine::class, static fn( Container $cc ) => new RestrictionEngine( $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( IpBlocker::class ), $cc->get( PaywallCardDataBuilder::class ) ) );
+		$c->factory( MeterOptOutHandler::class, static fn( Container $cc ) => new MeterOptOutHandler( $cc->get( RestrictionEngine::class ) ) );
 		$c->factory( GiftShortcodes::class, static fn( Container $cc ) => new GiftShortcodes( $cc->get( Gifts::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( StripeGateway::class ), $cc->get( CurrencyFormatter::class ) ) );
 		$c->factory( FrontendSchema::class, static fn( Container $cc ) => new FrontendSchema( $cc->get( RestrictionEngine::class ) ) );
 		$c->factory( ArticlePrint::class, static fn( Container $cc ) => new ArticlePrint( $cc->get( Settings::class ) ) );
@@ -524,6 +526,7 @@ final class Plugin {
 
 		// Restriction engine + frontend filters.
 		$this->container->get( RestrictionEngine::class )->register();
+		$this->container->get( MeterOptOutHandler::class )->register();
 		$this->container->get( SubscriberFeed::class )->register();
 		$this->container->get( SubscriberActivity::class )->register();
 		$this->container->get( ReadingHistoryPrivacy::class )->register();

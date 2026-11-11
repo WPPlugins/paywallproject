@@ -10,7 +10,9 @@
  *   $data    array  Built by RestrictionEngine::build_paywall_data().
  *                   Keys: variant ('subscribe'|'upgrade'|'register'), reason, preset,
  *                   layout, heading, subhead, cta_label, cta_url,
- *                   show_login_link, login_url, plans, modal.
+ *                   show_login_link, login_url, plans, modal, and
+ *                   meter_opt_out (label, post_id, nonce, url) when the reader's
+ *                   level lets them continue without upgrading.
  *   $post    WP_Post  The post being gated.
  *   $decision array  The decision returned from decide_with_views().
  *
@@ -147,6 +149,13 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 						);
 						?>
 					</p>
+				<?php endif; ?>
+				<?php if ( ! empty( $data['meter_opt_out']['post_id'] ) ) : ?>
+					<form class="ppaccess-paywall-opt-out" method="post" action="<?php echo esc_url( (string) $data['meter_opt_out']['url'] ); ?>">
+						<input type="hidden" name="<?php echo esc_attr( \PaywallProjectAccess\Restrictions\MeterOptOut::FIELD ); ?>" value="<?php echo esc_attr( (string) (int) $data['meter_opt_out']['post_id'] ); ?>">
+						<input type="hidden" name="<?php echo esc_attr( \PaywallProjectAccess\Restrictions\MeterOptOut::NONCE_FIELD ); ?>" value="<?php echo esc_attr( (string) $data['meter_opt_out']['nonce'] ); ?>">
+						<button type="submit" class="ppaccess-paywall-opt-out-button"><?php echo esc_html( (string) $data['meter_opt_out']['label'] ); ?></button>
+					</form>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>

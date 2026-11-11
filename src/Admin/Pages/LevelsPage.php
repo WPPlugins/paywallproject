@@ -763,6 +763,66 @@ final class LevelsPage extends BasePage {
 			?>
 			<?php $this->close_section(); ?>
 
+			<?php
+			$opt_out_on = $is_edit && $level->meter_opt_out;
+			// Until a level turns the opt-out on, offer a one-day pause as the
+			// default; once it is on, show what was saved (0 = every article).
+			$opt_out_days     = $opt_out_on ? (int) $level->meter_opt_out_days : \PaywallProjectAccess\Restrictions\MeterOptOut::DEFAULT_DAYS;
+			$opt_out_remember = $opt_out_days > 0;
+			?>
+			<?php $this->open_section( __( 'Never lock readers out', 'paywallproject' ) ); ?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Let readers continue', 'paywallproject' ); ?></label>
+				<div>
+					<label>
+						<input type="checkbox" name="meter_opt_out" id="ppaccess_meter_opt_out" value="1" <?php checked( $opt_out_on ); ?>>
+						<?php esc_html_e( 'Let readers on this level always keep reading', 'paywallproject' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'When a signed-in reader on this level runs out of articles, or their subscription is canceled, expired, or past due, the paywall still asks them to upgrade or renew, but also offers a link to keep reading. For donation-funded sites that ask for support but can\'t require it.', 'paywallproject' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Visitors who aren\'t signed in still have to sign up, and posts that need a particular level stay closed.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row" id="ppaccess-meter-opt-out-label-row" style="<?php echo $opt_out_on ? '' : 'display:none'; ?>">
+				<label for="ppaccess_meter_opt_out_label"><?php esc_html_e( 'Link text', 'paywallproject' ); ?></label>
+				<div>
+					<input type="text" id="ppaccess_meter_opt_out_label" name="meter_opt_out_label" class="regular-text" maxlength="190" value="<?php echo esc_attr( $is_edit ? $level->meter_opt_out_label : '' ); ?>" placeholder="<?php esc_attr_e( 'No thanks, continue reading', 'paywallproject' ); ?>">
+				</div>
+			</div>
+			<div class="ppaccess-form-row" id="ppaccess-meter-opt-out-remember-row" style="<?php echo $opt_out_on ? '' : 'display:none'; ?>">
+				<label><?php esc_html_e( 'Asking again', 'paywallproject' ); ?></label>
+				<div>
+					<label>
+						<input type="checkbox" name="meter_opt_out_remember" id="ppaccess_meter_opt_out_remember" value="1" <?php checked( $opt_out_remember ); ?>>
+						<?php
+						printf(
+							/* translators: %s: number input for days. */
+							esc_html__( 'After a reader continues, don\'t ask again for %s day(s)', 'paywallproject' ),
+							'<input type="number" id="ppaccess_meter_opt_out_days" name="meter_opt_out_days" min="1" max="' . esc_attr( (string) \PaywallProjectAccess\Restrictions\MeterOptOut::MAX_DAYS ) . '" step="1" value="' . esc_attr( (string) ( $opt_out_remember ? $opt_out_days : \PaywallProjectAccess\Restrictions\MeterOptOut::DEFAULT_DAYS ) ) . '" style="width:70px" aria-label="' . esc_attr__( 'Days', 'paywallproject' ) . '">'
+						);
+						?>
+					</label>
+					<p class="description"><?php esc_html_e( 'While this lasts, every article opens without the upgrade prompt. Turn it off to ask on every article past the limit, with one click to continue each time.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<?php
+			\PaywallProjectAccess\Support\InlineAssets::script(
+				<<<'PPACCESS_JS'
+			(function () {
+				var cb = document.getElementById('ppaccess_meter_opt_out');
+				var rows = [
+					document.getElementById('ppaccess-meter-opt-out-label-row'),
+					document.getElementById('ppaccess-meter-opt-out-remember-row')
+				].filter(Boolean);
+				if (!cb || !rows.length) { return; }
+				cb.addEventListener('change', function () {
+					rows.forEach(function (row) { row.style.display = cb.checked ? '' : 'none'; });
+				});
+			}());
+			PPACCESS_JS
+			);
+			?>
+			<?php $this->close_section(); ?>
+
 			<?php $this->open_section( __( 'Terms of service', 'paywallproject' ) ); ?>
 			<div class="ppaccess-form-row">
 				<label><?php esc_html_e( 'Enable TOS banner', 'paywallproject' ); ?></label>

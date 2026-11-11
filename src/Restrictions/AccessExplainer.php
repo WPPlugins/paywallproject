@@ -265,6 +265,7 @@ final class AccessExplainer {
 			'specific_level_matched'   => __( 'Their level is one of the levels this post requires.', 'paywallproject' ),
 			'pending_checkout'         => __( 'Their checkout is not complete, so restricted posts are blocked.', 'paywallproject' ),
 			'past_due'                 => __( 'Their subscription is past due after a failed payment.', 'paywallproject' ),
+			'meter_opt_out'            => __( 'They chose to keep reading without upgrading or renewing, which their level allows.', 'paywallproject' ),
 			'level_no_access'          => __( 'Their level does not include this post.', 'paywallproject' ),
 			'override_require'         => __( 'The post is set to require a subscription in its access settings.', 'paywallproject' ),
 			'specific_levels_required' => __( 'The post requires one of specific levels, and they have no active subscription on one.', 'paywallproject' ),

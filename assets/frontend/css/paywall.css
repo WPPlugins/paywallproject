@@ -105,6 +105,17 @@ button.ppaccess-button--loading { pointer-events: none; opacity: 1 !important; d
 .ppaccess-paywall-cta:hover { background: #2d3a6b; color: #fff; }
 .ppaccess-paywall-secondary { margin: 0; color: #64748b; font-size: 14px; }
 .ppaccess-paywall-secondary a { color: #1e2747; font-weight: 500; }
+/* "No thanks, continue reading": a quiet text link, not a second button. Theme
+   button styles are reset so it never competes with the upgrade call to action. */
+.ppaccess-paywall-opt-out { margin: 4px 0 0; text-align: center; }
+.ppaccess-paywall-opt-out .ppaccess-paywall-opt-out-button {
+	appearance: none; background: none; border: 0; box-shadow: none; padding: 4px 2px; margin: 0;
+	min-height: 0; width: auto; color: var(--ppaccess-box-text, #64748b); opacity: .85;
+	font: inherit; font-size: 14px; font-weight: 400; letter-spacing: normal; text-transform: none;
+	text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.ppaccess-paywall-opt-out .ppaccess-paywall-opt-out-button:hover { background: none; opacity: 1; color: var(--ppaccess-box-text, #1e2747); }
+.ppaccess-paywall-opt-out .ppaccess-paywall-opt-out-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 html.ppaccess-slideup-open,
 body.ppaccess-slideup-open {

@@ -18,6 +18,7 @@ use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Groups\GroupBackfill;
 use PaywallProjectAccess\Registration\EmailDomainPolicy;
+use PaywallProjectAccess\Restrictions\MeterOptOut;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\AuditUnavailableException;
@@ -51,7 +52,7 @@ final class LevelService {
 	/**
 	 * Fields stored as SMALLINT UNSIGNED, which MySQL would clip or refuse above this.
 	 */
-	public const COUNT_FIELDS = array( 'interval_count', 'trial_days', 'trial_period_count', 'group_seats', 'article_gifts_quota' );
+	public const COUNT_FIELDS = array( 'interval_count', 'trial_days', 'trial_period_count', 'group_seats', 'article_gifts_quota', 'meter_opt_out_days' );
 
 	public const COUNT_MAX = 65535;
 
@@ -194,6 +195,9 @@ final class LevelService {
 			'article_gifts_quota'    => max( 0, (int) ( $post['article_gifts_quota'] ?? 0 ) ),
 			'article_gifts_scope'    => ArticleGiftScope::sanitize_scope( $post['article_gifts_scope'] ?? ArticleGiftScope::ALL ),
 			'article_gifts_terms'    => (array) ( $post['article_gifts_terms'] ?? array() ),
+			'meter_opt_out'          => ! empty( $post['meter_opt_out'] ) ? 1 : 0,
+			'meter_opt_out_days'     => ! empty( $post['meter_opt_out_remember'] ) ? min( MeterOptOut::MAX_DAYS, max( 1, (int) ( $post['meter_opt_out_days'] ?? 0 ) ) ) : 0,
+			'meter_opt_out_label'    => sanitize_text_field( (string) ( $post['meter_opt_out_label'] ?? '' ) ),
 			'surcharge_enabled'      => ! empty( $post['surcharge_enabled'] ) ? 1 : 0,
 			'surcharge_amount_cents' => max( 0, (int) round( (float) ( $post['surcharge_amount'] ?? 0 ) * 100 ) ),
 			'surcharge_postal_codes' => array_values(
@@ -294,7 +298,7 @@ final class LevelService {
 			$data['trial_period_count'] = 0;
 		}
 
-		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled' ) as $key ) {
+		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'meter_opt_out', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled' ) as $key ) {
 			$data[ $key ] = ! empty( $data[ $key ] ) ? 1 : 0;
 		}
 		return $data;

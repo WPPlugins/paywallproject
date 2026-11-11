@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.2.1
+Stable tag: 4.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -112,6 +112,9 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.3.0 =
+* Feature: A level can let readers continue past their article limit without upgrading — a “No thanks, continue reading” link on the upgrade prompt, for donation-funded publishers that ask for support but can’t require it. Set the link text, and how long to wait before asking again (one day by default, or every article). It also covers readers whose subscription is canceled, expired, or past due — they’re still asked to renew each time. Off by default; visitors who aren’t signed in still have to sign up.
+
 = 4.2.1 =
 * Fix: Gift and staff share links open the full story on block themes such as Twenty Twenty-Five, with no change to the container setting.
 * Fix: The Print button lines up with the story on block themes, and the printed byline keeps its “Written by” and “in”.
@@ -135,18 +138,5 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 * Fix: The Stripe reconciliation switch now also hides the canceled-subscriptions reconcile tool.
 * Fix: The plugin stays active when an updater such as WPKeeper updates and reactivates it in one request.
 * Fix: Saving a post no longer fails on sites whose theme passes a post object to WordPress's file functions.
-
-= 4.1.0 =
-* Feature: Connect AI assistants over MCP — set it up in one click (installs the MCP Adapter, connects, copies the config and tests it), then let Claude or another assistant look up and manage subscribers, subscriptions, levels, coupons, groups, gifts, post access, settings and emails, with a write limit and an audit log of every change.
-* Feature: Refund a Stripe charge from the transaction page — in full or in part, with a required reason and a preview of the amount before it goes through.
-* Feature: Staff can cancel, resume and reactivate a reader's subscription from wp-admin. A plan change, made on the reader's account page or through MCP, now charges exactly the price shown in its preview; partial refunds now show as partially refunded.
-* Feature: Abandoned-checkout reminders — readers who leave checkout, even before an account exists, get reminder emails that can each carry their own coupon and a secure link back to their checkout. A reader is only reminded when Stripe shows they never paid.
-* Feature: Protect e-edition PDFs and dFlip flipbooks behind the paywall, or protect a single PDF from the media library. Refused readers see an on-brand access page whose wording, links and cover you can edit.
-* Feature: A level can limit gift articles to some categories, or to all categories except some.
-* Improvement: Reconcile with Stripe now also fixes subscribers whose Stripe subscription has ended, pages through large Stripe accounts and skips lifetime levels.
-* Improvement: On the default and hosted checkout layouts, a reader who enters an existing account's email now gets a sign-in step right under the email field, as the stepped layout already did. A sign-in link is emailed only when the reader asks for one, and sign-in attempts are throttled.
-* Improvement: The abandoned-checkout notice is hidden by default, with a setting to show it.
-* Improvement: The email editor says who gets each template, and when.
-* Improvement: New wordpress.org banner.
 
 Older releases are listed in changelog.txt.

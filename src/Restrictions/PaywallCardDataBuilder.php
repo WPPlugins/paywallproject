@@ -92,6 +92,12 @@ final class PaywallCardDataBuilder {
 			),
 		);
 
+		// A level that lets readers continue without upgrading once their free
+		// articles are used up. Set by RestrictionEngine, which knows the reader.
+		if ( ! empty( $context['meter_opt_out'] ) && is_array( $context['meter_opt_out'] ) ) {
+			$data['meter_opt_out'] = $context['meter_opt_out'];
+		}
+
 		if ( array_key_exists( 'include_register_form', $context ) ) {
 			$data['include_register_form'] = (bool) $context['include_register_form'];
 		}

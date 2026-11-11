@@ -69,6 +69,9 @@ final class Level {
 	 * @param string      $domain_notice What the sign-up form says about who this level is for; blank uses the default wording.
 	 * @param string      $article_gifts_scope Which articles can be gifted: all, only (these categories), or except (these categories).
 	 * @param array       $article_gifts_terms Category term ids the gift scope names.
+	 * @param bool        $meter_opt_out Whether readers on this level who reach their free-article limit can keep reading without upgrading.
+	 * @param int         $meter_opt_out_days Days an opt-out lasts for every article (default 1); 0 asks again on each article.
+	 * @param string      $meter_opt_out_label Text of the opt-out link; blank uses the default wording.
 	 */
 	public function __construct(
 		public int $id,
@@ -120,6 +123,9 @@ final class Level {
 		public string $domain_notice = '',
 		public string $article_gifts_scope = 'all',
 		public array $article_gifts_terms = array(),
+		public bool $meter_opt_out = false,
+		public int $meter_opt_out_days = 1,
+		public string $meter_opt_out_label = '',
 	) {}
 
 	/**
@@ -177,6 +183,9 @@ final class Level {
 			domain_notice: (string) ( $row['domain_notice'] ?? '' ),
 			article_gifts_scope: ArticleGiftScope::sanitize_scope( $row['article_gifts_scope'] ?? ArticleGiftScope::ALL ),
 			article_gifts_terms: array_values( array_filter( array_map( 'intval', self::decode_array( $row['article_gifts_terms'] ?? null, array() ) ) ) ),
+			meter_opt_out: ! empty( $row['meter_opt_out'] ),
+			meter_opt_out_days: max( 0, (int) ( $row['meter_opt_out_days'] ?? 1 ) ),
+			meter_opt_out_label: (string) ( $row['meter_opt_out_label'] ?? '' ),
 		);
 	}
 
@@ -258,6 +267,9 @@ final class Level {
 			'article_gifts_quota'    => $this->article_gifts_quota,
 			'article_gifts_scope'    => $this->article_gifts_scope,
 			'article_gifts_terms'    => $this->article_gifts_terms,
+			'meter_opt_out'          => $this->meter_opt_out,
+			'meter_opt_out_days'     => $this->meter_opt_out_days,
+			'meter_opt_out_label'    => $this->meter_opt_out_label,
 			'surcharge_enabled'      => $this->surcharge_enabled,
 			'surcharge_amount_cents' => $this->surcharge_amount_cents,
 			'surcharge_postal_codes' => $this->surcharge_postal_codes,

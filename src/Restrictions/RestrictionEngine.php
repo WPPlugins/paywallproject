@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Restrictions;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
 use PaywallProjectAccess\Domain\GroupAccount;
+use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\PaywallDisplay;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -49,6 +50,13 @@ final class RestrictionEngine {
 	 * @var BotVerifier|null
 	 */
 	private ?BotVerifier $bot_verifier = null;
+
+	/**
+	 * Meter opt-out store, built on first use.
+	 *
+	 * @var MeterOptOut|null
+	 */
+	private ?MeterOptOut $meter_opt_out = null;
 
 	/**
 	 * Constructor.
@@ -309,6 +317,7 @@ final class RestrictionEngine {
 		// put them over cap.
 		$final         = $this->maybe_apply_free_registration_pass( $post, $final );
 		$free_reg_pass = 'free_registration_pass' === ( $final['reason'] ?? '' );
+		$final         = $this->maybe_apply_meter_opt_out( $post, $final );
 
 		// Spend a meter slot exactly once, mirroring the REST resolver — for a
 		// metered allow or when the free-registration pass fired.
@@ -368,6 +377,88 @@ final class RestrictionEngine {
 			'reason'         => 'free_registration_pass',
 			'required_level' => null,
 		);
+	}
+
+	/**
+	 * The level whose meter opt-out applies to this blocked decision, or null.
+	 *
+	 * See MeterOptOut::eligible_level() for which blocks qualify.
+	 *
+	 * @param WP_Post             $post     WordPress post object.
+	 * @param array<string,mixed> $decision Decision.
+	 * @param int|null            $user_id  Reader. Null means the current user.
+	 * @return Level|null
+	 */
+	public function meter_opt_out_level( WP_Post $post, array $decision, ?int $user_id = null ): ?Level {
+		if ( 'block' !== ( $decision['action'] ?? '' ) ) {
+			return null;
+		}
+		$user_id ??= get_current_user_id();
+		$rule      = $this->matching_restriction_rule( $post );
+		return $this->meter_opt_out()->eligible_level(
+			$decision,
+			$user_id,
+			(int) ( $rule['allowed'] ?? 0 ),
+			$this->lapsed_free_level_for( $user_id > 0 ? Subscriber::for_user( $user_id ) : null )
+		);
+	}
+
+	/**
+	 * The free level a lapsed paid subscriber reads as, or 0.
+	 *
+	 * Lapsed access (Restrictions page) lets past-due, canceled, or expired
+	 * subscribers on a paid level read whatever the chosen free level can.
+	 *
+	 * @param Subscriber|null $subscriber Reader's subscription.
+	 * @return int Level id, or 0 when lapsed access does not apply.
+	 */
+	public function lapsed_free_level_for( ?Subscriber $subscriber ): int {
+		if ( ! $subscriber || $subscriber->is_active() || 1 !== (int) $this->settings->get( 'lapsed_free_access_enabled', 0 ) ) {
+			return 0;
+		}
+		$lapsed_level = (int) $this->settings->get( 'lapsed_free_access_level', 0 );
+		$lapsed       = array( Subscriber::STATUS_PAST_DUE, Subscriber::STATUS_CANCELED, Subscriber::STATUS_EXPIRED );
+		if ( $lapsed_level <= 0 || ! in_array( $subscriber->status(), $lapsed, true ) ) {
+			return 0;
+		}
+		$current_level = $this->levels->find( $subscriber->level_id() );
+		return ( $current_level && $current_level->price > 0 ) ? $lapsed_level : 0;
+	}
+
+	/**
+	 * Let the reader through when they already chose to continue without
+	 * upgrading or renewing — on this article, or on every article while
+	 * their level remembers the choice.
+	 *
+	 * Only the blocks MeterOptOut::eligible_level() accepts are turned into a
+	 * read: a used-up article limit, or a past-due payment. Any other block
+	 * stands.
+	 *
+	 * @param WP_Post             $post     WordPress post object.
+	 * @param array<string,mixed> $decision Decision to potentially override.
+	 * @param int|null            $user_id  Reader. Null means the current user.
+	 * @return array<string,mixed> Allow decision, or the input unchanged.
+	 */
+	public function maybe_apply_meter_opt_out( WP_Post $post, array $decision, ?int $user_id = null ): array {
+		$user_id ??= get_current_user_id();
+		$level     = $this->meter_opt_out_level( $post, $decision, $user_id );
+		if ( ! $level || ! $this->meter_opt_out()->has_opted_out( $user_id, (int) $post->ID, $level ) ) {
+			return $decision;
+		}
+		return array(
+			'action'         => 'allow',
+			'reason'         => MeterOptOut::REASON,
+			'required_level' => $level->id,
+		);
+	}
+
+	/**
+	 * The meter opt-out store, built on first use.
+	 *
+	 * @return MeterOptOut
+	 */
+	public function meter_opt_out(): MeterOptOut {
+		return $this->meter_opt_out ??= new MeterOptOut( $this->levels );
 	}
 
 	/**
@@ -591,6 +682,24 @@ final class RestrictionEngine {
 	 */
 	public function decide_server_side( WP_Post $post, ?int $user_id = null, ?string $ip = null ): array {
 		$user_id ??= get_current_user_id();
+		$decision = $this->decide_server_side_unopted( $post, $user_id, $ip );
+		// A past-due block skips the meter, so a reader who chose to keep
+		// reading is let through here rather than after it.
+		if ( 'past_due' === ( $decision['reason'] ?? '' ) ) {
+			$decision = $this->maybe_apply_meter_opt_out( $post, $decision, $user_id );
+		}
+		return $decision;
+	}
+
+	/**
+	 * The server-side decision before a reader's opt-out is honoured.
+	 *
+	 * @param WP_Post     $post    WordPress post object.
+	 * @param int         $user_id Reader to decide for.
+	 * @param string|null $ip      Reader's IP for the exception check.
+	 * @return array<string,mixed> Decision array with action and reason.
+	 */
+	private function decide_server_side_unopted( WP_Post $post, int $user_id, ?string $ip ): array {
 		if ( $user_id > 0 ) {
 			$bypass = (array) $this->settings->get( 'bypass_restriction_roles', array( 'administrator' ) );
 			$user   = get_userdata( $user_id );
@@ -747,40 +856,28 @@ final class RestrictionEngine {
 			// configured free level can access (nothing is mutated — this only
 			// widens what they can read). Runs after the group-member check so a
 			// group member is never downgraded to the free level's metered cap.
-			$lapsed_free_level = ( (int) $this->settings->get( 'lapsed_free_access_enabled', 0 ) === 1 )
-				? (int) $this->settings->get( 'lapsed_free_access_level', 0 )
-				: 0;
-			$lapsed_free       = false;
-			if ( $lapsed_free_level > 0 && $subscriber && ! $subscriber->is_active()
-				&& in_array(
-					$subscriber->status(),
-					array( Subscriber::STATUS_PAST_DUE, Subscriber::STATUS_CANCELED, Subscriber::STATUS_EXPIRED ),
-					true
-				)
-			) {
-				$current_level = $this->levels->find( $subscriber->level_id() );
-				if ( $current_level && $current_level->price > 0 ) {
-					$lapsed_free  = true;
-					$lapsed_grant = $this->level_grants_access( $lapsed_free_level, $post );
-					if ( 'unlimited' === $lapsed_grant['grants'] ) {
-						return array(
-							'action'         => 'allow',
-							'reason'         => 'lapsed_free_access',
-							'required_level' => $lapsed_free_level,
-						);
-					}
-					if ( 'capped' === $lapsed_grant['grants'] ) {
-						return array(
-							'action'         => 'defer',
-							'reason'         => 'subscriber_capped',
-							'required_level' => $lapsed_free_level,
-							'cap'            => (int) $lapsed_grant['allowed'],
-							'rule'           => $lapsed_grant['rule'],
-						);
-					}
-					// No grant on the free level for this post — fall through to
-					// the global meter, exactly like a free-level subscriber.
+			$lapsed_free_level = $this->lapsed_free_level_for( $subscriber );
+			$lapsed_free       = $lapsed_free_level > 0;
+			if ( $lapsed_free ) {
+				$lapsed_grant = $this->level_grants_access( $lapsed_free_level, $post );
+				if ( 'unlimited' === $lapsed_grant['grants'] ) {
+					return array(
+						'action'         => 'allow',
+						'reason'         => 'lapsed_free_access',
+						'required_level' => $lapsed_free_level,
+					);
 				}
+				if ( 'capped' === $lapsed_grant['grants'] ) {
+					return array(
+						'action'         => 'defer',
+						'reason'         => 'subscriber_capped',
+						'required_level' => $lapsed_free_level,
+						'cap'            => (int) $lapsed_grant['allowed'],
+						'rule'           => $lapsed_grant['rule'],
+					);
+				}
+				// No grant on the free level for this post — fall through to
+				// the global meter, exactly like a free-level subscriber.
 			}
 			// Past-due subscribers have failed payment — hard-block immediately,
 			// do not fall through to the meter (unless lapsed-free access applies).
@@ -1356,7 +1453,17 @@ final class RestrictionEngine {
 	 * @return array<string,mixed> Paywall card data.
 	 */
 	public function build_paywall_data( WP_Post $post, array $decision ): array {
-		return $this->paywall_builder->build( $post, $decision );
+		$context = array();
+		$level   = $this->meter_opt_out_level( $post, $decision );
+		if ( $level ) {
+			$context['meter_opt_out'] = array(
+				'label'   => MeterOptOut::label( $level ),
+				'post_id' => (int) $post->ID,
+				'nonce'   => wp_create_nonce( MeterOptOut::nonce_action( (int) $post->ID ) ),
+				'url'     => (string) get_permalink( $post ),
+			);
+		}
+		return $this->paywall_builder->build( $post, $decision, $context );
 	}
 
 	/**

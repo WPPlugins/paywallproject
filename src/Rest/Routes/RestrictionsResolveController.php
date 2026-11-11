@@ -158,6 +158,10 @@ final class RestrictionsResolveController extends RestController {
 		$decision      = $engine->maybe_apply_free_registration_pass( $post, $decision );
 		$free_reg_pass = 'free_registration_pass' === ( $decision['reason'] ?? '' );
 
+		// A reader whose level lets them continue without upgrading, and who
+		// already chose to. Never spends a meter slot: the meter is used up.
+		$decision = $engine->maybe_apply_meter_opt_out( $post, $decision );
+
 		if ( 'allow' === $decision['action'] ) {
 			// Spend a meter slot when the meter allowed access, when a capped
 			// subscriber was allowed, or when the free-registration pass fired.

@@ -548,7 +548,7 @@ msgid "No level matches the given level_id or slug."
 msgstr "Ningún nivel coincide con el level_id o slug indicados."
 
 #: src/Abilities/LevelAbilities.php:124
-#: src/Admin/Pages/LevelsPage.php:840
+#: src/Admin/Pages/LevelsPage.php:900
 msgid "Save level"
 msgstr "Guardar nivel"
 
@@ -1325,7 +1325,7 @@ msgid "Analytics"
 msgstr "Analíticas"
 
 #: src/Admin/AdminPageRegistry.php:116
-#: src/Admin/Pages/LevelsPage.php:813
+#: src/Admin/Pages/LevelsPage.php:873
 msgid "Emails"
 msgstr "Correos"
 
@@ -1635,7 +1635,7 @@ msgstr "Apellido"
 #: src/Admin/Pages/DashboardPage.php:429
 #: src/Admin/Pages/GroupAccountsPage.php:402
 #: src/Admin/Pages/ImportWizardPanel.php:231
-#: src/Admin/Pages/LevelsPage.php:1394
+#: src/Admin/Pages/LevelsPage.php:1454
 #: src/Admin/Pages/SubscriberDetailPage.php:150
 #: src/Admin/Pages/SubscribersPage.php:162
 #: src/Admin/Pages/ToolsPage.php:393
@@ -1707,7 +1707,7 @@ msgstr "Tarjeta de crédito o débito"
 #: src/Frontend/CheckoutRenderer.php:738
 #: src/Frontend/CheckoutRenderer.php:762
 #: src/Frontend/CheckoutRenderer.php:776
-#: src/Restrictions/PaywallCardDataBuilder.php:203
+#: src/Restrictions/PaywallCardDataBuilder.php:209
 msgid "Continue"
 msgstr "Continuar"
 
@@ -1778,7 +1778,7 @@ msgid "Country"
 msgstr "País"
 
 #: src/Admin/CheckoutPreviewRenderer.php:532
-#: src/Admin/Pages/LevelsPage.php:1049
+#: src/Admin/Pages/LevelsPage.php:1109
 msgid "United States"
 msgstr "Estados Unidos"
 
@@ -2463,7 +2463,7 @@ msgstr "Alta"
 #: src/Admin/ListTables/SubscribersListTable.php:80
 #: src/Admin/Pages/CouponsPage.php:110
 #: src/Admin/Pages/CouponsPage.php:216
-#: src/Admin/Pages/LevelsPage.php:841
+#: src/Admin/Pages/LevelsPage.php:901
 #: src/Admin/Pages/SubscribersPage.php:228
 #: src/Admin/Pages/ToolsPage.php:1011
 msgid "Cancel"
@@ -2619,7 +2619,7 @@ msgstr "Pagado"
 #: src/Admin/ListTables/TransactionsListTable.php:275
 #: src/Admin/ListTables/TransactionsListTable.php:343
 #: src/Admin/Pages/EmailsPage.php:372
-#: src/Admin/Pages/LevelsPage.php:1554
+#: src/Admin/Pages/LevelsPage.php:1614
 #: src/Admin/Pages/TransactionDetailPage.php:285
 #: src/Frontend/CheckoutRenderer.php:1031
 #: assets/admin/js/admin-charts.js:690
@@ -3167,6 +3167,7 @@ msgid "No reading recorded in this range."
 msgstr "No hay lecturas registradas en este rango."
 
 #: src/Admin/Pages/AnalyticsPage.php:606
+#: src/Admin/Pages/LevelsPage.php:800
 msgid "Days"
 msgstr "Días"
 
@@ -6290,185 +6291,185 @@ msgstr "Regalos al mes"
 msgid "How many articles a subscriber can gift each calendar month. Sharing one article with a group means spending one gift per person, so set this to the total reach you are comfortable giving away."
 msgstr "Cuántos artículos puede regalar un suscriptor cada mes natural. Compartir un artículo con un grupo cuesta un regalo por persona, así que ajusta este número al alcance total que estés dispuesto a regalar."
 
-#: src/Admin/Pages/LevelsPage.php:766
+#: src/Admin/Pages/LevelsPage.php:826
 msgid "Terms of service"
 msgstr "Términos del servicio"
 
-#: src/Admin/Pages/LevelsPage.php:768
+#: src/Admin/Pages/LevelsPage.php:828
 msgid "Enable TOS banner"
 msgstr "Activar el aviso de términos"
 
-#: src/Admin/Pages/LevelsPage.php:772
+#: src/Admin/Pages/LevelsPage.php:832
 msgid "Show terms banner and require agreement before checkout"
 msgstr "Mostrar el aviso de términos y exigir su aceptación antes del pago"
 
-#: src/Admin/Pages/LevelsPage.php:777
+#: src/Admin/Pages/LevelsPage.php:837
 msgid "Banner content"
 msgstr "Contenido del aviso"
 
-#: src/Admin/Pages/LevelsPage.php:780
+#: src/Admin/Pages/LevelsPage.php:840
 msgid "HTML is allowed (links, bold, etc.). This text appears in the yellow banner. The checkbox label is fixed."
 msgstr "Se permite HTML (enlaces, negrita, etc.). Este texto aparece en el aviso amarillo. El texto de la casilla es fijo."
 
-#: src/Admin/Pages/LevelsPage.php:815
+#: src/Admin/Pages/LevelsPage.php:875
 #: src/Admin/Pages/SubscribersPage.php:217
 #: src/Integrations/WooCommerce/AdminIntegration.php:87
 msgid "Welcome email"
 msgstr "Correo de bienvenida"
 
-#: src/Admin/Pages/LevelsPage.php:820
+#: src/Admin/Pages/LevelsPage.php:880
 msgid "Custom version active for this level"
 msgstr "Versión personalizada activa para este nivel"
 
-#: src/Admin/Pages/LevelsPage.php:823
+#: src/Admin/Pages/LevelsPage.php:883
 msgid "Using the default welcome email"
 msgstr "Usa el correo de bienvenida predeterminado"
 
-#: src/Admin/Pages/LevelsPage.php:826
+#: src/Admin/Pages/LevelsPage.php:886
 msgid "Manage this level’s welcome email →"
 msgstr "Gestionar el correo de bienvenida de este nivel →"
 
-#: src/Admin/Pages/LevelsPage.php:894
+#: src/Admin/Pages/LevelsPage.php:954
 msgid "All articles"
 msgstr "Todos los artículos"
 
-#: src/Admin/Pages/LevelsPage.php:895
+#: src/Admin/Pages/LevelsPage.php:955
 msgid "Only these categories"
 msgstr "Solo estas categorías"
 
-#: src/Admin/Pages/LevelsPage.php:896
+#: src/Admin/Pages/LevelsPage.php:956
 msgid "All except these categories"
 msgstr "Todas excepto estas categorías"
 
-#: src/Admin/Pages/LevelsPage.php:900
+#: src/Admin/Pages/LevelsPage.php:960
 msgid "Articles that can be gifted"
 msgstr "Artículos que se pueden regalar"
 
-#: src/Admin/Pages/LevelsPage.php:910
+#: src/Admin/Pages/LevelsPage.php:970
 msgid "This site has no categories yet."
 msgstr "Este sitio todavía no tiene categorías."
 
-#: src/Admin/Pages/LevelsPage.php:912
+#: src/Admin/Pages/LevelsPage.php:972
 msgid "Search categories"
 msgstr "Buscar categorías"
 
-#: src/Admin/Pages/LevelsPage.php:913
+#: src/Admin/Pages/LevelsPage.php:973
 msgid "Categories"
 msgstr "Categorías"
 
-#: src/Admin/Pages/LevelsPage.php:921
+#: src/Admin/Pages/LevelsPage.php:981
 msgid "Choose at least one category, or choose All articles."
 msgstr "Elige al menos una categoría o elige Todos los artículos."
 
-#: src/Admin/Pages/LevelsPage.php:923
+#: src/Admin/Pages/LevelsPage.php:983
 msgid "Subcategories are included: picking a category covers every category under it."
 msgstr "Las subcategorías se incluyen: elegir una categoría cubre todas las que hay debajo."
 
-#: src/Admin/Pages/LevelsPage.php:924
+#: src/Admin/Pages/LevelsPage.php:984
 msgid "With \"Only these categories\", a post can be gifted if any of its categories is picked. Posts with no category cannot be gifted. With \"All except these categories\", a post in any picked category cannot be gifted, even if its other categories are not picked. Posts with no category, and post types without categories, can be gifted."
 msgstr "Con \"Solo estas categorías\", una publicación se puede regalar si alguna de sus categorías está elegida. Las publicaciones sin categoría no se pueden regalar. Con \"Todas excepto estas categorías\", una publicación en cualquier categoría elegida no se puede regalar, aunque sus otras categorías no estén elegidas. Las publicaciones sin categoría y los tipos de contenido sin categorías sí se pueden regalar."
 
-#: src/Admin/Pages/LevelsPage.php:925
+#: src/Admin/Pages/LevelsPage.php:985
 msgid "Gift links already sent keep working until they expire."
 msgstr "Los enlaces de regalo ya enviados siguen funcionando hasta que vencen."
 
-#: src/Admin/Pages/LevelsPage.php:1041
+#: src/Admin/Pages/LevelsPage.php:1101
 msgid "Shipping address presets"
 msgstr "Valores predeterminados de la dirección de envío"
 
-#: src/Admin/Pages/LevelsPage.php:1042
+#: src/Admin/Pages/LevelsPage.php:1102
 msgid "Pre-populate the state and country fields for subscribers on this level. Leave blank to let the subscriber choose freely."
 msgstr "Rellena de antemano los campos de estado y país para los suscriptores de este nivel. Déjalos en blanco para que el suscriptor elija libremente."
 
-#: src/Admin/Pages/LevelsPage.php:1045
+#: src/Admin/Pages/LevelsPage.php:1105
 msgid "Default state / province"
 msgstr "Estado / provincia predeterminado"
 
-#: src/Admin/Pages/LevelsPage.php:1048
-#: src/Admin/Pages/LevelsPage.php:1063
+#: src/Admin/Pages/LevelsPage.php:1108
+#: src/Admin/Pages/LevelsPage.php:1123
 msgid "— Subscriber chooses —"
 msgstr "— Lo elige el suscriptor —"
 
-#: src/Admin/Pages/LevelsPage.php:1055
+#: src/Admin/Pages/LevelsPage.php:1115
 msgid "Custom (e.g. Ontario)"
 msgstr "Personalizado (p. ej., Ontario)"
 
-#: src/Admin/Pages/LevelsPage.php:1056
+#: src/Admin/Pages/LevelsPage.php:1116
 msgid "Use the dropdown for US states or type a custom state/province."
 msgstr "Usa el desplegable para los estados de EE. UU. o escribe un estado o provincia personalizado."
 
-#: src/Admin/Pages/LevelsPage.php:1060
+#: src/Admin/Pages/LevelsPage.php:1120
 msgid "Default country"
 msgstr "País predeterminado"
 
-#: src/Admin/Pages/LevelsPage.php:1367
+#: src/Admin/Pages/LevelsPage.php:1427
 msgid "Hide"
 msgstr "Ocultar"
 
-#: src/Admin/Pages/LevelsPage.php:1368
+#: src/Admin/Pages/LevelsPage.php:1428
 #: src/Frontend/CheckoutRenderer.php:1219
 #: src/Frontend/CheckoutRenderer.php:1279
 msgid "Optional"
 msgstr "Opcional"
 
-#: src/Admin/Pages/LevelsPage.php:1369
+#: src/Admin/Pages/LevelsPage.php:1429
 #: src/Admin/Pages/SettingsPage.php:1786
 msgid "Required"
 msgstr "Obligatorio"
 
-#: src/Admin/Pages/LevelsPage.php:1390
+#: src/Admin/Pages/LevelsPage.php:1450
 #: src/Admin/Pages/ToolsPage.php:915
 #: src/Admin/Pages/ToolsPage.php:920
 msgid "Field"
 msgstr "Campo"
 
-#: src/Admin/Pages/LevelsPage.php:1391
+#: src/Admin/Pages/LevelsPage.php:1451
 msgid "Visibility"
 msgstr "Visibilidad"
 
-#: src/Admin/Pages/LevelsPage.php:1395
+#: src/Admin/Pages/LevelsPage.php:1455
 msgid "Always required"
 msgstr "Siempre obligatorio"
 
-#: src/Admin/Pages/LevelsPage.php:1403
+#: src/Admin/Pages/LevelsPage.php:1463
 msgid "Required because shipping address is required"
 msgstr "Obligatorio porque la dirección de envío es obligatoria"
 
-#: src/Admin/Pages/LevelsPage.php:1487
+#: src/Admin/Pages/LevelsPage.php:1547
 msgid "Unlimited"
 msgstr "Ilimitado"
 
-#: src/Admin/Pages/LevelsPage.php:1488
+#: src/Admin/Pages/LevelsPage.php:1548
 msgid "Limit to…"
 msgstr "Limitar a…"
 
-#: src/Admin/Pages/LevelsPage.php:1490
+#: src/Admin/Pages/LevelsPage.php:1550
 msgid "Number of posts allowed"
 msgstr "Número de publicaciones permitidas"
 
-#: src/Admin/Pages/LevelsPage.php:1503
+#: src/Admin/Pages/LevelsPage.php:1563
 msgid "Any"
 msgstr "Cualquiera"
 
-#: src/Admin/Pages/LevelsPage.php:1540
+#: src/Admin/Pages/LevelsPage.php:1600
 msgid "Remove access option"
 msgstr "Quitar opción de acceso"
 
-#: src/Admin/Pages/LevelsPage.php:1561
+#: src/Admin/Pages/LevelsPage.php:1621
 msgid "Lifetime"
 msgstr "De por vida"
 
 #. translators: %d: number of free trial days
 #. translators: %d: number of trial days
-#: src/Admin/Pages/LevelsPage.php:1575
-#: src/Admin/Pages/LevelsPage.php:1589
+#: src/Admin/Pages/LevelsPage.php:1635
+#: src/Admin/Pages/LevelsPage.php:1649
 #: src/Frontend/CheckoutRenderer.php:1069
 #, php-format
 msgid "%d days free"
 msgstr "%d días gratis"
 
 #. translators: 1: upfront amount, 2: delay count, 3: delay unit
-#: src/Admin/Pages/LevelsPage.php:1582
+#: src/Admin/Pages/LevelsPage.php:1642
 #, php-format
 msgid "%1$s upfront, billing in %2$d %3$s(s)"
 msgstr "%1$s al inicio, facturación en %2$d %3$s"
@@ -7009,45 +7010,45 @@ msgstr "Ir al escritorio"
 #: src/Admin/Pages/PaywallPage.php:138
 #: src/Admin/Pages/PaywallPage.php:912
 #: src/Frontend/RestrictedContentShortcode.php:82
-#: src/Restrictions/PaywallCardDataBuilder.php:213
+#: src/Restrictions/PaywallCardDataBuilder.php:219
 msgid "You've reached premium local news content"
 msgstr "Has llegado al contenido de noticias locales para suscriptores"
 
 #: src/Admin/Pages/PaywallPage.php:139
 #: src/Admin/Pages/PaywallPage.php:913
 #: src/Frontend/RestrictedContentShortcode.php:88
-#: src/Restrictions/PaywallCardDataBuilder.php:216
+#: src/Restrictions/PaywallCardDataBuilder.php:222
 msgid "Sign up for a free account or subscribe to continue. We rely on reader support to keep our journalism going."
 msgstr "Crea una cuenta gratuita o suscríbete para seguir leyendo. Nuestro periodismo se sostiene gracias al apoyo de nuestros lectores."
 
 #: src/Admin/Pages/PaywallPage.php:140
 #: src/Admin/Pages/PaywallPage.php:914
 #: src/Frontend/RestrictedContentShortcode.php:92
-#: src/Restrictions/PaywallCardDataBuilder.php:217
+#: src/Restrictions/PaywallCardDataBuilder.php:223
 msgid "View subscription options"
 msgstr "Ver opciones de suscripción"
 
 #: src/Admin/Pages/PaywallPage.php:143
 #: src/Admin/Pages/PaywallPage.php:915
-#: src/Restrictions/PaywallCardDataBuilder.php:201
+#: src/Restrictions/PaywallCardDataBuilder.php:207
 msgid "Create a free account, or log in"
 msgstr "Crea una cuenta gratuita o inicia sesión"
 
 #: src/Admin/Pages/PaywallPage.php:144
 #: src/Admin/Pages/PaywallPage.php:916
-#: src/Restrictions/PaywallCardDataBuilder.php:202
+#: src/Restrictions/PaywallCardDataBuilder.php:208
 msgid "Gain access to this article plus our newsletter."
 msgstr "Accede a este artículo y a nuestro boletín."
 
 #: src/Admin/Pages/PaywallPage.php:146
 #: src/Admin/Pages/PaywallPage.php:918
-#: src/Restrictions/PaywallCardDataBuilder.php:179
+#: src/Restrictions/PaywallCardDataBuilder.php:185
 msgid "You've reached your plan's article limit"
 msgstr "Has alcanzado el límite de artículos de tu plan"
 
 #: src/Admin/Pages/PaywallPage.php:147
 #: src/Admin/Pages/PaywallPage.php:919
-#: src/Restrictions/PaywallCardDataBuilder.php:180
+#: src/Restrictions/PaywallCardDataBuilder.php:186
 msgid "Upgrade to a higher plan to keep reading."
 msgstr "Pásate a un plan superior para seguir leyendo."
 
@@ -7055,7 +7056,7 @@ msgstr "Pásate a un plan superior para seguir leyendo."
 #: src/Admin/Pages/PaywallPage.php:445
 #: src/Admin/Pages/PaywallPage.php:920
 #: src/Restrictions/CommentGate.php:206
-#: src/Restrictions/PaywallCardDataBuilder.php:181
+#: src/Restrictions/PaywallCardDataBuilder.php:187
 msgid "View upgrade options"
 msgstr "Ver opciones para mejorar tu plan"
 
@@ -7081,7 +7082,7 @@ msgstr "Los estilos solo cambian la tipografía, el color y el espaciado; tus te
 
 #: src/Admin/Pages/PaywallPage.php:181
 #: src/Frontend/RestrictedContentShortcode.php:81
-#: src/Restrictions/PaywallCardDataBuilder.php:212
+#: src/Restrictions/PaywallCardDataBuilder.php:218
 msgid "Subscribe to keep reading"
 msgstr "Suscríbete para seguir leyendo"
 
@@ -11321,7 +11322,7 @@ msgid "Please choose an image under 2 MB."
 msgstr "Elige una imagen de menos de 2 MB."
 
 #: src/Frontend/RestrictedContentShortcode.php:87
-#: src/Restrictions/PaywallCardDataBuilder.php:215
+#: src/Restrictions/PaywallCardDataBuilder.php:221
 msgid "You've reached the free article limit on your account. Pick a plan to keep reading."
 msgstr "Alcanzaste el límite de artículos gratuitos de tu cuenta. Elige un plan para seguir leyendo."
 
@@ -12647,13 +12648,13 @@ msgid "no answer"
 msgstr "sin respuesta"
 
 #. translators: 1: site name, 2: new plan name
-#: src/Plugin.php:561
+#: src/Plugin.php:564
 #, php-format
 msgid "[%1$s] Your subscription has been updated"
 msgstr "[%1$s] Tu suscripción se actualizó"
 
 #. translators: 1: first name, 2: site name, 3: plan name
-#: src/Plugin.php:564
+#: src/Plugin.php:567
 #, php-format
 msgid ""
 "Hi %1$s,\n"
@@ -12676,7 +12677,7 @@ msgstr ""
 "\n"
 "%2$s"
 
-#: src/Plugin.php:570
+#: src/Plugin.php:573
 msgid "new plan"
 msgstr "plan nuevo"
 
@@ -12824,8 +12825,8 @@ msgstr "Las preferencias de boletines no están disponibles."
 #: src/Rest/Routes/PaymentElementIntentController.php:69
 #: src/Rest/Routes/PublicAuthController.php:910
 #: src/Rest/Routes/PublicAuthController.php:1086
-#: src/Subscriptions/LevelService.php:342
-#: src/Subscriptions/LevelService.php:428
+#: src/Subscriptions/LevelService.php:346
+#: src/Subscriptions/LevelService.php:432
 msgid "Level not found."
 msgstr "No se encontró el nivel."
 
@@ -13029,48 +13030,48 @@ msgstr "Su pago no está completo, así que las publicaciones restringidas está
 msgid "Their subscription is past due after a failed payment."
 msgstr "Su suscripción tiene un pago atrasado tras un pago fallido."
 
-#: src/Restrictions/AccessExplainer.php:268
+#: src/Restrictions/AccessExplainer.php:269
 msgid "Their level does not include this post."
 msgstr "Su nivel no incluye esta publicación."
 
-#: src/Restrictions/AccessExplainer.php:269
+#: src/Restrictions/AccessExplainer.php:270
 msgid "The post is set to require a subscription in its access settings."
 msgstr "La publicación requiere una suscripción según sus ajustes de acceso."
 
-#: src/Restrictions/AccessExplainer.php:270
+#: src/Restrictions/AccessExplainer.php:271
 msgid "The post requires one of specific levels, and they have no active subscription on one."
 msgstr "La publicación requiere uno de varios niveles específicos y no tienen una suscripción activa en ninguno."
 
 #. translators: 1: articles allowed, 2: articles already read.
-#: src/Restrictions/AccessExplainer.php:273
+#: src/Restrictions/AccessExplainer.php:274
 #, php-format
 msgid "Their level allows %1$d articles like this per period; they have read %2$s."
 msgstr "Su nivel permite %1$d artículos como este por periodo; ya leyeron %2$s."
 
 #. translators: %d: free articles allowed.
-#: src/Restrictions/AccessExplainer.php:281
+#: src/Restrictions/AccessExplainer.php:282
 #, php-format
 msgid "A restriction rule covers this post. Visitors get %d free articles per period, counted by IP address, then need a subscription."
 msgstr "Una regla de restricción cubre esta publicación. Los visitantes tienen %d artículos gratuitos por periodo, contados por dirección IP; después necesitan una suscripción."
 
 #. translators: %d: free articles allowed.
-#: src/Restrictions/AccessExplainer.php:283
+#: src/Restrictions/AccessExplainer.php:284
 #, php-format
 msgid "A restriction rule covers this post. Visitors get %d free articles per period, counted in their browser, then need a subscription."
 msgstr "Una regla de restricción cubre esta publicación. Los visitantes tienen %d artículos gratuitos por periodo, contados en su navegador; después necesitan una suscripción."
 
 #. translators: 1: free articles allowed, 2: articles already read.
-#: src/Restrictions/AccessExplainer.php:288
+#: src/Restrictions/AccessExplainer.php:289
 #, php-format
 msgid "A restriction rule covers this post. They get %1$d free articles per period and have read %2$d, then need a subscription."
 msgstr "Una regla de restricción cubre esta publicación. Tienen %1$d artículos gratuitos por periodo y ya leyeron %2$d; después necesitan una suscripción."
 
-#: src/Restrictions/AccessExplainer.php:303
+#: src/Restrictions/AccessExplainer.php:304
 msgid "Part of the post is in a members-only section that needs any active subscription."
 msgstr "Parte de la publicación está en una sección solo para miembros que requiere cualquier suscripción activa."
 
 #. translators: %s: comma-separated level names.
-#: src/Restrictions/AccessExplainer.php:307
+#: src/Restrictions/AccessExplainer.php:308
 #, php-format
 msgid "Part of the post is in a members-only section that needs an active subscription on: %s."
 msgstr "Parte de la publicación está en una sección solo para miembros que requiere una suscripción activa en: %s."
@@ -13086,7 +13087,7 @@ msgid "Already a member? %s."
 msgstr "¿Ya eres miembro? %s."
 
 #: src/Restrictions/CommentGate.php:306
-#: templates/paywall-card.php:146
+#: templates/paywall-card.php:148
 msgid "Log in here"
 msgstr "Inicia sesión aquí"
 
@@ -13112,7 +13113,7 @@ msgstr "allowed_levels solo se aplica a require_specific_levels."
 msgid "No level has ID %d. Find level IDs with list-levels."
 msgstr "Ningún nivel tiene el ID %d. Busca los ID de nivel con list-levels."
 
-#: src/Restrictions/RestrictionEngine.php:244
+#: src/Restrictions/RestrictionEngine.php:252
 msgid "Continue reading — subscribe to unlock the full article."
 msgstr "Sigue leyendo: suscríbete para desbloquear el artículo completo."
 
@@ -13493,94 +13494,94 @@ msgstr "Inicia sesión con el correo del destinatario para canjear este regalo."
 msgid "Immediately"
 msgstr "Inmediatamente"
 
-#: src/Subscriptions/LevelService.php:262
+#: src/Subscriptions/LevelService.php:266
 msgid "payment_type must be recurring, one_time, or free."
 msgstr "payment_type debe ser recurring, one_time o free."
 
-#: src/Subscriptions/LevelService.php:268
+#: src/Subscriptions/LevelService.php:272
 msgid "A free level has no price. Leave price out or set payment_type to one_time."
 msgstr "Un nivel gratuito no tiene precio. No incluyas el precio o cambia payment_type a one_time."
 
-#: src/Subscriptions/LevelService.php:279
+#: src/Subscriptions/LevelService.php:283
 msgid "This level lets the buyer choose the amount, so it has no fixed price. Change it on the Levels screen."
 msgstr "Este nivel permite que el comprador elija el importe, así que no tiene un precio fijo. Cámbialo en la pantalla Niveles."
 
-#: src/Subscriptions/LevelService.php:288
+#: src/Subscriptions/LevelService.php:292
 msgid "Only a recurring level can have a free trial."
 msgstr "Solo un nivel recurrente puede tener una prueba gratuita."
 
 #. translators: %d: maximum length.
-#: src/Subscriptions/LevelService.php:360
+#: src/Subscriptions/LevelService.php:364
 #, php-format
 msgid "The name can be at most %d characters."
 msgstr "El nombre puede tener como máximo %d caracteres."
 
 #. translators: %d: maximum length.
-#: src/Subscriptions/LevelService.php:364
+#: src/Subscriptions/LevelService.php:368
 #, php-format
 msgid "The slug can be at most %d characters. Choose a shorter name or slug."
 msgstr "El slug puede tener como máximo %d caracteres. Elige un nombre o slug más corto."
 
 #. translators: 1: field name, 2: maximum value.
-#: src/Subscriptions/LevelService.php:369
+#: src/Subscriptions/LevelService.php:373
 #, php-format
 msgid "%1$s can be at most %2$d."
 msgstr "%1$s puede ser como máximo %2$d."
 
-#: src/Subscriptions/LevelService.php:373
+#: src/Subscriptions/LevelService.php:377
 msgid "The price cannot be negative."
 msgstr "El precio no puede ser negativo."
 
-#: src/Subscriptions/LevelService.php:376
+#: src/Subscriptions/LevelService.php:380
 msgid "The interval must be day, week, month, or year."
 msgstr "El intervalo debe ser day, week, month o year."
 
-#: src/Subscriptions/LevelService.php:407
+#: src/Subscriptions/LevelService.php:411
 msgid "Choose at least one category for gift articles, or let subscribers gift all articles."
 msgstr "Elige al menos una categoría para los artículos de regalo, o permite que los suscriptores regalen todos los artículos."
 
 #. translators: %d: number of subscribers.
-#: src/Subscriptions/LevelService.php:441
+#: src/Subscriptions/LevelService.php:445
 #, php-format
 msgid "%d subscriber is still active on this level. Move them to another level first, or delete with force to leave them on a deleted level."
 msgid_plural "%d subscribers are still active on this level. Move them to another level first, or delete with force to leave them on a deleted level."
 msgstr[0] "%d suscriptor sigue activo en este nivel. Muévelo primero a otro nivel o elimínalo forzando la eliminación para dejarlo en un nivel eliminado."
 msgstr[1] "%d suscriptores siguen activos en este nivel. Muévelos primero a otro nivel o elimínalo forzando la eliminación para dejarlos en un nivel eliminado."
 
-#: src/Subscriptions/LevelService.php:496
+#: src/Subscriptions/LevelService.php:500
 msgid "The level was saved, but Stripe did not create its price. The first checkout tries again."
 msgstr "El nivel se guardó, pero Stripe no creó su precio. El primer pago lo intentará de nuevo."
 
-#: src/Subscriptions/LevelService.php:529
+#: src/Subscriptions/LevelService.php:533
 msgid "Stripe did not create the new price, so nothing was changed. Check the Stripe connection and try again."
 msgstr "Stripe no creó el nuevo precio, así que no se cambió nada. Revisa la conexión con Stripe e inténtalo de nuevo."
 
-#: src/Subscriptions/LevelService.php:548
-#: src/Subscriptions/LevelService.php:693
+#: src/Subscriptions/LevelService.php:552
+#: src/Subscriptions/LevelService.php:697
 msgid "Could not save level."
 msgstr "No se pudo guardar el nivel."
 
 #. translators: %s: Stripe price ID.
-#: src/Subscriptions/LevelService.php:552
+#: src/Subscriptions/LevelService.php:556
 #, php-format
 msgid "Stripe already has the new price %s, but this level still uses its old price. Save again to retry."
 msgstr "Stripe ya tiene el nuevo precio %s, pero este nivel todavía usa su precio anterior. Guarda de nuevo para reintentarlo."
 
-#: src/Subscriptions/LevelService.php:553
+#: src/Subscriptions/LevelService.php:557
 msgid "Stripe already has the new level name, but this site still has the old level. Save again to retry."
 msgstr "Stripe ya tiene el nuevo nombre del nivel, pero este sitio todavía tiene el nivel anterior. Guarda de nuevo para reintentarlo."
 
-#: src/Subscriptions/LevelService.php:585
+#: src/Subscriptions/LevelService.php:589
 msgid "A level slug cannot change, because checkout links use it."
 msgstr "El slug de un nivel no puede cambiar, porque los enlaces de pago lo usan."
 
 #. translators: %s: level slug.
-#: src/Subscriptions/LevelService.php:591
+#: src/Subscriptions/LevelService.php:595
 #, php-format
 msgid "A level with the slug \"%s\" already exists. Edit that level, or choose another slug."
 msgstr "Ya existe un nivel con el slug \"%s\". Edita ese nivel o elige otro slug."
 
-#: src/Subscriptions/LevelService.php:598
+#: src/Subscriptions/LevelService.php:602
 msgid "Name is required."
 msgstr "El nombre es obligatorio."
 
@@ -14510,26 +14511,26 @@ msgstr "Edición digital de %s"
 msgid "Already a subscriber? %s"
 msgstr "¿Ya tienes una suscripción? %s"
 
-#: templates/paywall-card.php:93
+#: templates/paywall-card.php:95
 msgid "Select"
 msgstr "Seleccionar"
 
-#: templates/paywall-card.php:104
-#: templates/paywall-card.php:117
+#: templates/paywall-card.php:106
+#: templates/paywall-card.php:119
 msgid "Email Address"
 msgstr "Dirección de correo electrónico"
 
-#: templates/paywall-card.php:105
-#: templates/paywall-card.php:118
+#: templates/paywall-card.php:107
+#: templates/paywall-card.php:120
 msgid "Enter your email"
 msgstr "Introduce tu correo"
 
-#: templates/paywall-card.php:126
+#: templates/paywall-card.php:128
 msgid "or"
 msgstr "o"
 
 #. translators: %s: login URL
-#: templates/paywall-card.php:145
+#: templates/paywall-card.php:147
 #, php-format
 msgid "Already a subscriber? %s."
 msgstr "¿Ya tienes una suscripción? %s."
@@ -15133,3 +15134,50 @@ msgstr "Conecta tu sitio a un cliente MCP"
 #: src/Admin/AdminPageText.php:41
 msgid "Free links to paywalled articles that editors created with Share free link. Revoke a link here to lock the article again."
 msgstr "Enlaces gratuitos a artículos con muro de pago que los editores crearon con Compartir enlace gratuito. Revoca un enlace aquí para volver a bloquear el artículo."
+
+#: src/Admin/Pages/LevelsPage.php:775
+msgid "Let readers continue"
+msgstr "Permitir que sigan leyendo"
+
+#: src/Admin/Pages/LevelsPage.php:786
+msgid "Link text"
+msgstr "Texto del enlace"
+
+#: src/Admin/Pages/LevelsPage.php:788
+#: src/Restrictions/MeterOptOut.php:183
+msgid "No thanks, continue reading"
+msgstr "No, gracias, seguir leyendo"
+
+#: src/Admin/Pages/LevelsPage.php:792
+msgid "Asking again"
+msgstr "Volver a preguntar"
+
+#. translators: %s: number input for days.
+#: src/Admin/Pages/LevelsPage.php:799
+#, php-format
+msgid "After a reader continues, don't ask again for %s day(s)"
+msgstr "Cuando un lector siga leyendo, no volver a preguntar durante %s día(s)"
+
+#: src/Admin/Pages/LevelsPage.php:804
+msgid "While this lasts, every article opens without the upgrade prompt. Turn it off to ask on every article past the limit, with one click to continue each time."
+msgstr "Mientras dure, todos los artículos se abren sin el aviso de mejora. Desactívalo para preguntar en cada artículo que supere el límite, con un clic para seguir leyendo cada vez."
+
+#: src/Admin/Pages/LevelsPage.php:773
+msgid "Never lock readers out"
+msgstr "No bloquear nunca a los lectores"
+
+#: src/Admin/Pages/LevelsPage.php:779
+msgid "Let readers on this level always keep reading"
+msgstr "Permitir que los lectores de este nivel sigan leyendo siempre"
+
+#: src/Admin/Pages/LevelsPage.php:781
+msgid "When a signed-in reader on this level runs out of articles, or their subscription is canceled, expired, or past due, the paywall still asks them to upgrade or renew, but also offers a link to keep reading. For donation-funded sites that ask for support but can't require it."
+msgstr "Cuando un lector con sesión iniciada en este nivel se queda sin artículos, o su suscripción está cancelada, vencida o con pago pendiente, el muro de pago le sigue pidiendo que mejore o renueve, pero también le ofrece un enlace para seguir leyendo. Pensado para sitios financiados por donaciones que piden apoyo pero no pueden exigirlo."
+
+#: src/Admin/Pages/LevelsPage.php:782
+msgid "Visitors who aren't signed in still have to sign up, and posts that need a particular level stay closed."
+msgstr "Los visitantes sin sesión iniciada siguen teniendo que registrarse, y las publicaciones que requieren un nivel concreto siguen cerradas."
+
+#: src/Restrictions/AccessExplainer.php:268
+msgid "They chose to keep reading without upgrading or renewing, which their level allows."
+msgstr "Eligió seguir leyendo sin mejorar ni renovar, algo que su nivel permite."
