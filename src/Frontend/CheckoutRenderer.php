@@ -239,13 +239,19 @@ final class CheckoutRenderer {
 		// A level that names email domains is open only to those addresses, and
 		// the reader has to confirm the one they typed before it is granted.
 		$domain_required = \PaywallProjectAccess\Registration\LevelDomainPolicy::restricts( $level );
+
+		// What the level asks a new reader for: their own password, and/or a
+		// code emailed to them to confirm the address before the account is
+		// created. A domain-restricted level always asks for the code.
+		$ask_password = ! $logged_in && \PaywallProjectAccess\Registration\FreeSignupPolicy::asks_password( $level );
+		$ask_code     = ! $logged_in && \PaywallProjectAccess\Registration\FreeSignupPolicy::requires_code( $level );
 		?>
 		<?php if ( $domain_required && ! $logged_in ) : ?>
 			<p class="ppaccess-free-intro">
 				<?php echo esc_html( \PaywallProjectAccess\Registration\LevelDomainPolicy::notice_for( $level ) ); ?>
 			</p>
 		<?php endif; ?>
-		<form id="ppaccess-claim-free" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_required ? ' data-domain-required="1"' : ''; ?>>
+		<form id="ppaccess-claim-free" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_required ? ' data-domain-required="1"' : ''; ?><?php echo $ask_code ? ' data-otp-required="1"' : ''; ?>>
 			<?php if ( $source_post_id > 0 ) : ?>
 				<input type="hidden" name="source_post_id" value="<?php echo esc_attr( (string) $source_post_id ); ?>">
 			<?php endif; ?>
@@ -271,6 +277,21 @@ final class CheckoutRenderer {
 							<input id="ppaccess-free-email" type="email" name="email" required autocomplete="email">
 						</div>
 					<?php endif; ?>
+				<?php if ( $ask_password ) : ?>
+						<div class="ppaccess-form-field ppaccess-full" data-ppaccess-free-password>
+							<label for="ppaccess-free-password"><?php esc_html_e( 'Password', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
+							<input id="ppaccess-free-password" type="password" name="password" required minlength="<?php echo esc_attr( (string) \PaywallProjectAccess\Registration\FreeSignupPolicy::MIN_PASSWORD_LENGTH ); ?>" autocomplete="new-password">
+							<p class="ppaccess-muted">
+								<?php
+								printf(
+									/* translators: %d: minimum number of characters. */
+									esc_html__( 'At least %d characters.', 'paywallproject' ),
+									(int) \PaywallProjectAccess\Registration\FreeSignupPolicy::MIN_PASSWORD_LENGTH
+								);
+								?>
+							</p>
+						</div>
+					<?php endif; ?>
 				<?php if ( $show_phone ) : ?>
 						<div class="ppaccess-form-field">
 							<label for="ppaccess-free-phone"><?php esc_html_e( 'Phone number', 'paywallproject' ); ?> <?php echo $req_phone ? '<span aria-hidden="true">*</span>' : ''; ?></label>
@@ -294,7 +315,18 @@ final class CheckoutRenderer {
 			<?php do_action( 'ppaccess_captcha_fields', 'claim_free' ); ?>
 			<button type="submit" class="ppaccess-button"><?php echo $logged_in ? esc_html__( 'Activate free access', 'paywallproject' ) : esc_html__( 'Create free account', 'paywallproject' ); ?></button>
 			<?php if ( ! $logged_in ) : ?>
-				<p class="ppaccess-muted"><?php esc_html_e( 'A password will be emailed to you. You can change it after signing in.', 'paywallproject' ); ?></p>
+				<?php
+				// Says what happens next. Nothing ever mailed a password, so
+				// a reader who did not choose one signs in later by link.
+				if ( $ask_code ) {
+					$next_step = __( 'We will email you a 6-digit code to confirm your address.', 'paywallproject' );
+				} elseif ( $ask_password ) {
+					$next_step = __( 'You will be signed in right away.', 'paywallproject' );
+				} else {
+					$next_step = __( 'You will be signed in right away. To sign in later, we can email you a sign-in link.', 'paywallproject' );
+				}
+				?>
+				<p class="ppaccess-muted" data-ppaccess-free-next><?php echo esc_html( $next_step ); ?></p>
 			<?php endif; ?>
 			<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
 		</form>

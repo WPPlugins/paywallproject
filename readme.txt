@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.3.0
+Stable tag: 4.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,6 +111,12 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.4.0 =
+* Feature: Free levels can let new readers choose their own password, confirm their email with a 6-digit code before the account is created, or both — under the level’s Pricing → Free sign-up. An email that already has an account is asked to sign in instead. Off by default.
+* Fix: The standalone checkout page now includes what other plugins add to the page head, such as Site Kit’s Google tag — Tag Assistant reported “No Google tags found” there.
+* Fix: The free sign-up form no longer says a password will be emailed — none ever was. It now says what happens next.
+* Security: A confirmed email code now only works in the browser that entered it, on every free sign-up form that uses one.
 
 = 4.3.0 =
 * Feature: A level can let readers continue past their article limit without upgrading — a “No thanks, continue reading” link on the upgrade prompt, for donation-funded publishers that ask for support but can’t require it. Set the link text, and how long to wait before asking again (one day by default, or every article). It also covers readers whose subscription is canceled, expired, or past due — they’re still asked to renew each time. Off by default; visitors who aren’t signed in still have to sign up.

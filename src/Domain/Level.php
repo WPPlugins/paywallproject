@@ -72,6 +72,8 @@ final class Level {
 	 * @param bool        $meter_opt_out Whether readers on this level who reach their free-article limit can keep reading without upgrading.
 	 * @param int         $meter_opt_out_days Days an opt-out lasts for every article (default 1); 0 asks again on each article.
 	 * @param string      $meter_opt_out_label Text of the opt-out link; blank uses the default wording.
+	 * @param bool        $free_signup_password Whether the free sign-up form lets a new reader choose their password.
+	 * @param bool        $free_signup_otp Whether the free sign-up form confirms a new reader's email with an emailed code.
 	 */
 	public function __construct(
 		public int $id,
@@ -126,6 +128,8 @@ final class Level {
 		public bool $meter_opt_out = false,
 		public int $meter_opt_out_days = 1,
 		public string $meter_opt_out_label = '',
+		public bool $free_signup_password = false,
+		public bool $free_signup_otp = false,
 	) {}
 
 	/**
@@ -186,6 +190,8 @@ final class Level {
 			meter_opt_out: ! empty( $row['meter_opt_out'] ),
 			meter_opt_out_days: max( 0, (int) ( $row['meter_opt_out_days'] ?? 1 ) ),
 			meter_opt_out_label: (string) ( $row['meter_opt_out_label'] ?? '' ),
+			free_signup_password: ! empty( $row['free_signup_password'] ),
+			free_signup_otp: ! empty( $row['free_signup_otp'] ),
 		);
 	}
 
@@ -270,6 +276,8 @@ final class Level {
 			'meter_opt_out'          => $this->meter_opt_out,
 			'meter_opt_out_days'     => $this->meter_opt_out_days,
 			'meter_opt_out_label'    => $this->meter_opt_out_label,
+			'free_signup_password'   => $this->free_signup_password,
+			'free_signup_otp'        => $this->free_signup_otp,
 			'surcharge_enabled'      => $this->surcharge_enabled,
 			'surcharge_amount_cents' => $this->surcharge_amount_cents,
 			'surcharge_postal_codes' => $this->surcharge_postal_codes,

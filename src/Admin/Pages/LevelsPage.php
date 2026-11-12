@@ -331,6 +331,29 @@ final class LevelsPage extends BasePage {
 					<p class="description"><?php esc_html_e( 'How long access lasts after a free sign-up. Choose Unlimited to rely solely on the meter.', 'paywallproject' ); ?></p>
 				</div>
 			</div>
+			<?php
+			// Only the free sign-up form reads these. A paid checkout already
+			// has the buyer choose a password, so they stay hidden on a priced
+			// level rather than look like they change it.
+			$locks_code = $is_edit && ! empty( \PaywallProjectAccess\Registration\LevelDomainPolicy::domains_for( $level ) );
+			?>
+			<div class="ppaccess-form-row" data-ppaccess-free-only style="display:none">
+				<label><?php esc_html_e( 'Free sign-up', 'paywallproject' ); ?></label>
+				<div>
+					<label style="display:block">
+						<input type="checkbox" name="free_signup_password" id="ppaccess_free_signup_password" value="1" <?php checked( $is_edit && $level->free_signup_password ); ?>>
+						<?php esc_html_e( 'Let readers choose their own password', 'paywallproject' ); ?>
+					</label>
+					<p class="description" style="margin:2px 0 10px 24px"><?php esc_html_e( 'Off: the account gets a random password and the reader signs in later with an emailed sign-in link.', 'paywallproject' ); ?></p>
+					<label style="display:block">
+						<input type="checkbox" name="free_signup_otp" id="ppaccess_free_signup_otp" value="1" data-saved="<?php echo ( $is_edit && $level->free_signup_otp ) ? '1' : '0'; ?>" <?php checked( $locks_code || ( $is_edit && $level->free_signup_otp ) ); ?> <?php disabled( $locks_code ); ?>>
+						<?php esc_html_e( 'Confirm the email with a 6-digit code before creating the account', 'paywallproject' ); ?>
+					</label>
+					<p class="description" style="margin:2px 0 0 24px"><?php esc_html_e( 'Stops sign-ups with mistyped or made-up addresses. Readers whose email already has an account are asked to sign in instead.', 'paywallproject' ); ?></p>
+					<p class="description" id="ppaccess-free-signup-otp-locked" style="margin:6px 0 0 24px" <?php echo $locks_code ? '' : 'hidden'; ?>><?php esc_html_e( 'Always on while this level is limited to email domains (see Access), so nobody can take it by typing the domain.', 'paywallproject' ); ?></p>
+					<p class="description" style="margin:10px 0 0"><?php esc_html_e( 'These apply to the sign-up form on this level’s checkout page. The paywall’s “Create a free account” box (Paywall → Free registration box) always confirms the email with a code and does not ask for a password.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
 			<div class="ppaccess-form-row" data-ppaccess-length-row style="display:none">
 				<label><?php esc_html_e( 'Subscription length', 'paywallproject' ); ?></label>
 				<div>
@@ -684,6 +707,25 @@ final class LevelsPage extends BasePage {
 				// Appears as soon as there is a domain to explain, and goes away
 				// again when the last one is deleted.
 				var sync = function () { notice.hidden = '' === domains.value.trim(); };
+				domains.addEventListener('input', sync);
+				sync();
+			}());
+			(function () {
+				// A level limited to email domains always confirms the address
+				// by code, so the free sign-up checkbox shows that and cannot be
+				// unticked; removing the last domain gives back what was saved.
+				var domains = document.getElementById('free_email_domains');
+				var code    = document.getElementById('ppaccess_free_signup_otp');
+				var note    = document.getElementById('ppaccess-free-signup-otp-locked');
+				if (!domains || !code) { return; }
+				var chosen = code.getAttribute('data-saved') === '1';
+				code.addEventListener('change', function () { if (!code.disabled) { chosen = code.checked; } });
+				var sync = function () {
+					var locked = '' !== domains.value.trim();
+					code.disabled = locked;
+					code.checked  = locked || chosen;
+					if (note) { note.hidden = !locked; }
+				};
 				domains.addEventListener('input', sync);
 				sync();
 			}());

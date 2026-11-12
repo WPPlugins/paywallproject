@@ -10,12 +10,16 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Rest\Routes;
 
+use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
+use PaywallProjectAccess\Registration\FreeSignupPolicy;
+use PaywallProjectAccess\Registration\OtpService;
 use PaywallProjectAccess\Registration\Redirects;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
+use PaywallProjectAccess\Support\Settings;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -143,15 +147,10 @@ final class FreeClaimController extends RestController {
 				return new WP_Error( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), array( 'status' => 409 ) );
 			}
 
-			// Proof of the address, not just a claim to it. Without this the
-			// plan belongs to anyone who can type a domain.
-			$otp = new \PaywallProjectAccess\Registration\OtpService(
-				$this->container->get( \PaywallProjectAccess\Emails\EmailService::class ),
-				$this->container->get( \PaywallProjectAccess\Support\Settings::class )
-			);
-			if ( ! $otp->is_verified( $email ) ) {
-				return new WP_Error( 'ppaccess_otp_required', __( 'Please confirm your email address before continuing.', 'paywallproject' ), array( 'status' => 403 ) );
-			}
+			// Proof of the address is checked with the other new-account
+			// rules below: FreeSignupPolicy::requires_code() is always true
+			// for a restricted level, so the plan never goes to someone who
+			// only typed a domain.
 		}
 
 		// Enforce whatever this level's Subscribe form fields require (e.g. a
@@ -209,8 +208,37 @@ final class FreeClaimController extends RestController {
 			if ( $existing ) {
 				return new WP_Error( 'ppaccess_email_exists', __( 'An account with that email already exists. Please sign in first.', 'paywallproject' ), array( 'status' => 409 ) );
 			}
+
+			// A level may let the reader choose their password. Otherwise
+			// they get a random one and sign in later by emailed link.
 			$password = wp_generate_password( 16, true );
-			$user_id  = wp_create_user( $email, $password, $email );
+			if ( FreeSignupPolicy::asks_password( $level ) ) {
+				$password = (string) $request->get_param( 'password' );
+				$problem  = FreeSignupPolicy::password_problem( $password );
+				if ( null !== $problem ) {
+					return new WP_Error( 'ppaccess_invalid_password', $problem, array( 'status' => 400 ) );
+				}
+			}
+
+			// Proof of the address, when the level asks for it. The token is
+			// the single-use one verify-otp handed to the browser that typed
+			// the code, so nobody else can take an account for an address
+			// someone has just confirmed — which matters all the more when
+			// the claimer also chooses the password. Checked last because
+			// reading the token spends it.
+			$otp = null;
+			if ( FreeSignupPolicy::requires_code( $level ) ) {
+				$otp         = new OtpService(
+					$this->container->get( EmailService::class ),
+					$this->container->get( Settings::class )
+				);
+				$token_email = $otp->verify_submit_token( (string) $request->get_param( 'otp_token' ) );
+				if ( ! $otp->is_verified( $email ) || '' === $token_email || strtolower( $token_email ) !== strtolower( $email ) ) {
+					return new WP_Error( 'ppaccess_otp_required', __( 'Please confirm your email address before continuing.', 'paywallproject' ), array( 'status' => 403 ) );
+				}
+			}
+
+			$user_id = wp_create_user( $email, $password, $email );
 			if ( is_wp_error( $user_id ) ) {
 				return new WP_Error( 'ppaccess_user_create_failed', $user_id->get_error_message(), array( 'status' => 502 ) );
 			}
@@ -227,6 +255,13 @@ final class FreeClaimController extends RestController {
 			// ppaccess_subscriber_status_changed and lets WelcomeEmail::on_status_changed()
 			// send it with the correct level resolved. Sending it here too
 			// would duplicate it, since that path doesn't know the level yet.
+
+			// The code and its confirmation are spent: neither can open a
+			// second account, or this one again.
+			if ( null !== $otp ) {
+				$otp->consume_code( $email );
+				$otp->consume_verification( $email );
+			}
 
 			self::log_in_user( (int) $user_id );
 			$created = true;

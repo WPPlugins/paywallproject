@@ -77,6 +77,8 @@ final class Schema {
 				meter_opt_out TINYINT(1) NOT NULL DEFAULT 0,
 				meter_opt_out_days SMALLINT UNSIGNED NOT NULL DEFAULT 1,
 				meter_opt_out_label VARCHAR(190) NOT NULL DEFAULT '',
+				free_signup_password TINYINT(1) NOT NULL DEFAULT 0,
+				free_signup_otp TINYINT(1) NOT NULL DEFAULT 0,
 				surcharge_enabled TINYINT(1) NOT NULL DEFAULT 0,
 				surcharge_amount_cents INT UNSIGNED NOT NULL DEFAULT 0,
 				surcharge_postal_codes LONGTEXT NULL,

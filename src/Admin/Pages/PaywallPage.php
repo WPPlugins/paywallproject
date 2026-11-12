@@ -307,6 +307,7 @@ final class PaywallPage extends BasePage {
 									<?php endforeach; ?>
 								</select>
 								<p class="description"><?php esc_html_e( 'When a visitor completes the quick-register form, this level will be assigned to their account automatically.', 'paywallproject' ); ?></p>
+								<p class="description"><?php esc_html_e( 'This form always confirms the email with a 6-digit code and does not ask for a password. The level’s own Free sign-up options apply only to the sign-up form on its checkout page.', 'paywallproject' ); ?></p>
 							</div>
 						</div>
 						<?php endif; ?>

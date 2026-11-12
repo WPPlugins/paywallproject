@@ -198,6 +198,8 @@ final class LevelService {
 			'meter_opt_out'          => ! empty( $post['meter_opt_out'] ) ? 1 : 0,
 			'meter_opt_out_days'     => ! empty( $post['meter_opt_out_remember'] ) ? min( MeterOptOut::MAX_DAYS, max( 1, (int) ( $post['meter_opt_out_days'] ?? 0 ) ) ) : 0,
 			'meter_opt_out_label'    => sanitize_text_field( (string) ( $post['meter_opt_out_label'] ?? '' ) ),
+			'free_signup_password'   => ! empty( $post['free_signup_password'] ) ? 1 : 0,
+			'free_signup_otp'        => ! empty( $post['free_signup_otp'] ) ? 1 : 0,
 			'surcharge_enabled'      => ! empty( $post['surcharge_enabled'] ) ? 1 : 0,
 			'surcharge_amount_cents' => max( 0, (int) round( (float) ( $post['surcharge_amount'] ?? 0 ) * 100 ) ),
 			'surcharge_postal_codes' => array_values(
@@ -298,7 +300,7 @@ final class LevelService {
 			$data['trial_period_count'] = 0;
 		}
 
-		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'meter_opt_out', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled' ) as $key ) {
+		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'meter_opt_out', 'free_signup_password', 'free_signup_otp', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled' ) as $key ) {
 			$data[ $key ] = ! empty( $data[ $key ] ) ? 1 : 0;
 		}
 		return $data;

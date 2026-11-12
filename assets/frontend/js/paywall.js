@@ -2269,7 +2269,9 @@
 								say((res.body && res.body.message) || __('Incorrect code.', 'paywallproject'));
 								return;
 							}
-							var body = { level: domainLevel, email: email };
+							// The token ties the confirmed address to this browser;
+							// the claim refuses a confirmation without it.
+							var body = { level: domainLevel, email: email, otp_token: (res.body && res.body.otp_token) || '' };
 							['first_name', 'last_name', 'phone', 'company'].forEach(function (name) {
 								var field = subscribeForm.querySelector('[name="' + name + '"]');
 								if (field && field.value) { body[name] = field.value; }
@@ -2322,10 +2324,27 @@
 
 	var freeForm = document.getElementById('ppaccess-claim-free');
 	if (freeForm) {
+		var freeSubmit = freeForm.querySelector('button[type=submit]');
+		var freeSubmitLabel = freeSubmit ? freeSubmit.textContent : '';
+		var freeEmailField = freeForm.querySelector('[name=email]');
+
+		// The code belongs to the address it was sent to. Once the reader edits
+		// the email, the code field comes down and the next submit sends a new
+		// code to the new address.
+		var clearFreeCodeStep = function () {
+			var row = freeForm.querySelector('[data-ppaccess-free-code]');
+			if (!row) { return; }
+			row.parentNode.removeChild(row);
+			if (freeSubmit) { freeSubmit.textContent = freeSubmitLabel; }
+			var box = freeForm.querySelector('.ppaccess-form-result');
+			if (box) { box.classList.remove('success', 'error'); box.textContent = ''; }
+		};
+		if (freeEmailField) { freeEmailField.addEventListener('input', clearFreeCodeStep); }
+
 		freeForm.addEventListener('submit', function (event) {
 			event.preventDefault();
 			var box = freeForm.querySelector('.ppaccess-form-result');
-			var submit = freeForm.querySelector('button[type=submit]');
+			var submit = freeSubmit;
 			function setStatus(message, isError) {
 				if (!box) { return; }
 				box.classList.remove('success', 'error');
@@ -2334,82 +2353,122 @@
 			}
 			var data = new FormData(freeForm);
 			var body = { level: freeForm.getAttribute('data-level') || '' };
-			// Send every field the form rendered (email, name, phone, company,
-			// billing + shipping address) so the level's configured fields all
-			// reach the claim endpoint.
+			// Send every field the form rendered (email, name, password, phone,
+			// company, billing + shipping address) so the level's configured
+			// fields all reach the claim endpoint.
 			data.forEach(function (v, k) {
-				if (v !== '' && v !== null) { body[k] = v; }
+				if (v !== '' && v !== null && k !== 'otp_code') { body[k] = v; }
 			});
 			// Don't send the current (subscribe) page as the redirect — the
 			// server decides where to land (the source article, or home), so
 			// the user isn't bounced back onto the subscribe form.
 			if (submit) { submit.disabled = true; }
 
-			// A plan limited to certain email domains has to prove the address
-			// before it is granted, so the first submit sends a code and adds a
-			// field for it. Every other free plan is unaffected and claims on
-			// the first submit as before.
-			var domainRequired = freeForm.getAttribute('data-domain-required') === '1';
-			var typedCode = (freeForm.querySelector('[name=otp_code]') || {}).value || '';
+			// An address that already has an account signs in instead. The
+			// form is only hidden, so "Use a different email" brings it back.
+			var showSignIn = function () {
+				if (submit) { submit.disabled = false; }
+				setStatus('', false);
+				var step = showGateStep(freeForm, existingAccountLoginHtml(body.email || ''));
+				var password = step.querySelector('[name=password]');
+				if (password) { password.focus(); }
+			};
 
-			if (domainRequired && !typedCode) {
-				setStatus(__('Checking your email address…', 'paywallproject'), false);
-				postJSON('/public/domain-eligibility', { level: body.level, email: body.email || '' })
-					.then(function (res) {
-						if (!res.ok || !res.body || !res.body.eligible) {
-							if (submit) { submit.disabled = false; }
-							// The endpoint deliberately never says which of the two
-							// it is, so that it cannot be used to discover which
-							// addresses already have accounts here.
-							setStatus(__('This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in.', 'paywallproject'), true);
+			// A level can ask for proof of the address before the account is
+			// created — always so for a plan limited to certain email domains.
+			// The first submit sends a code and adds a field for it; the
+			// second checks the code and claims. Other free plans claim on the
+			// first submit as before.
+			var domainRequired = freeForm.getAttribute('data-domain-required') === '1';
+			var otpRequired = domainRequired || freeForm.getAttribute('data-otp-required') === '1';
+			var codeField = freeForm.querySelector('[name=otp_code]');
+
+			var sendCode = function () {
+				return postJSON('/public/free-registration/request-otp', { email: body.email || '' })
+					.then(function (otpRes) {
+						if (submit) { submit.disabled = false; }
+						if (!otpRes.ok) {
+							setStatus((otpRes.body && otpRes.body.message) || __('Could not send a code to that address.', 'paywallproject'), true);
 							return;
 						}
-						return postJSON('/public/free-registration/request-otp', { email: body.email || '' })
-							.then(function (otpRes) {
-								if (submit) { submit.disabled = false; }
-								if (!otpRes.ok) {
-									setStatus((otpRes.body && otpRes.body.message) || __('Could not send a code to that address.', 'paywallproject'), true);
-									return;
-								}
-								var row = document.createElement('div');
-								row.className = 'ppaccess-form-field ppaccess-full';
-								row.innerHTML =
-									'<label for="ppaccess-free-otp">' + escHtml(__('Enter your code', 'paywallproject')) + '</label>' +
-									'<input id="ppaccess-free-otp" type="text" name="otp_code" inputmode="numeric" ' +
-									'pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">';
-								(freeForm.querySelector('.ppaccess-form-grid') || freeForm).appendChild(row);
-								if (submit) { submit.textContent = __('Activate free access', 'paywallproject'); }
-								/* translators: %s: email address */
-								var sentTo = __('We sent a 6-digit code to %s.', 'paywallproject');
-								setStatus(body.email ? sprintf(sentTo, body.email) : __('We sent a 6-digit code to your email.', 'paywallproject'), false);
-							});
-					})
-					.catch(function () {
-						if (submit) { submit.disabled = false; }
-						setStatus(__('Network error.', 'paywallproject'), true);
+						var row = document.createElement('div');
+						row.className = 'ppaccess-form-field ppaccess-full';
+						row.setAttribute('data-ppaccess-free-code', '1');
+						row.innerHTML =
+							'<label for="ppaccess-free-otp">' + escHtml(__('Enter your code', 'paywallproject')) + '</label>' +
+							'<input id="ppaccess-free-otp" type="text" name="otp_code" inputmode="numeric" ' +
+							'pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">';
+						(freeForm.querySelector('.ppaccess-form-grid') || freeForm).appendChild(row);
+						if (submit) { submit.textContent = __('Activate free access', 'paywallproject'); }
+						/* translators: %s: email address */
+						var sentTo = __('We sent a 6-digit code to %s.', 'paywallproject');
+						setStatus(body.email ? sprintf(sentTo, body.email) : __('We sent a 6-digit code to your email.', 'paywallproject'), false);
+						var input = row.querySelector('input');
+						if (input) { input.focus(); }
 					});
+			};
+
+			if (otpRequired && !codeField) {
+				setStatus(__('Checking your email address…', 'paywallproject'), false);
+				var precheck = domainRequired
+					? postJSON('/public/domain-eligibility', { level: body.level, email: body.email || '' })
+						.then(function (res) {
+							if (!res.ok || !res.body || !res.body.eligible) {
+								if (submit) { submit.disabled = false; }
+								// The endpoint deliberately never says which of the two
+								// it is, so that it cannot be used to discover which
+								// addresses already have accounts here.
+								setStatus(__('This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in.', 'paywallproject'), true);
+								return;
+							}
+							return sendCode();
+						})
+					// No code for an address that already has an account: the
+					// reader signs in instead. 'unknown' still sends one; the
+					// claim then answers that the account exists.
+					: checkFreeGateEmail(freeForm, body.email || '').then(function (account) {
+						if (account === 'exists') { showSignIn(); return; }
+						return sendCode();
+					});
+				precheck.catch(function () {
+					if (submit) { submit.disabled = false; }
+					setStatus(__('Network error.', 'paywallproject'), true);
+				});
 				return;
 			}
 
-			setStatus(__('Activating…', 'paywallproject'), false);
-			var claimRequest = domainRequired
-				? postJSON('/public/free-registration/verify-otp', {
-					email: body.email || '',
-					code: String(typedCode).replace(/\D/g, '')
-				}).then(function (res) {
-					if (!res.ok) {
-						return { ok: false, body: (res.body || { message: __('Incorrect code.', 'paywallproject') }) };
-					}
-					return addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
-						return postJSON('/public/claim-free', bodyWithCaptcha);
-					});
-				})
-				: addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
+			// The email check spent a v2 CAPTCHA answer; the claim needs a new one.
+			if (!core.captcha.hasAnswer(cfg, freeForm)) {
+				if (submit) { submit.disabled = false; }
+				setStatus(__('Please complete the CAPTCHA check.', 'paywallproject'), true);
+				return;
+			}
+
+			var claim = function () {
+				return addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
 					return postJSON('/public/claim-free', bodyWithCaptcha);
 				});
+			};
+
+			setStatus(__('Activating…', 'paywallproject'), false);
+			var claimRequest = otpRequired
+				? postJSON('/public/free-registration/verify-otp', {
+					email: body.email || '',
+					code: String(codeField.value || '').replace(/\D/g, '')
+				}).then(function (res) {
+					if (!res.ok || !res.body || !res.body.otp_token) {
+						return { ok: false, body: (res.body || { message: __('Incorrect code.', 'paywallproject') }) };
+					}
+					// Ties the confirmed address to this browser: the claim
+					// refuses a confirmation it is not holding the token for.
+					body.otp_token = res.body.otp_token;
+					return claim();
+				})
+				: claim();
 
 			claimRequest.then(function (res) {
 				if (!res.ok || !res.body || res.body.status !== 'succeeded') {
+					if (res.body && res.body.code === 'ppaccess_email_exists') { showSignIn(); return; }
 					setStatus((res.body && res.body.message) || __('Could not activate.', 'paywallproject'), true);
 					if (submit) { submit.disabled = false; }
 					return;

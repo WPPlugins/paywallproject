@@ -105,6 +105,9 @@ final class ShortcodeRegistry {
 
 		add_action( 'wp_enqueue_scripts', array( $this->assets, 'enqueue_frontend_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this->assets, 'maybe_enqueue_resolver' ) );
-		add_action( 'template_redirect', array( $this->standalone_checkout, 'maybe_render_standalone_checkout' ), 0 );
+		// Late, so a page builder's template_include choice does not replace
+		// the standalone document. See filter_template_include() for why this
+		// is not template_redirect.
+		add_filter( 'template_include', array( $this->standalone_checkout, 'filter_template_include' ), 1000 );
 	}
 }

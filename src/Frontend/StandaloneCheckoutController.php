@@ -35,7 +35,28 @@ final class StandaloneCheckoutController {
 	) {}
 
 	/**
+	 * Draw the standalone checkout in place of the theme's template.
+	 *
+	 * Hooked to template_include rather than template_redirect so that every
+	 * template_redirect handler has run first, exactly as on any other page.
+	 * Other plugins set up what they print in wp_head() there — Site Kit
+	 * registers its Google tag on template_redirect at the default priority —
+	 * and taking over the request before them left the checkout without
+	 * analytics tags even though it calls wp_head().
+	 *
+	 * @param string $template The template WordPress would load.
+	 * @return string The same template, when this is not a standalone checkout.
+	 */
+	public function filter_template_include( string $template ): string {
+		$this->maybe_render_standalone_checkout();
+		return $template;
+	}
+
+	/**
 	 * Maybe render standalone checkout page.
+	 *
+	 * Renders the whole document and exits when the request is a standalone
+	 * checkout; returns without output otherwise.
 	 *
 	 * @return void
 	 */
