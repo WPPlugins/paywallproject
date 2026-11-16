@@ -202,6 +202,26 @@ final class OtpService {
 	}
 
 	/**
+	 * The email a submit token was issued for, without spending the token
+	 * ('' if invalid or expired).
+	 *
+	 * The CAPTCHA gate reads it to let a reader who confirmed an emailed code
+	 * through (Captcha::maybe_verify_rest()); the route behind the gate still
+	 * spends it where it must (free sign-up, free claim). A checkout can send
+	 * it again after a declined card, within the token's 30 minutes.
+	 *
+	 * @param string $token The token.
+	 * @return string The email address or empty string.
+	 */
+	public static function submit_token_email( string $token ): string {
+		$token = (string) preg_replace( '/[^a-f0-9]/', '', strtolower( $token ) );
+		if ( 32 !== strlen( $token ) ) {
+			return '';
+		}
+		return sanitize_email( (string) get_transient( self::PREFIX_TOKEN . $token ) );
+	}
+
+	/**
 	 * Build a uniform failure response.
 	 *
 	 * @param string $message User-facing message.

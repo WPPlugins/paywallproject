@@ -698,6 +698,44 @@ final class LevelsPage extends BasePage {
 				</div>
 			</div>
 			<?php
+			$postal_mode   = $is_edit ? \PaywallProjectAccess\Subscriptions\PostalCodePolicy::sanitize_mode( $level->postal_codes_mode ) : \PaywallProjectAccess\Subscriptions\PostalCodePolicy::ANY;
+			$postal_others = array_filter(
+				$this->container->get( LevelRepository::class )->all(),
+				static fn( $other ) => ! $is_edit || $other->id !== $level->id
+			);
+			?>
+			<div class="ppaccess-form-row">
+				<label for="postal_codes_mode"><?php esc_html_e( 'Postal code eligibility', 'paywallproject' ); ?></label>
+				<div>
+					<select id="postal_codes_mode" name="postal_codes_mode">
+						<option value="any" <?php selected( $postal_mode, 'any' ); ?>><?php esc_html_e( 'Any postal code', 'paywallproject' ); ?></option>
+						<option value="only" <?php selected( $postal_mode, 'only' ); ?>><?php esc_html_e( 'Only these postal codes', 'paywallproject' ); ?></option>
+						<option value="except" <?php selected( $postal_mode, 'except' ); ?>><?php esc_html_e( 'All postal codes except these', 'paywallproject' ); ?></option>
+					</select>
+					<p class="description">
+						<?php esc_html_e( 'Limit who can take this level by the postal code of their delivery address, for example a print plan that is free in your town and paid everywhere else. Turning this on makes the shipping address required.', 'paywallproject' ); ?>
+					</p>
+					<div id="ppaccess-postal-fields" class="ppaccess-subfield" style="margin-top:16px;padding-left:12px;border-left:3px solid #dcdcde" <?php echo 'any' === $postal_mode ? 'hidden' : ''; ?>>
+						<label for="postal_codes" style="display:block;font-weight:600;margin-bottom:4px"><?php esc_html_e( 'Postal codes', 'paywallproject' ); ?></label>
+						<textarea id="postal_codes" name="postal_codes" rows="4" style="width:260px;font-family:monospace" placeholder="10580"><?php echo esc_textarea( $is_edit ? implode( "\n", (array) $level->postal_codes ) : '' ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'One per line. A US ZIP also matches its ZIP+4 (10580 matches 10580-1234).', 'paywallproject' ); ?></p>
+
+						<label for="postal_codes_alt_level" style="display:block;font-weight:600;margin:16px 0 4px"><?php esc_html_e( 'Send other readers to', 'paywallproject' ); ?></label>
+						<select id="postal_codes_alt_level" name="postal_codes_alt_level">
+							<option value="0"><?php esc_html_e( '— No other plan —', 'paywallproject' ); ?></option>
+							<?php foreach ( $postal_others as $other ) : ?>
+								<option value="<?php echo esc_attr( (string) $other->id ); ?>" <?php selected( $is_edit ? (int) $level->postal_codes_alt_level : 0, $other->id ); ?>><?php echo esc_html( $other->name . ' (' . $other->slug . ')' ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description"><?php esc_html_e( 'A reader whose postal code this level refuses gets a link to this plan instead.', 'paywallproject' ); ?></p>
+
+						<label for="postal_codes_notice" style="display:block;font-weight:600;margin:16px 0 4px"><?php esc_html_e( 'What readers are told', 'paywallproject' ); ?></label>
+						<textarea id="postal_codes_notice" name="postal_codes_notice" rows="2" class="large-text" placeholder="<?php esc_attr_e( 'Free print delivery for addresses in our town.', 'paywallproject' ); ?>"><?php echo esc_textarea( $is_edit ? (string) $level->postal_codes_notice : '' ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Appears above the sign-up form. Leave blank to list the postal codes.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+			</div>
+			<?php
 			\PaywallProjectAccess\Support\InlineAssets::script(
 				<<<'PPACCESS_JS'
 			(function () {
@@ -708,6 +746,14 @@ final class LevelsPage extends BasePage {
 				// again when the last one is deleted.
 				var sync = function () { notice.hidden = '' === domains.value.trim(); };
 				domains.addEventListener('input', sync);
+				sync();
+			}());
+			(function () {
+				var mode   = document.getElementById('postal_codes_mode');
+				var fields = document.getElementById('ppaccess-postal-fields');
+				if (!mode || !fields) { return; }
+				var sync = function () { fields.hidden = 'any' === mode.value; };
+				mode.addEventListener('change', sync);
 				sync();
 			}());
 			(function () {

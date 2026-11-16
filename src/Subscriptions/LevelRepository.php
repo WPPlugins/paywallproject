@@ -194,12 +194,12 @@ final class LevelRepository {
 	 */
 	private function prepare_for_db( array $data ): array {
 		$out = array();
-		foreach ( array( 'id', 'slug', 'name', 'description', 'price', 'currency', 'interval', 'interval_count', 'trial_days', 'trial_type', 'trial_amount', 'trial_period_count', 'trial_period_unit', 'trial_discount_amount', 'post_types', 'taxonomies', 'access_rules', 'recurring', 'form_fields', 'checkout_form_layout', 'checkout_page_template', 'stripe_product_id', 'stripe_price_id', 'group_accounts', 'group_seats', 'article_gifts', 'article_gifts_quota', 'article_gifts_scope', 'article_gifts_terms', 'meter_opt_out', 'meter_opt_out_days', 'meter_opt_out_label', 'free_signup_password', 'free_signup_otp', 'surcharge_enabled', 'surcharge_amount_cents', 'surcharge_postal_codes', 'tos_enabled', 'tos_text', 'hidden_from_subscribe', 'disable_direct_signup', 'free_email_domains', 'domain_notice', 'subscribe_button_label', 'custom_amount_enabled', 'custom_amount_min', 'custom_amount_max', 'custom_amount_default', 'position', 'status' ) as $k ) {
+		foreach ( array( 'id', 'slug', 'name', 'description', 'price', 'currency', 'interval', 'interval_count', 'trial_days', 'trial_type', 'trial_amount', 'trial_period_count', 'trial_period_unit', 'trial_discount_amount', 'post_types', 'taxonomies', 'access_rules', 'recurring', 'form_fields', 'checkout_form_layout', 'checkout_page_template', 'stripe_product_id', 'stripe_price_id', 'group_accounts', 'group_seats', 'article_gifts', 'article_gifts_quota', 'article_gifts_scope', 'article_gifts_terms', 'meter_opt_out', 'meter_opt_out_days', 'meter_opt_out_label', 'free_signup_password', 'free_signup_otp', 'surcharge_enabled', 'surcharge_amount_cents', 'surcharge_postal_codes', 'postal_codes_mode', 'postal_codes', 'postal_codes_notice', 'postal_codes_alt_level', 'tos_enabled', 'tos_text', 'hidden_from_subscribe', 'disable_direct_signup', 'free_email_domains', 'domain_notice', 'subscribe_button_label', 'custom_amount_enabled', 'custom_amount_min', 'custom_amount_max', 'custom_amount_default', 'position', 'status' ) as $k ) {
 			if ( ! array_key_exists( $k, $data ) ) {
 				continue;
 			}
 			$v = $data[ $k ];
-			if ( in_array( $k, array( 'post_types', 'taxonomies', 'access_rules', 'form_fields', 'surcharge_postal_codes', 'free_email_domains', 'article_gifts_terms' ), true ) && is_array( $v ) ) {
+			if ( in_array( $k, array( 'post_types', 'taxonomies', 'access_rules', 'form_fields', 'surcharge_postal_codes', 'postal_codes', 'free_email_domains', 'article_gifts_terms' ), true ) && is_array( $v ) ) {
 				$v = wp_json_encode( $v );
 			}
 			$out[ $k ] = $v;

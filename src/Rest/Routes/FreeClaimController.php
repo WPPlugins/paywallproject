@@ -176,6 +176,26 @@ final class FreeClaimController extends RestController {
 		if ( FormFields::is_required( $ff, 'shipping' ) && ! $this->address_is_complete( $this->address_from_request( $request, 'shipping' ) ) ) {
 			$missing[] = __( 'shipping address', 'paywallproject' );
 		}
+		// A level open only to some postal codes (or to all but some) checks
+		// the shipping postal code before anything is created. Applies to new
+		// and logged-in claimers alike: the plan is for an address, not a person.
+		$postal_refusal = \PaywallProjectAccess\Subscriptions\PostalCodePolicy::refusal(
+			$level,
+			sanitize_text_field( (string) $request->get_param( 'shipping_postal_code' ) ),
+			\PaywallProjectAccess\Subscriptions\PostalCodePolicy::alternative( $level, $levels, $this->container->get( Settings::class ) )
+		);
+		if ( null !== $postal_refusal ) {
+			return new WP_Error(
+				'ppaccess_postal_code_not_eligible',
+				$postal_refusal['message'],
+				array(
+					'status'    => 403,
+					'alt_url'   => $postal_refusal['alt_url'],
+					'alt_label' => $postal_refusal['alt_label'],
+				)
+			);
+		}
+
 		if ( ! empty( $missing ) ) {
 			return new WP_Error(
 				'ppaccess_missing_fields',

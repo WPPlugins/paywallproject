@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.4.0
+Stable tag: 4.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,6 +73,12 @@ Used only when you enter a Slack webhook URL. When a subscriber signs up, renews
 * Terms: https://slack.com/terms-of-service
 * Privacy: https://slack.com/trust/privacy/privacy-policy
 
+= Minilytics =
+
+Used only when you switch on the Minilytics integration and enter the address of your own Minilytics installation. Every page then loads the Minilytics tracking script from that address, which records the visit and keeps a visitor ID in a first-party cookie. For logged-in readers it also sends their email address and name. When a reader pays, or a payment is refunded, the plugin sends the amount, currency, the reader's visitor ID, account ID, email address and name to your Minilytics installation. Minilytics is self-hosted, so this data goes to a server you run.
+
+* Source and terms: https://github.com/rizaardiyanto1412/minilytics
+
 = Outgoing webhooks (Zapier and others) =
 
 Used only when you add a webhook URL. On the subscriber events you select, the plugin posts the event name and subscriber details (email address, name, plan and status) to the URL you entered. The data goes to whichever service owns that URL, under that service's terms.
@@ -112,6 +118,15 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.5.0 =
+* Feature: A level can be limited by delivery postal code — only these codes, or every code except these — so a paper can be free in its own town and paid everywhere else. Readers enter their postal code first; one the level doesn’t take is pointed to the plan you name instead, with the code carried over. Checked on free sign-up, every checkout layout, redirect checkout and plan changes. Set it under the level’s Access → Postal code eligibility.
+* Feature: Minilytics integration — send paid checkouts, renewals, gift purchases and refunds to Minilytics, credited to the article, campaign or referrer that brought the reader in, and record paywall views, plan picks, checkout clicks and sign-ups as goals. Under Settings → Minilytics. Off by default.
+* Improvement: When reCAPTCHA or Turnstile can’t confirm a reader, they’re emailed a 6-digit code to finish signing up or paying, instead of being turned away. Throwaway email addresses can’t get a code, and checkout now allows 30 payment attempts per network per hour.
+* Improvement: Clearer CAPTCHA messages. Pressing the button before ticking the Turnstile box now asks the reader to tick it instead of waiting.
+* Fix: An existing subscriber whose CAPTCHA failed on the paywall was emailed a sign-up code they didn’t need. They’re now asked to sign in.
+* Fix: Forms no longer hang on “Processing…” when the CAPTCHA script is blocked or slow, and the sign-in, lost-password and paywall sign-in forms send again with Turnstile on.
+* Fix: A new free sign-up on the paywall is checked once — the code step no longer shows a second CAPTCHA.
+
 = 4.4.0 =
 * Feature: Free levels can let new readers choose their own password, confirm their email with a 6-digit code before the account is created, or both — under the level’s Pricing → Free sign-up. An email that already has an account is asked to sign in instead. Off by default.
 * Fix: The standalone checkout page now includes what other plugins add to the page head, such as Site Kit’s Google tag — Tag Assistant reported “No Google tags found” there.
@@ -129,20 +144,5 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 * Fix: Spanish: the one-off export’s Status options and the MCP guide title are translated.
 * Fix: Reconcile Stripe payments shows only when Stripe is connected.
 * Fix: The checkout form leaves space between the price and its first heading.
-
-= 4.2.0 =
-* Feature: Import subscribers from another platform with a step-by-step wizard in Tools → Import subscribers — straight from MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Subscriptions, Leaky Paywall, Stripe, Ghost or Memberful, or from an export file. Nothing changes until you confirm on the last step, and AI assistants can preview and run an import over MCP.
-* Feature: Saved subscriber export templates in Tools → Export subscribers, with optional quick buttons on the Subscribers page. Excel exports keep the leading zeros in ZIP codes.
-* Feature: Staff share links — editors can create a free link to a paywalled article, with an expiry and an optional limit on opens. Off until an admin turns it on in Settings → Advanced.
-* Feature: Articles print cleanly — headline, byline, photo and story, without menus, ads or the paywall — with an optional Print button.
-* Feature: A Spanish translation, and every reader-facing script can now be translated.
-* Feature: `ppaccess_is_active_subscriber()` and `ppaccess_get_subscriber_level_id()` let themes and plugins check whether a reader is a subscriber, group-plan members included.
-* Improvement: On the free-registration paywall, a reader who already has an account goes straight to sign-in instead of being emailed a code.
-* Improvement: The wordpress.org banner matches the new paywallproject.com look.
-* Fix: Free sign-up on the paywall works with reCAPTCHA v2 and Turnstile again, and the code field stays inside the sheet on phones.
-* Fix: Changing a subscriber's status to Canceled asks before cancelling in Stripe; before, it cancelled at once.
-* Fix: The Stripe reconciliation switch now also hides the canceled-subscriptions reconcile tool.
-* Fix: The plugin stays active when an updater such as WPKeeper updates and reactivates it in one request.
-* Fix: Saving a post no longer fails on sites whose theme passes a post object to WordPress's file functions.
 
 Older releases are listed in changelog.txt.

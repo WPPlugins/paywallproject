@@ -14,6 +14,7 @@ use PaywallProjectAccess\Rest\Routes\ArticleGiftsController;
 use PaywallProjectAccess\Rest\Routes\CouponCheckController;
 use PaywallProjectAccess\Rest\Routes\FreeClaimController;
 use PaywallProjectAccess\Rest\Routes\FreeRegistrationController;
+use PaywallProjectAccess\Rest\Routes\CaptchaCodeController;
 use PaywallProjectAccess\Rest\Routes\GiftSubscriptionsController;
 use PaywallProjectAccess\Rest\Routes\PublicAuthController;
 use PaywallProjectAccess\Rest\Routes\CheckoutLeadController;
@@ -93,6 +94,7 @@ final class RestRouter {
 			FreeClaimController::class,
 			RestrictionsResolveController::class,
 			FreeRegistrationController::class,
+			CaptchaCodeController::class,
 			CouponCheckController::class,
 			GiftSubscriptionsController::class,
 			ArticleGiftsController::class,

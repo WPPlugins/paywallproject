@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Database\DatabasePruner;
+use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
 use PaywallProjectAccess\Subscriptions\CheckoutLeads;
 use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Support\CurrencyFormatter;
@@ -204,6 +205,61 @@ final class CheckoutRenderer {
 	}
 
 	/**
+	 * Data attributes for a level limited by postal code, or empty.
+	 *
+	 * @param object $level Subscription level object.
+	 * @return string Escaped attribute markup with a leading space.
+	 */
+	private function postal_code_attributes( $level ): string {
+		if ( ! $level instanceof \PaywallProjectAccess\Domain\Level || ! \PaywallProjectAccess\Subscriptions\PostalCodePolicy::restricts( $level ) ) {
+			return '';
+		}
+		return \PaywallProjectAccess\Subscriptions\PostalCodePolicy::form_attributes(
+			$level,
+			\PaywallProjectAccess\Subscriptions\PostalCodePolicy::alternative( $level, new \PaywallProjectAccess\Subscriptions\LevelRepository(), $this->settings )
+		);
+	}
+
+	/**
+	 * Tell the reader which addresses a postal-code-limited level is for, and
+	 * ask for their postal code before the rest of the form.
+	 *
+	 * The postal-code step is markup the script reveals: it hides the form
+	 * until the code is checked, so nobody fills in a whole checkout only to be
+	 * refused at the end. Without the script the step stays hidden and the
+	 * plain form works as before; the server checks the code either way.
+	 *
+	 * @param object $level   Subscription level object.
+	 * @param string $form_id ID of the form the step stands in front of.
+	 * @return void
+	 */
+	private function render_postal_code_notice( $level, string $form_id ): void {
+		if ( ! $level instanceof \PaywallProjectAccess\Domain\Level ) {
+			return;
+		}
+		$notice = \PaywallProjectAccess\Subscriptions\PostalCodePolicy::notice_for( $level );
+		if ( '' === $notice ) {
+			return;
+		}
+		$input_id = $form_id . '-postal-gate';
+		?>
+		<p class="ppaccess-free-intro ppaccess-postal-intro"><?php echo esc_html( $notice ); ?></p>
+		<div class="ppaccess-postal-gate" data-postal-gate-for="<?php echo esc_attr( $form_id ); ?>" hidden>
+			<label for="<?php echo esc_attr( $input_id ); ?>"><?php esc_html_e( 'Delivery postal code', 'paywallproject' ); ?></label>
+			<div class="ppaccess-postal-gate__row">
+				<input type="text" id="<?php echo esc_attr( $input_id ); ?>" autocomplete="shipping postal-code" data-postal-gate-input>
+				<button type="button" class="ppaccess-button" data-postal-gate-check><?php esc_html_e( 'Check', 'paywallproject' ); ?></button>
+			</div>
+			<div class="ppaccess-postal-gate__refused" role="alert" data-postal-gate-refused hidden></div>
+		</div>
+		<p class="ppaccess-postal-gate__ok" data-postal-gate-ok="<?php echo esc_attr( $form_id ); ?>" hidden>
+			<?php esc_html_e( 'Delivering to', 'paywallproject' ); ?> <strong data-postal-gate-value></strong>
+			<button type="button" class="ppaccess-link-button" data-postal-gate-change><?php esc_html_e( 'Change', 'paywallproject' ); ?></button>
+		</p>
+		<?php
+	}
+
+	/**
 	 * Render the sign-up form for a level that costs nothing.
 	 *
 	 * The same fields the level's Subscribe form is configured with, minus
@@ -245,13 +301,15 @@ final class CheckoutRenderer {
 		// created. A domain-restricted level always asks for the code.
 		$ask_password = ! $logged_in && \PaywallProjectAccess\Registration\FreeSignupPolicy::asks_password( $level );
 		$ask_code     = ! $logged_in && \PaywallProjectAccess\Registration\FreeSignupPolicy::requires_code( $level );
+		$postal_attrs = $this->postal_code_attributes( $level );
 		?>
 		<?php if ( $domain_required && ! $logged_in ) : ?>
 			<p class="ppaccess-free-intro">
 				<?php echo esc_html( \PaywallProjectAccess\Registration\LevelDomainPolicy::notice_for( $level ) ); ?>
 			</p>
 		<?php endif; ?>
-		<form id="ppaccess-claim-free" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_required ? ' data-domain-required="1"' : ''; ?><?php echo $ask_code ? ' data-otp-required="1"' : ''; ?>>
+		<?php $this->render_postal_code_notice( $level, 'ppaccess-claim-free' ); ?>
+		<form id="ppaccess-claim-free" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_required ? ' data-domain-required="1"' : ''; ?><?php echo $ask_code ? ' data-otp-required="1"' : ''; ?><?php echo $postal_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PostalCodePolicy::form_attributes(). ?>>
 			<?php if ( $source_post_id > 0 ) : ?>
 				<input type="hidden" name="source_post_id" value="<?php echo esc_attr( (string) $source_post_id ); ?>">
 			<?php endif; ?>
@@ -313,7 +371,7 @@ final class CheckoutRenderer {
 				<?php endif; ?>
 			<?php endif; ?>
 			<?php do_action( 'ppaccess_captcha_fields', 'claim_free' ); ?>
-			<button type="submit" class="ppaccess-button"><?php echo $logged_in ? esc_html__( 'Activate free access', 'paywallproject' ) : esc_html__( 'Create free account', 'paywallproject' ); ?></button>
+			<button type="submit" class="ppaccess-button"<?php echo MinilyticsTracker::goal_attributes( 'free_signup_submit', array( 'plan' => (string) $level->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo $logged_in ? esc_html__( 'Activate free access', 'paywallproject' ) : esc_html__( 'Create free account', 'paywallproject' ); ?></button>
 			<?php if ( ! $logged_in ) : ?>
 				<?php
 				// Says what happens next. Nothing ever mailed a password, so
@@ -371,8 +429,10 @@ final class CheckoutRenderer {
 		// only asks about eligibility when there is something to ask about.
 		// Without this every checkout on every site would make the call.
 		$domain_offer = ! empty( \PaywallProjectAccess\Registration\LevelDomainPolicy::domains_for( $level ) );
+		$postal_attrs = $this->postal_code_attributes( $level );
+		$this->render_postal_code_notice( $level, 'ppaccess-subscribe-form' );
 		?>
-		<form id="ppaccess-subscribe-form" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_offer ? ' data-domain-offer="1"' : ''; ?>
+		<form id="ppaccess-subscribe-form" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_offer ? ' data-domain-offer="1"' : ''; ?><?php echo $postal_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PostalCodePolicy::form_attributes(). ?>
 		<?php
 		if ( '' !== $prefill_coupon ) :
 			?>
@@ -448,6 +508,17 @@ final class CheckoutRenderer {
 				<?php if ( $show_address ) : ?>
 					<?php $this->render_address_fields( $req_address ); ?>
 				<?php endif; ?>
+				<?php
+				// Stripe's hosted page collects the shipping address after the
+				// reader has left, too late to decide eligibility. A level
+				// limited by postal code asks for it here first.
+				if ( $level instanceof \PaywallProjectAccess\Domain\Level && \PaywallProjectAccess\Subscriptions\PostalCodePolicy::restricts( $level ) ) :
+					?>
+					<div class="ppaccess-form-row">
+						<label for="ppaccess-shipping-postal"><?php esc_html_e( 'Delivery postal code', 'paywallproject' ); ?></label>
+						<input type="text" id="ppaccess-shipping-postal" name="shipping_postal_code" autocomplete="shipping postal-code" required>
+					</div>
+				<?php endif; ?>
 				<?php if ( $show_coupon ) : ?>
 					<div class="ppaccess-form-row">
 						<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
@@ -460,7 +531,7 @@ final class CheckoutRenderer {
 				<?php $this->render_tos_banner( $level ); ?>
 				<?php do_action( 'ppaccess_captcha_fields', 'subscribe' ); ?>
 
-				<button type="submit" class="ppaccess-button ppaccess-subscribe-button">
+				<button type="submit" class="ppaccess-button ppaccess-subscribe-button"<?php echo MinilyticsTracker::goal_attributes( 'checkout_submit', array( 'plan' => (string) $level->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>>
 					<?php echo esc_html( $this->checkout_button_label( $level, $mode ) ); ?>
 				</button>
 			<?php endif; ?>
@@ -860,7 +931,7 @@ final class CheckoutRenderer {
 					</div>
 					<?php $this->render_tos_banner( $level ); ?>
 					<?php do_action( 'ppaccess_captcha_fields', 'subscribe' ); ?>
-					<button type="submit" class="ppaccess-button ppaccess-subscribe-button">
+					<button type="submit" class="ppaccess-button ppaccess-subscribe-button"<?php echo MinilyticsTracker::goal_attributes( 'checkout_submit', array( 'plan' => (string) $level->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>>
 						<?php echo esc_html( $this->checkout_button_label( $level, 'inline' ) ); ?>
 					</button>
 				</div>

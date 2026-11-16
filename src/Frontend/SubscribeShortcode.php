@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
@@ -123,7 +124,7 @@ final class SubscribeShortcode {
 					<?php if ( $is_current ) : ?>
 						<span class="ppaccess-level-card__cta ppaccess-level-card__current" aria-current="true"><?php esc_html_e( 'Current plan', 'paywallproject' ); ?></span>
 					<?php else : ?>
-						<a class="ppaccess-button ppaccess-level-card__cta" href="<?php echo esc_url( $this->urls->subscribe_level_url( (string) $level->slug ) ); ?>">
+						<a class="ppaccess-button ppaccess-level-card__cta" href="<?php echo esc_url( $this->urls->subscribe_level_url( (string) $level->slug ) ); ?>"<?php echo MinilyticsTracker::goal_attributes( 'plan_select', array( 'plan' => (string) $level->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>>
 							<?php echo esc_html( $cta_label ); ?>
 						</a>
 					<?php endif; ?>

@@ -92,7 +92,7 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 								<?php endforeach; ?>
 							</ul>
 						<?php endif; ?>
-						<a class="ppaccess-button ppaccess-paywall-plan-cta" href="<?php echo esc_url( (string) $plan['url'] ); ?>"><?php esc_html_e( 'Select', 'paywallproject' ); ?></a>
+						<a class="ppaccess-button ppaccess-paywall-plan-cta" href="<?php echo esc_url( (string) $plan['url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_plan_select', array( 'plan' => (string) $plan['name'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php esc_html_e( 'Select', 'paywallproject' ); ?></a>
 					</div>
 				<?php endforeach; ?>
 			</div>
@@ -119,8 +119,9 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 							<label for="<?php echo esc_attr( $email_input_id ); ?>"><?php esc_html_e( 'Email Address', 'paywallproject' ); ?></label>
 							<input id="<?php echo esc_attr( $email_input_id ); ?>" type="email" name="email" required autocomplete="email" placeholder="<?php esc_attr_e( 'Enter your email', 'paywallproject' ); ?>">
 						</div>
-						<button type="submit" class="ppaccess-button ppaccess-paywall-cta"><?php echo esc_html( $data['cta_label'] ); ?></button>
+						<?php // Above the button: a reader shown Turnstile's checkbox sees it before clicking. ?>
 						<?php do_action( 'ppaccess_captcha_fields', 'quick_register' ); ?>
+						<button type="submit" class="ppaccess-button ppaccess-paywall-cta"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_register' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></button>
 						<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
 					</form>
 				<?php endif; ?>
@@ -138,7 +139,7 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 
 		<?php if ( ! $is_register_variant ) : ?>
 			<div class="ppaccess-paywall-actions">
-				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"><?php echo esc_html( $data['cta_label'] ); ?></a>
+				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_cta' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></a>
 				<?php if ( ! empty( $data['show_login_link'] ) ) : ?>
 					<p class="ppaccess-paywall-secondary">
 						<?php

@@ -122,7 +122,9 @@ final class Captcha {
 				$this->render_recaptcha_legal();
 				break;
 			case 'turnstile':
-				printf( '<div class="cf-turnstile" data-sitekey="%s"></div>', esc_attr( $key ) );
+				// Shown only when Cloudflare needs the reader to do something,
+				// and then as wide as the form it sits in.
+				printf( '<div class="cf-turnstile" data-sitekey="%s" data-appearance="interaction-only" data-error-callback="ppaccessTurnstileError"></div>', esc_attr( $key ) );
 				break;
 		}
 	}
@@ -182,14 +184,116 @@ final class Captcha {
 			return $result;
 		}
 
-		$token = $this->token_from_request( $request );
+		// A reader who confirmed a code emailed to this address has proved
+		// more than a CAPTCHA can: the code stands in for it. That is how the
+		// paywall's free sign-up finishes (its code step carries no CAPTCHA),
+		// and how a reader the CAPTCHA turned away gets through (below).
+		if ( self::confirmed_by_email_code( $route, $request ) ) {
+			return $result;
+		}
+
+		$token   = $this->token_from_request( $request );
+		$message = '';
 		if ( '' === $token ) {
-			return new \WP_Error( 'ppaccess_captcha_failed', __( 'Captcha token is missing. Please try again.', 'paywallproject' ), array( 'status' => 400 ) );
+			$message = __( 'We couldn’t run our security check. If you use an ad or privacy blocker, allow this site and try again.', 'paywallproject' );
+		} elseif ( ! $this->verify_token( $token ) ) {
+			$message = __( 'We couldn’t confirm this request came from a person. Please try again, or contact us if it keeps happening.', 'paywallproject' );
 		}
-		if ( ! $this->verify_token( $token ) ) {
-			return new \WP_Error( 'ppaccess_captcha_failed', __( 'Captcha verification failed. Please try again or contact support if the issue persists.', 'paywallproject' ), array( 'status' => 400 ) );
+		if ( '' === $message ) {
+			return $result;
 		}
-		return $result;
+
+		// A route that still answers without a passed check: the request goes
+		// on, marked, and the route answers it from a smaller allowance.
+		if ( in_array( $route, self::lenient_routes(), true ) && is_object( $request ) ) {
+			self::unverified_requests()[ $request ] = true;
+			return $result;
+		}
+
+		// Everywhere else the reader is offered a way through: the browser
+		// emails them a code (/public/captcha-code), and the request sent
+		// again with the confirmed code's token passes the check above. The
+		// message is for a browser running older script that cannot.
+		return new \WP_Error(
+			'ppaccess_captcha_failed',
+			$message,
+			array(
+				'status'   => 400,
+				'fallback' => 'email_code',
+			)
+		);
+	}
+
+	/**
+	 * Whether a request carries the token of a code confirmed for its email
+	 * (verify-otp hands it to the browser that typed the code).
+	 *
+	 * @param string $route   The REST route.
+	 * @param object $request The REST request.
+	 * @return bool
+	 */
+	private static function confirmed_by_email_code( string $route, object $request ): bool {
+		if ( in_array( $route, self::lenient_routes(), true ) || ! method_exists( $request, 'get_param' ) ) {
+			return false;
+		}
+		$token_email = OtpService::submit_token_email( (string) $request->get_param( 'otp_token' ) );
+		$email       = self::request_email( $request );
+		return '' !== $token_email && '' !== $email && strtolower( $token_email ) === strtolower( $email );
+	}
+
+	/**
+	 * The email a protected request is for: the one it sends, or the signed-in
+	 * reader's when it sends none (a signed-in checkout).
+	 *
+	 * @param object $request The REST request.
+	 * @return string Sanitized email, or ''.
+	 */
+	public static function request_email( object $request ): string {
+		$email = method_exists( $request, 'get_param' ) ? sanitize_email( (string) $request->get_param( 'email' ) ) : '';
+		if ( '' === $email && is_user_logged_in() ) {
+			$email = sanitize_email( (string) wp_get_current_user()->user_email );
+		}
+		return is_email( $email ) ? $email : '';
+	}
+
+	/**
+	 * Whether this request reached a lenient route without passing the
+	 * CAPTCHA. Kept on the request object, not in its params, so a caller
+	 * cannot claim to have passed.
+	 *
+	 * @param object $request The REST request.
+	 * @return bool
+	 */
+	public static function is_unverified( object $request ): bool {
+		return isset( self::unverified_requests()[ $request ] );
+	}
+
+	/**
+	 * Routes that answer a request whose CAPTCHA failed instead of refusing
+	 * it, and limit those requests more tightly themselves.
+	 *
+	 * The free-registration email check is one: refusing it sent an
+	 * existing reader whose CAPTCHA failed (a blocker, a low score) down the
+	 * new-account path and emailed them a code. It now answers them from a
+	 * small per-IP allowance (FreeRegistrationController::check_email()).
+	 *
+	 * @return array<int,string>
+	 */
+	public static function lenient_routes(): array {
+		return array( '/ppaccess/v1/public/free-registration/check-email' );
+	}
+
+	/**
+	 * Requests marked unverified, held only for as long as the request lives.
+	 *
+	 * @return \WeakMap<object,bool>
+	 */
+	private static function unverified_requests(): \WeakMap {
+		static $map = null;
+		if ( null === $map ) {
+			$map = new \WeakMap();
+		}
+		return $map;
 	}
 
 	/**

@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Domain;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftScope;
 use PaywallProjectAccess\Subscriptions\FormFields;
+use PaywallProjectAccess\Subscriptions\PostalCodePolicy;
 
 /**
  * Level domain entity.
@@ -74,6 +75,10 @@ final class Level {
 	 * @param string      $meter_opt_out_label Text of the opt-out link; blank uses the default wording.
 	 * @param bool        $free_signup_password Whether the free sign-up form lets a new reader choose their password.
 	 * @param bool        $free_signup_otp Whether the free sign-up form confirms a new reader's email with an emailed code.
+	 * @param string      $postal_codes_mode Who may take the level by shipping postal code: any, only (these codes) or except (these codes).
+	 * @param array       $postal_codes Postal codes the mode names.
+	 * @param string      $postal_codes_notice What the sign-up form says about who this level is for; blank uses the default wording.
+	 * @param int         $postal_codes_alt_level Level an ineligible reader is sent to instead (0 = none).
 	 */
 	public function __construct(
 		public int $id,
@@ -130,6 +135,10 @@ final class Level {
 		public string $meter_opt_out_label = '',
 		public bool $free_signup_password = false,
 		public bool $free_signup_otp = false,
+		public string $postal_codes_mode = 'any',
+		public array $postal_codes = array(),
+		public string $postal_codes_notice = '',
+		public int $postal_codes_alt_level = 0,
 	) {}
 
 	/**
@@ -192,6 +201,10 @@ final class Level {
 			meter_opt_out_label: (string) ( $row['meter_opt_out_label'] ?? '' ),
 			free_signup_password: ! empty( $row['free_signup_password'] ),
 			free_signup_otp: ! empty( $row['free_signup_otp'] ),
+			postal_codes_mode: PostalCodePolicy::sanitize_mode( $row['postal_codes_mode'] ?? PostalCodePolicy::ANY ),
+			postal_codes: PostalCodePolicy::parse_list( self::decode_array( $row['postal_codes'] ?? null, array() ) ),
+			postal_codes_notice: (string) ( $row['postal_codes_notice'] ?? '' ),
+			postal_codes_alt_level: max( 0, (int) ( $row['postal_codes_alt_level'] ?? 0 ) ),
 		);
 	}
 
@@ -281,6 +294,10 @@ final class Level {
 			'surcharge_enabled'      => $this->surcharge_enabled,
 			'surcharge_amount_cents' => $this->surcharge_amount_cents,
 			'surcharge_postal_codes' => $this->surcharge_postal_codes,
+			'postal_codes_mode'      => $this->postal_codes_mode,
+			'postal_codes'           => $this->postal_codes,
+			'postal_codes_notice'    => $this->postal_codes_notice,
+			'postal_codes_alt_level' => $this->postal_codes_alt_level,
 			'tos_enabled'            => $this->tos_enabled,
 			'tos_text'               => $this->tos_text,
 			'hidden_from_subscribe'  => $this->hidden_from_subscribe,

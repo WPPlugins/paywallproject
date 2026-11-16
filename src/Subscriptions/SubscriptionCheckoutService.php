@@ -83,6 +83,7 @@ final class SubscriptionCheckoutService {
 		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
 		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
 		$coupon      = $this->coupon_for_level( $coupon_code, $level );
+		$this->assert_postal_code_eligible( $level, (string) ( $command['shipping_postal_code'] ?? '' ) );
 		$this->assert_not_already_subscribed( get_current_user_id(), $level );
 		$user_id = $this->current_or_new_redirect_user( $command, $level );
 		$this->assert_checkout_allowed( $user_id );
@@ -383,9 +384,11 @@ final class SubscriptionCheckoutService {
 			throw new OperationException( 'ppaccess_stripe_unconfigured', __( 'Stripe is not configured.', 'paywallproject' ), 503 );
 		}
 
-		$level          = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
-		$coupon_code    = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
-		$coupon         = $this->coupon_for_level( $coupon_code, $level );
+		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
+		$coupon      = $this->coupon_for_level( $coupon_code, $level );
+		// Before any Stripe call, so a refused reader leaves nothing behind.
+		$this->assert_postal_code_eligible( $level, (string) ( $command['shipping_postal_code'] ?? '' ) );
 		$payment_method = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
 		if ( '' === $payment_method ) {
 			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Missing payment method.', 'paywallproject' ), 400 );
@@ -820,6 +823,37 @@ final class SubscriptionCheckoutService {
 		}
 
 		return $violations;
+	}
+
+	/**
+	 * Refuse a level the shipping postal code may not take.
+	 *
+	 * Runs before any account or Stripe object exists, so a refused reader
+	 * leaves nothing behind. The response names the plan they can take instead.
+	 *
+	 * @param Level  $level       Level being bought.
+	 * @param string $postal_code Shipping postal code from the form.
+	 * @return void
+	 * @throws OperationException When the postal code may not take the level.
+	 */
+	private function assert_postal_code_eligible( Level $level, string $postal_code ): void {
+		$refusal = PostalCodePolicy::refusal(
+			$level,
+			sanitize_text_field( $postal_code ),
+			PostalCodePolicy::alternative( $level, $this->levels, $this->settings )
+		);
+		if ( null === $refusal ) {
+			return;
+		}
+		throw new OperationException(
+			'ppaccess_postal_code_not_eligible',
+			$refusal['message'],
+			403,
+			array(
+				'alt_url'   => $refusal['alt_url'],
+				'alt_label' => $refusal['alt_label'],
+			)
+		);
 	}
 
 	/**

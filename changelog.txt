@@ -2,6 +2,21 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.2.0 =
+* Feature: Import subscribers from another platform with a step-by-step wizard in Tools → Import subscribers — straight from MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Subscriptions, Leaky Paywall, Stripe, Ghost or Memberful, or from an export file. Nothing changes until you confirm on the last step, and AI assistants can preview and run an import over MCP.
+* Feature: Saved subscriber export templates in Tools → Export subscribers, with optional quick buttons on the Subscribers page. Excel exports keep the leading zeros in ZIP codes.
+* Feature: Staff share links — editors can create a free link to a paywalled article, with an expiry and an optional limit on opens. Off until an admin turns it on in Settings → Advanced.
+* Feature: Articles print cleanly — headline, byline, photo and story, without menus, ads or the paywall — with an optional Print button.
+* Feature: A Spanish translation, and every reader-facing script can now be translated.
+* Feature: `ppaccess_is_active_subscriber()` and `ppaccess_get_subscriber_level_id()` let themes and plugins check whether a reader is a subscriber, group-plan members included.
+* Improvement: On the free-registration paywall, a reader who already has an account goes straight to sign-in instead of being emailed a code.
+* Improvement: The wordpress.org banner matches the new paywallproject.com look.
+* Fix: Free sign-up on the paywall works with reCAPTCHA v2 and Turnstile again, and the code field stays inside the sheet on phones.
+* Fix: Changing a subscriber's status to Canceled asks before cancelling in Stripe; before, it cancelled at once.
+* Fix: The Stripe reconciliation switch now also hides the canceled-subscriptions reconcile tool.
+* Fix: The plugin stays active when an updater such as WPKeeper updates and reactivates it in one request.
+* Fix: Saving a post no longer fails on sites whose theme passes a post object to WordPress's file functions.
+
 = 4.1.0 =
 * Feature: Connect AI assistants over MCP — set it up in one click (installs the MCP Adapter, connects, copies the config and tests it), then let Claude or another assistant look up and manage subscribers, subscriptions, levels, coupons, groups, gifts, post access, settings and emails, with a write limit and an audit log of every change.
 * Feature: Refund a Stripe charge from the transaction page — in full or in part, with a required reason and a preview of the amount before it goes through.

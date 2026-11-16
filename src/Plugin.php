@@ -58,6 +58,10 @@ use PaywallProjectAccess\Migration\Sources\SourceDb;
 use PaywallProjectAccess\Migration\Sources\SourceHttp;
 use PaywallProjectAccess\Migration\SubscriberImportService;
 use PaywallProjectAccess\Migration\SubscriberImporter;
+use PaywallProjectAccess\Integrations\Minilytics\MinilyticsIntegration;
+use PaywallProjectAccess\Integrations\Minilytics\PaymentSync as MinilyticsPayments;
+use PaywallProjectAccess\Integrations\Minilytics\SignupGoal as MinilyticsSignupGoal;
+use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterGlueIntegration;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterPreferences;
@@ -393,6 +397,10 @@ final class Plugin {
 			)
 		);
 		$c->factory( NewsletterGlueIntegration::class, static fn( Container $cc ) => new NewsletterGlueIntegration( $cc->get( NewsletterGlueQueue::class ), $cc->get( NewsletterGlueBackfill::class ), $cc->get( NewsletterPreferencesCard::class ), $cc->get( NewsletterPreferences::class ) ) );
+		$c->factory( MinilyticsTracker::class, static fn( Container $cc ) => new MinilyticsTracker( $cc->get( Settings::class ) ) );
+		$c->factory( MinilyticsPayments::class, static fn( Container $cc ) => new MinilyticsPayments( $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
+		$c->factory( MinilyticsSignupGoal::class, static fn( Container $cc ) => new MinilyticsSignupGoal( $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
+		$c->factory( MinilyticsIntegration::class, static fn( Container $cc ) => new MinilyticsIntegration( $cc->get( MinilyticsTracker::class ), $cc->get( MinilyticsPayments::class ), $cc->get( MinilyticsSignupGoal::class ) ) );
 		$c->factory( PaywallCardDataBuilder::class, static fn( Container $cc ) => new PaywallCardDataBuilder( $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( ArticleGiftRepository::class, static fn() => new ArticleGiftRepository() );
 		$c->factory( ArticleGiftRedeemer::class, static fn( Container $cc ) => new ArticleGiftRedeemer( $cc->get( ArticleGiftRepository::class ) ) );
@@ -599,6 +607,11 @@ final class Plugin {
 		// contacted, until an administrator switches it on.
 		if ( 1 === (int) $this->container->get( Settings::class )->get( 'newsletter_glue_enabled', 0 ) ) {
 			$this->container->get( NewsletterGlueIntegration::class )->register();
+		}
+		// Off by default. No script is added and nothing is sent until an
+		// administrator switches it on.
+		if ( 1 === (int) $this->container->get( Settings::class )->get( 'minilytics_enabled', 0 ) ) {
+			$this->container->get( MinilyticsIntegration::class )->register();
 		}
 		$this->container->get( ExpirationCron::class )->register();
 		$this->container->get( RenewalReminder::class )->register();

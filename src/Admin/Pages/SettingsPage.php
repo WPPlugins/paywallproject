@@ -60,6 +60,7 @@ final class SettingsPage extends BasePage {
 		'slack'               => 'Slack',
 		'newsletter'          => 'Newsletter Glue',
 		'e-edition'           => 'E-edition',
+		'minilytics'          => 'Minilytics',
 		'webhooks'            => 'Webhooks',
 		'gifts'               => 'Gift subscriptions',
 		'abandoned-checkout'  => 'Abandoned checkout',
@@ -214,6 +215,9 @@ final class SettingsPage extends BasePage {
 				break;
 			case 'newsletter':
 				$this->render_newsletter_glue( $settings );
+				break;
+			case 'minilytics':
+				$this->render_minilytics( $settings );
 				break;
 			case 'e-edition':
 				( new EEditionSettingsPanel( $this->container ) )->render( $settings );
@@ -1092,6 +1096,58 @@ final class SettingsPage extends BasePage {
 				<p class="description"><?php esc_html_e( 'People are added once they become subscribers — after payment for paid levels, after confirming for double opt-in. Changes to their status, level, expiry date, name or email are sent within a minute or so, in the background.', 'paywallproject' ); ?></p>
 				<p class="description"><?php esc_html_e( 'PaywallProject never unsubscribes or resubscribes anyone. When a subscription lapses, PP Access changes to "no" and the reader stays on the list, so they can still get your free newsletters. Anyone you remove from the list in Newsletter Glue is not added back.', 'paywallproject' ); ?></p>
 				<p class="description"><?php esc_html_e( 'To add the subscribers you already have, use Sync to Newsletter Glue under Paywall Project → Tools.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Minilytics settings tab.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_minilytics( Settings $settings ): void {
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Send your payments to Minilytics, the self-hosted analytics app, so you can see which articles, campaigns and referrers bring in paying readers.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="minilytics_enabled"><?php esc_html_e( 'Enable Minilytics', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="minilytics_enabled" name="minilytics_enabled" value="1" <?php checked( (int) $settings->get( 'minilytics_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Send payments and refunds to Minilytics', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="minilytics_url"><?php esc_html_e( 'Minilytics address', 'paywallproject' ); ?></label>
+			<div>
+				<input id="minilytics_url" name="minilytics_url" type="url" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'minilytics_url', '' ) ); ?>" placeholder="https://stats.example.com">
+				<p class="description"><?php esc_html_e( 'Where your Minilytics dashboard runs.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="minilytics_site_id"><?php esc_html_e( 'Website ID', 'paywallproject' ); ?></label>
+			<div>
+				<input id="minilytics_site_id" name="minilytics_site_id" type="text" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( 'minilytics_site_id', '' ) ); ?>">
+				<p class="description"><?php esc_html_e( 'The data-website-id in the tracking script Minilytics shows for this site.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="minilytics_api_key"><?php esc_html_e( 'API key', 'paywallproject' ); ?></label>
+			<div>
+				<input id="minilytics_api_key" name="minilytics_api_key" type="text" class="regular-text" autocomplete="off" value="<?php echo esc_attr( (string) $settings->get( 'minilytics_api_key', '' ) ); ?>" placeholder="ml_...">
+				<p class="description"><?php esc_html_e( 'Found in Minilytics under the site\'s Settings, "Other payment providers / server-side API".', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="minilytics_add_script"><?php esc_html_e( 'Tracking script', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="minilytics_add_script" name="minilytics_add_script" value="1" <?php checked( (int) $settings->get( 'minilytics_add_script', 1 ), 1 ); ?>> <?php esc_html_e( 'Add the Minilytics tracking script to every page', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Untick this if your theme or another plugin already adds it, so visits are not counted twice.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'How it works', 'paywallproject' ); ?></label>
+			<div>
+				<p class="description"><?php esc_html_e( 'Every paid checkout, renewal and gift purchase is sent to Minilytics in the background, with the reader\'s email address and name, and credited to the visit that brought them in. Refunds are sent too and taken off your revenue. Imported Leaky Paywall payments are not sent.', 'paywallproject' ); ?></p>
+				<p class="description"><?php esc_html_e( 'The script also tells Minilytics the email address and name of logged-in readers, so you can see who a visitor is.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
 		<?php

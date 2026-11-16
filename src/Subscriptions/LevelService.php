@@ -210,6 +210,10 @@ final class LevelService {
 					)
 				)
 			),
+			'postal_codes_mode'      => PostalCodePolicy::sanitize_mode( $post['postal_codes_mode'] ?? PostalCodePolicy::ANY ),
+			'postal_codes'           => PostalCodePolicy::parse_list( sanitize_textarea_field( (string) ( $post['postal_codes'] ?? '' ) ) ),
+			'postal_codes_notice'    => sanitize_textarea_field( (string) ( $post['postal_codes_notice'] ?? '' ) ),
+			'postal_codes_alt_level' => max( 0, (int) ( $post['postal_codes_alt_level'] ?? 0 ) ),
 			'tos_enabled'            => ! empty( $post['tos_enabled'] ) ? 1 : 0,
 			'tos_text'               => wp_kses_post( (string) ( $post['tos_text'] ?? '' ) ),
 			'status'                 => 'active',
@@ -382,9 +386,35 @@ final class LevelService {
 			throw new OperationException( 'ppaccess_invalid_interval', __( 'The interval must be day, week, month, or year.', 'paywallproject' ), 400 );
 		}
 		$data = $this->with_gift_scope( $data );
+		$data = $this->with_postal_codes( $data );
 
 		$key = $this->begin( $actor, $existing ? (string) $existing->id : 'new', $data );
 		return $existing ? $this->update( $existing, $data, $key ) : $this->create( $data, $key );
+	}
+
+	/**
+	 * Settle a level's postal-code eligibility before it is stored.
+	 *
+	 * Eligibility is decided by the shipping postal code, so a restricted level
+	 * always asks for the shipping address. That also keeps the address on the
+	 * subscriber's account, which is the reason a print plan restricts at all.
+	 * A level never sends readers to itself.
+	 *
+	 * @param array<string,mixed> $data Level data.
+	 * @return array<string,mixed>
+	 */
+	private function with_postal_codes( array $data ): array {
+		$data['postal_codes_mode'] = PostalCodePolicy::sanitize_mode( $data['postal_codes_mode'] ?? PostalCodePolicy::ANY );
+		$data['postal_codes']      = PostalCodePolicy::parse_list( (array) ( $data['postal_codes'] ?? array() ) );
+		if ( (int) ( $data['postal_codes_alt_level'] ?? 0 ) === (int) ( $data['id'] ?? 0 ) ) {
+			$data['postal_codes_alt_level'] = 0;
+		}
+		if ( PostalCodePolicy::ANY !== $data['postal_codes_mode'] && ! empty( $data['postal_codes'] ) ) {
+			$fields              = (array) ( $data['form_fields'] ?? array() );
+			$fields['shipping']  = FormFields::REQUIRED;
+			$data['form_fields'] = FormFields::sanitize( $fields );
+		}
+		return $data;
 	}
 
 	/**

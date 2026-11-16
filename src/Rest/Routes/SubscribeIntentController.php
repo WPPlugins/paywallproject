@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\Rest\RestController;
+use PaywallProjectAccess\Subscriptions\CheckoutAttempts;
 use PaywallProjectAccess\Subscriptions\FinalizeToken;
 use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Support\OperationException;
@@ -215,6 +216,13 @@ final class SubscribeIntentController extends RestController {
 	 * @return WP_REST_Response Response.
 	 */
 	public function create( WP_REST_Request $request ) {
+		// Before the checkout token below is spent, so a refused attempt
+		// leaves the reader able to try again later.
+		$throttled = CheckoutAttempts::take();
+		if ( null !== $throttled ) {
+			return $throttled;
+		}
+
 		// Authenticate via checkout_token if present (issued by /public/checkout-account
 		// for existing accounts going through the stepped checkout). Guests have no token
 		// and remain unauthenticated — that is fine, the checkout service handles both.

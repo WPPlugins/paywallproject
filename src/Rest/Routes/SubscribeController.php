@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\Rest\RestController;
+use PaywallProjectAccess\Subscriptions\CheckoutAttempts;
 use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Support\OperationException;
 use WP_Error;
@@ -99,6 +100,11 @@ final class SubscribeController extends RestController {
 	 * @return WP_REST_Response Response.
 	 */
 	public function subscribe( WP_REST_Request $request ) {
+		$throttled = CheckoutAttempts::take();
+		if ( null !== $throttled ) {
+			return $throttled;
+		}
+
 		/** @var SubscriptionCheckoutService $checkout */
 		$checkout = $this->container->get( SubscriptionCheckoutService::class );
 

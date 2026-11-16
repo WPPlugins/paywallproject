@@ -353,6 +353,7 @@
 			var body = {};
 			data.forEach(function (value, key) { body[key] = value; });
 			if (typeof transformBody === 'function') { body = transformBody(body); }
+			if (!core.captcha.hasAnswer(cfg, form)) { setResult(form, false, tickBoxMessage()); return; }
 			setBtnLoading(submitBtn, true, loadingText);
 			// Hold the loading state for a minimum time so a fast response still reads
 			// as deliberate; the result (and any notice below) is delayed to match.
@@ -362,7 +363,16 @@
 				if (wait > 0) { setTimeout(done, wait); } else { done(); }
 			}
 			addCaptcha(form, body, 'ppaccess_' + path.replace(/[^a-z0-9]+/gi, '_')).then(function (bodyWithCaptcha) {
-				return postJSON(path, bodyWithCaptcha);
+				// A failed CAPTCHA (register) offers an emailed code instead of a dead end.
+				return postProtected(form, path, bodyWithCaptcha, {
+					ready: function () { setBtnLoading(submitBtn, false); },
+					busy: function () { setBtnLoading(submitBtn, true, loadingText); },
+					say: function (message, isError) {
+						var result = form.querySelector('.ppaccess-form-result');
+						if (!message && result) { result.classList.remove('success', 'error'); result.textContent = ''; return; }
+						setResult(form, !isError, message);
+					}
+				});
 			}).then(function (res) {
 				settle(function () {
 					if (!res.ok) {
@@ -433,37 +443,158 @@
 		return step;
 	}
 
+	// Shown when the reader presses the button before ticking the CAPTCHA box.
+	function tickBoxMessage() {
+		return __('Please tick the security check box first.', 'paywallproject');
+	}
+
+	// ── Email-code way past a failed CAPTCHA ─────────────────────────────
+	// When a protected form fails the CAPTCHA (a low score, Google's script
+	// blocked), the server says so with data.fallback = 'email_code'. Instead
+	// of a dead end, the reader is emailed a 6-digit code, and the form is
+	// sent again with the confirmed code's token, which the server takes in
+	// place of the CAPTCHA for that email.
+	function wantsEmailCode(res) {
+		return !!(res && !res.ok && res.body && res.body.data && res.body.data.fallback === 'email_code');
+	}
+
+	function emailCodeKey(email) {
+		return String(email || '').trim().toLowerCase();
+	}
+
+	function removeEmailCodePanel(form) {
+		var panel = form.querySelector('[data-ppaccess-email-code]');
+		if (panel && panel.parentNode) { panel.parentNode.removeChild(panel); }
+	}
+
+	// Email the reader a code and show a box for it above the form's button.
+	// While the box is open, submitting the form (the button, or Enter in the
+	// box) confirms the code. Resolves with the confirmed code's token;
+	// rejects with the reason when no code can be sent (a throwaway address,
+	// too many codes).
+	// ui: { ready(): button usable, busy(): button working, say(message, isError) }
+	function askEmailCode(form, email, ui) {
+		return postJSON('/public/captcha-code', email ? { email: email } : {}, { skipToken: true }).then(function (res) {
+			if (!res.ok || !res.body || !res.body.sent) {
+				throw new Error((res.body && res.body.message) || __('We couldn’t send you a code. Please try again.', 'paywallproject'));
+			}
+			var to = res.body.email || email;
+			removeEmailCodePanel(form);
+			var panel = document.createElement('div');
+			panel.className = 'ppaccess-email-code';
+			panel.setAttribute('data-ppaccess-email-code', '');
+			/* translators: %s: email address */
+			var sentTo = __('We couldn’t confirm this automatically, so we’ve emailed a 6-digit code to %s.', 'paywallproject');
+			panel.innerHTML =
+				'<p class="ppaccess-email-code-title"><strong>' + escHtml(__('One more quick step', 'paywallproject')) + '</strong></p>' +
+				'<p class="ppaccess-email-code-text">' + sprintf(escHtml(sentTo), '<strong>' + escHtml(to) + '</strong>') + '</p>' +
+				'<label for="ppaccess-email-code-input">' + escHtml(__('Enter your code', 'paywallproject')) + '</label>' +
+				'<input id="ppaccess-email-code-input" type="text" name="ppaccess_email_code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">' +
+				'<p class="ppaccess-email-code-status" role="status" aria-live="polite"></p>' +
+				'<button type="button" class="ppaccess-link-button" data-ppaccess-email-code-resend>' + escHtml(__('Resend code', 'paywallproject')) + '</button>';
+			var button = form.querySelector('[type="submit"]');
+			if (button && button.parentNode) { button.parentNode.insertBefore(panel, button); } else { form.appendChild(panel); }
+			var input = panel.querySelector('input');
+			var status = panel.querySelector('.ppaccess-email-code-status');
+			var say = function (message, isError) {
+				status.classList.toggle('error', !!isError);
+				status.textContent = message;
+			};
+			ui.say('', false);
+			ui.ready();
+			input.focus();
+
+			panel.querySelector('[data-ppaccess-email-code-resend]').addEventListener('click', function () {
+				say('', false);
+				postJSON('/public/captcha-code', { email: to }, { skipToken: true }).then(function (again) {
+					say(again.ok ? __('We’ve sent a new code.', 'paywallproject') : ((again.body && again.body.message) || __('We couldn’t send you a code. Please try again.', 'paywallproject')), !again.ok);
+				}, function () { say(__('Network error. Please try again.', 'paywallproject'), true); });
+			});
+
+			return new Promise(function (resolve) {
+				// Capture phase on the document runs before the form's own
+				// submit handlers, which would otherwise start over.
+				var onSubmit = function (event) {
+					if (event.target !== form) { return; }
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					var code = String(input.value || '').replace(/\D/g, '');
+					if (code.length !== 6) {
+						say(__('Please enter the 6-digit code.', 'paywallproject'), true);
+						input.focus();
+						return;
+					}
+					say('', false);
+					ui.busy();
+					postJSON('/public/free-registration/verify-otp', { email: to, code: code }, { skipToken: true }).then(function (res) {
+						if (!res.ok || !res.body || !res.body.otp_token) {
+							ui.ready();
+							say((res.body && res.body.message) || __('Incorrect code.', 'paywallproject'), true);
+							input.focus();
+							return;
+						}
+						document.removeEventListener('submit', onSubmit, true);
+						// Kept for this form, so a retry (a declined card) is not asked again.
+						form.ppaccessEmailCode = { email: emailCodeKey(email), token: res.body.otp_token };
+						say(__('Email confirmed.', 'paywallproject'), false);
+						resolve(res.body.otp_token);
+					}, function () {
+						ui.ready();
+						say(__('Network error. Please try again.', 'paywallproject'), true);
+					});
+				};
+				document.addEventListener('submit', onSubmit, true);
+			});
+		});
+	}
+
+	// Post a CAPTCHA-protected form. When the server turns it away with the
+	// email-code offer, run that, then send the same body again with the
+	// confirmed code's token. Resolves with the final response either way.
+	function postProtected(form, path, body, ui) {
+		var email = body.email || '';
+		var held = form.ppaccessEmailCode;
+		if (held && held.email === emailCodeKey(email)) { body.otp_token = held.token; }
+		// A refused request did not use the stepped checkout's account token,
+		// but sending it cleared it here; the second try needs it again.
+		var checkoutToken = cfg.checkoutToken;
+		return postJSON(path, body).then(function (res) {
+			if (!wantsEmailCode(res)) { return res; }
+			return askEmailCode(form, email, ui).then(function (token) {
+				body.otp_token = token;
+				if (checkoutToken) { cfg.checkoutToken = checkoutToken; }
+				// The button is still working from confirming the code.
+				return postJSON(path, body).then(function (again) {
+					if (!again.ok) { removeEmailCodePanel(form); }
+					return again;
+				});
+			}, function (err) {
+				return { ok: false, status: 0, body: { message: err.message } };
+			});
+		});
+	}
+
 	// Ask whether an email already has an account. Resolves 'exists' or 'new',
-	// or 'unknown' when the check could not answer (rate limit, CAPTCHA refused,
-	// network, slow CAPTCHA): the caller then sends a code, as it did before
-	// this check existed, so a failed check never blocks the reader.
+	// or 'unknown' when the check could not answer (rate limit, network): the
+	// caller then sends a code, as it did before this check existed, so a
+	// failed check never blocks the reader. A failed CAPTCHA is still answered.
 	function checkFreeGateEmail(form, email) {
-		var lookup = addCaptcha(form, { email: email }, 'ppaccess_free_registration_check').then(function (body) {
+		// The CAPTCHA step has its own time limits (core/captcha.js) and then
+		// sends without a token, which the server still answers. So only the
+		// request itself is timed here: a slow CAPTCHA must not make an
+		// existing reader look new and get emailed a code.
+		return addCaptcha(form, { email: email }, 'ppaccess_free_registration_check').then(function (body) {
 			// skipToken: a public lookup must not consume a pending checkout token.
 			var sent = postJSON('/public/free-registration/check-email', body, { skipToken: true });
 			// The check spent the v2 answer; "Use a different email" needs a new one.
 			sent.then(function () { core.captcha.reset(cfg, form); }, function () { core.captcha.reset(cfg, form); });
-			return sent;
-		}).then(function (res) {
-			if (!res.ok || !res.body || typeof res.body.exists !== 'boolean') { return 'unknown'; }
-			return res.body.exists ? 'exists' : 'new';
+			var lookup = sent.then(function (res) {
+				if (!res.ok || !res.body || typeof res.body.exists !== 'boolean') { return 'unknown'; }
+				return res.body.exists ? 'exists' : 'new';
+			}, function () { return 'unknown'; });
+			var slow = new Promise(function (resolve) { setTimeout(function () { resolve('unknown'); }, 10000); });
+			return Promise.race([lookup, slow]);
 		}, function () { return 'unknown'; });
-		var slow = new Promise(function (resolve) { setTimeout(function () { resolve('unknown'); }, 10000); });
-		return Promise.race([lookup, slow]);
-	}
-
-	// The email check spends the email form's CAPTCHA token, so the code step
-	// gets a widget of its own (v2, Turnstile) for the final submit's token.
-	// v3 needs no widget: addCaptcha fetches its token at submit time.
-	function captchaWidgetHtml() {
-		if (!cfg || !cfg.captcha_site_key) { return ''; }
-		if (cfg.captcha_provider === 'recaptcha_v2') {
-			return '<div class="ppaccess-form-row"><div class="g-recaptcha" data-sitekey="' + escHtml(cfg.captcha_site_key) + '"></div></div>';
-		}
-		if (cfg.captcha_provider === 'turnstile') {
-			return '<div class="ppaccess-form-row"><div class="cf-turnstile" data-sitekey="' + escHtml(cfg.captcha_site_key) + '"></div></div>';
-		}
-		return '';
 	}
 
 	// A paywall the resolver fetched arrives after the CAPTCHA script has
@@ -554,7 +685,7 @@
 			var emailInput = form.querySelector('[name=email]');
 			var email = emailInput ? emailInput.value.trim() : '';
 			if (!email) { setResult(form, false, __('Please enter your email.', 'paywallproject')); return; }
-			if (!core.captcha.hasAnswer(cfg, form)) { setResult(form, false, __('Please complete the CAPTCHA check.', 'paywallproject')); return; }
+			if (!core.captcha.hasAnswer(cfg, form)) { setResult(form, false, tickBoxMessage()); return; }
 
 			var btn = form.querySelector('[type=submit]');
 			if (btn && !btn.hasAttribute('data-ppaccess-label')) { btn.setAttribute('data-ppaccess-label', btn.textContent); }
@@ -602,7 +733,7 @@
 								'<label for="ppaccess-otp-code">' + escHtml(__('Verification code', 'paywallproject')) + '</label>' +
 								'<input id="ppaccess-otp-code" type="text" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required autocomplete="one-time-code">' +
 							'</div>' +
-							captchaWidgetHtml() +
+							// No CAPTCHA here: the confirmed code is the proof.
 							'<button type="submit" class="ppaccess-button" style="width:100%">' + escHtml(verifyLabel) + '</button>' +
 							'<div class="ppaccess-form-result" role="status" aria-live="polite"></div>' +
 						'</form>' +
@@ -629,12 +760,6 @@
 				setResult(form, false, __('Please enter the 6-digit code.', 'paywallproject'));
 				return;
 			}
-			// The submit is refused without a v2 answer, so ask for it first.
-			if (!core.captcha.hasAnswer(cfg, form)) {
-				setResult(form, false, __('Please complete the CAPTCHA check.', 'paywallproject'));
-				return;
-			}
-
 			var otpBtn = form.querySelector('[type=submit]');
 			var otpIsNew = form.getAttribute('data-ppaccess-new-account') === '1';
 			var otpLabel = otpIsNew ? __('Verify & create account', 'paywallproject') : __('Verify & continue', 'paywallproject');
@@ -656,11 +781,9 @@
 					body.otp_code = otpCode.replace(/\D/g, '');
 					// Single-use proof from verify-otp that THIS browser verified the code.
 					body.otp_token = (res.body && res.body.otp_token) || '';
-					return addCaptcha(form, body, 'ppaccess_free_registration_submit').then(function (bodyWithCaptcha) {
-						return postJSON('/public/free-registration/submit', bodyWithCaptcha);
-					}).then(function (submitRes) {
+					// The token is the proof the server takes in place of a CAPTCHA.
+					return postJSON('/public/free-registration/submit', body).then(function (submitRes) {
 						if (!submitRes.ok) {
-							core.captcha.reset(cfg, form);
 							if (otpBtn) { otpBtn.disabled = false; otpBtn.textContent = otpLabel; }
 							setResult(form, false, (submitRes.body && submitRes.body.message) || __('Registration failed.', 'paywallproject'));
 							return;
@@ -756,6 +879,141 @@
 		postalInput.addEventListener('change', update);
 	}
 
+	// A level open only to some postal codes (or to all but some) asks for the
+	// postal code first, in a one-field step in front of the form, so a reader
+	// it refuses finds out before filling anything in and is pointed at the
+	// plan they can take. The form keeps a live check too, in case the code is
+	// changed there. The server makes the real decision on submit.
+	function initPostalEligibility(form) {
+		var mode = form.getAttribute('data-postal-mode');
+		if (mode !== 'only' && mode !== 'except') { return; }
+		var normalize = function (c) { return String(c || '').trim().toUpperCase().replace(/\s+/g, ''); };
+		var codes = (form.getAttribute('data-postal-codes') || '').split(',').map(normalize).filter(Boolean);
+		if (!codes.length) { return; }
+		var postalInput = form.querySelector('[name="shipping_postal_code"]');
+		if (!postalInput) { return; }
+		var message = form.getAttribute('data-postal-message') || '';
+		var altUrl = form.getAttribute('data-postal-alt-url');
+		var altLabel = form.getAttribute('data-postal-alt-label') || altUrl;
+
+		function listed(code) {
+			if (codes.indexOf(code) !== -1) { return true; }
+			var dash = code.indexOf('-');
+			return dash > 0 && codes.indexOf(code.slice(0, dash)) !== -1;
+		}
+		function allowed(code) {
+			return code !== '' && (mode === 'only' ? listed(code) : !listed(code));
+		}
+		// The other plan, carrying the code so its own step is already answered.
+		function altHref(code) {
+			if (!altUrl) { return ''; }
+			return altUrl + (altUrl.indexOf('?') >= 0 ? '&' : '?') + 'ppaccess_postal=' + encodeURIComponent(code);
+		}
+		function refusal(code, asButton) {
+			var box = document.createDocumentFragment();
+			box.appendChild(document.createTextNode(message));
+			var href = altHref(code);
+			if (href) {
+				var link = document.createElement('a');
+				link.href = href;
+				link.textContent = altLabel;
+				if (asButton) {
+					link.className = 'ppaccess-button';
+					box.appendChild(document.createElement('br'));
+				} else {
+					link.style.cssText = 'display:inline-block;margin-left:4px;font-weight:600;color:inherit;text-decoration:underline';
+					box.appendChild(document.createTextNode(' '));
+				}
+				box.appendChild(link);
+			}
+			return box;
+		}
+
+		// Live check on the form's own postal code field.
+		var notice = document.createElement('p');
+		notice.className = 'ppaccess-postal-notice';
+		notice.setAttribute('role', 'status');
+		notice.style.cssText = 'display:none;margin-top:6px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:4px;padding:6px 10px;font-size:13px';
+		postalInput.parentNode.appendChild(notice);
+		function update() {
+			var code = normalize(postalInput.value);
+			var refused = code !== '' && !allowed(code);
+			notice.textContent = '';
+			if (refused) { notice.appendChild(refusal(code, false)); }
+			notice.style.display = refused ? 'block' : 'none';
+		}
+		postalInput.addEventListener('input', update);
+		postalInput.addEventListener('change', update);
+
+		// The postal-code step.
+		var formId = form.getAttribute('id');
+		var gate = formId ? document.querySelector('[data-postal-gate-for="' + formId + '"]') : null;
+		var ok = formId ? document.querySelector('[data-postal-gate-ok="' + formId + '"]') : null;
+		var gateInput = gate ? gate.querySelector('[data-postal-gate-input]') : null;
+		var gateButton = gate ? gate.querySelector('[data-postal-gate-check]') : null;
+		var gateRefused = gate ? gate.querySelector('[data-postal-gate-refused]') : null;
+		if (!gate || !gateInput || !gateButton || !gateRefused) { update(); return; }
+
+		function showGate() {
+			gate.hidden = false;
+			if (ok) { ok.hidden = true; }
+			form.style.display = 'none';
+		}
+		function showForm(code) {
+			gate.hidden = true;
+			gateRefused.hidden = true;
+			form.style.display = '';
+			if (postalInput.value !== code) {
+				postalInput.value = code;
+				// Let the surcharge, tax and other listeners see the new code.
+				postalInput.dispatchEvent(new Event('input', { bubbles: true }));
+				postalInput.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+			if (ok) {
+				var value = ok.querySelector('[data-postal-gate-value]');
+				if (value) { value.textContent = code; }
+				ok.hidden = false;
+			}
+			update();
+		}
+		function check() {
+			var raw = String(gateInput.value || '').trim();
+			var code = normalize(raw);
+			if (!code) { gateInput.focus(); return; }
+			if (allowed(code)) { showForm(raw); return; }
+			gateRefused.textContent = '';
+			gateRefused.appendChild(refusal(raw, true));
+			gateRefused.hidden = false;
+		}
+		gateButton.addEventListener('click', check);
+		gateInput.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter') { e.preventDefault(); check(); }
+		});
+		gateInput.addEventListener('input', function () { gateRefused.hidden = true; });
+		if (ok) {
+			var change = ok.querySelector('[data-postal-gate-change]');
+			if (change) {
+				change.addEventListener('click', function () {
+					gateInput.value = postalInput.value;
+					showGate();
+					gateInput.focus();
+				});
+			}
+		}
+
+		// Arriving from the other plan's refusal, or back with the field already
+		// filled: skip the step when the code is one this plan takes.
+		var carried = '';
+		try { carried = new URLSearchParams(window.location.search).get('ppaccess_postal') || ''; } catch (e) { carried = ''; }
+		var start = String(postalInput.value || carried).trim();
+		if (start && allowed(normalize(start))) {
+			showForm(start);
+		} else {
+			gateInput.value = start;
+			showGate();
+		}
+	}
+
 	// Stripe requires a customer name whenever a shipping address is sent, so as
 	// soon as the shopper types any shipping field, the first/last name inputs
 	// become required (and revert when every shipping field is cleared again).
@@ -806,6 +1064,7 @@
 		var couponHandle = initCouponPricing(subscribeForm);
 		initShippingSurchargeNotice(subscribeForm, couponHandle);
 		initShippingNameRequirement(subscribeForm);
+		initPostalEligibility(subscribeForm);
 		initCustomAmount(subscribeForm, couponHandle);
 
 		// Check if the logged-in user already has a recurring subscription.
@@ -843,10 +1102,27 @@
 					if (v) { body[k] = v; }
 				});
 				body.redirect_to = window.location.href;
+				if (!core.captcha.hasAnswer(cfg, subscribeForm)) {
+					if (box) { box.classList.remove('success'); box.classList.add('error'); box.textContent = tickBoxMessage(); }
+					return;
+				}
 				if (submit) { submit.disabled = true; }
 				if (box) { box.classList.remove('success', 'error'); box.textContent = __('Redirecting to Stripe…', 'paywallproject'); }
 				addCaptcha(subscribeForm, body, 'ppaccess_subscribe').then(function (bodyWithCaptcha) {
-					return postJSON('/public/subscribe', bodyWithCaptcha);
+					// A failed CAPTCHA offers an emailed code instead of a dead end.
+					return postProtected(subscribeForm, '/public/subscribe', bodyWithCaptcha, {
+						ready: function () { if (submit) { submit.disabled = false; } },
+						busy: function () {
+							if (submit) { submit.disabled = true; }
+							if (box) { box.classList.remove('success', 'error'); box.textContent = __('Redirecting to Stripe…', 'paywallproject'); }
+						},
+						say: function (message, isError) {
+							if (!box) { return; }
+							box.classList.remove('success', 'error');
+							if (isError) { box.classList.add('error'); }
+							box.textContent = message;
+						}
+					});
 				}).then(function (res) {
 					if (!res.ok || !res.body || !res.body.redirect) {
 						if (submit) { submit.disabled = false; }
@@ -1923,6 +2199,10 @@
 			if (!isStepped && !validateRequired(form)) {
 				return;
 			}
+			if (!core.captcha.hasAnswer(cfg, form)) {
+				setStatus(tickBoxMessage(), true);
+				return;
+			}
 
 			setLoading(true);
 			setStatus('', false);
@@ -1981,7 +2261,14 @@
 			function submitToServer(paymentMethodId) {
 				var body = buildSubscribeBody(paymentMethodId);
 				return addCaptcha(form, body, 'ppaccess_inline_subscribe').then(function (bodyWithCaptcha) {
-					return postJSON('/public/create-subscription-intent', bodyWithCaptcha);
+					// A failed CAPTCHA offers an emailed code instead of a dead
+					// end. The card is saved with Stripe but not charged until
+					// this request is accepted.
+					return postProtected(form, '/public/create-subscription-intent', bodyWithCaptcha, {
+						ready: function () { setLoading(false); },
+						busy: function () { setLoading(true); },
+						say: setStatus
+					});
 				}).then(function (res) {
 					// The account may exist now even though payment failed; retry as it.
 					var retryToken = res.body && (res.body.retry_token || (res.body.data && res.body.data.retry_token));
@@ -2260,6 +2547,7 @@
 					var codeField = domainPanel.querySelector('#ppaccess-domain-code');
 					var code = ((codeField && codeField.value) || '').replace(/\D/g, '');
 					if (code.length !== 6) { say(__('Please enter the 6-digit code.', 'paywallproject')); return; }
+					if (!core.captcha.hasAnswer(cfg, subscribeForm)) { say(tickBoxMessage()); return; }
 					claimBtn.disabled = true;
 					say(__('Confirming…', 'paywallproject'));
 					postJSON('/public/free-registration/verify-otp', { email: email, code: code })
@@ -2324,6 +2612,7 @@
 
 	var freeForm = document.getElementById('ppaccess-claim-free');
 	if (freeForm) {
+		initPostalEligibility(freeForm);
 		var freeSubmit = freeForm.querySelector('button[type=submit]');
 		var freeSubmitLabel = freeSubmit ? freeSubmit.textContent : '';
 		var freeEmailField = freeForm.querySelector('[name=email]');
@@ -2336,6 +2625,9 @@
 			if (!row) { return; }
 			row.parentNode.removeChild(row);
 			if (freeSubmit) { freeSubmit.textContent = freeSubmitLabel; }
+			// A new address is checked again, so its widget comes back.
+			var widget = freeForm.querySelector('.cf-turnstile, .g-recaptcha');
+			if (widget) { widget.style.display = ''; }
 			var box = freeForm.querySelector('.ppaccess-form-result');
 			if (box) { box.classList.remove('success', 'error'); box.textContent = ''; }
 		};
@@ -2403,6 +2695,10 @@
 						/* translators: %s: email address */
 						var sentTo = __('We sent a 6-digit code to %s.', 'paywallproject');
 						setStatus(body.email ? sprintf(sentTo, body.email) : __('We sent a 6-digit code to your email.', 'paywallproject'), false);
+						// Checked once already, and the code is the proof from here:
+						// hide the widget so it does not ask again.
+						var widget = freeForm.querySelector('.cf-turnstile, .g-recaptcha');
+						if (widget) { widget.style.display = 'none'; }
 						var input = row.querySelector('input');
 						if (input) { input.focus(); }
 					});
@@ -2437,16 +2733,28 @@
 				return;
 			}
 
-			// The email check spent a v2 CAPTCHA answer; the claim needs a new one.
-			if (!core.captcha.hasAnswer(cfg, freeForm)) {
+			// With a code, the confirmed code is the proof; otherwise the
+			// claim runs the CAPTCHA, so a box the reader must tick comes first.
+			if (!otpRequired && !core.captcha.hasAnswer(cfg, freeForm)) {
 				if (submit) { submit.disabled = false; }
-				setStatus(__('Please complete the CAPTCHA check.', 'paywallproject'), true);
+				setStatus(tickBoxMessage(), true);
 				return;
 			}
 
 			var claim = function () {
+				if (body.otp_token) {
+					return postJSON('/public/claim-free', body);
+				}
 				return addCaptcha(freeForm, body, 'ppaccess_claim_free').then(function (bodyWithCaptcha) {
-					return postJSON('/public/claim-free', bodyWithCaptcha);
+					// A failed CAPTCHA offers an emailed code instead of a dead end.
+					return postProtected(freeForm, '/public/claim-free', bodyWithCaptcha, {
+						ready: function () { if (submit) { submit.disabled = false; } },
+						busy: function () {
+							if (submit) { submit.disabled = true; }
+							setStatus(__('Activating…', 'paywallproject'), false);
+						},
+						say: setStatus
+					});
 				});
 			};
 
@@ -2469,6 +2777,7 @@
 			claimRequest.then(function (res) {
 				if (!res.ok || !res.body || res.body.status !== 'succeeded') {
 					if (res.body && res.body.code === 'ppaccess_email_exists') { showSignIn(); return; }
+					core.captcha.reset(cfg, freeForm);
 					setStatus((res.body && res.body.message) || __('Could not activate.', 'paywallproject'), true);
 					if (submit) { submit.disabled = false; }
 					return;

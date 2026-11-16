@@ -63,7 +63,7 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 		<?php if ( $has_plans ) : ?>
 			<div class="ppaccess-paywall-modal-plans" role="list">
 				<?php foreach ( $data['plans'] as $plan ) : ?>
-					<a class="ppaccess-paywall-modal-plan" role="listitem" href="<?php echo esc_url( (string) $plan['url'] ); ?>">
+					<a class="ppaccess-paywall-modal-plan" role="listitem" href="<?php echo esc_url( (string) $plan['url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_plan_select', array( 'plan' => (string) $plan['name'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>>
 						<span class="ppaccess-paywall-modal-plan-name"><?php echo esc_html( $plan['name'] ); ?></span>
 						<span class="ppaccess-paywall-modal-plan-price"><?php echo esc_html( $format_price( (float) $plan['price'], (string) $plan['currency'] ) ); ?></span>
 						<?php if ( $plan['recurring'] ) : ?>
@@ -81,11 +81,11 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 				// first selected plan. We just leave a mount point + a graceful
 				// fallback link in case JS fails.
 				?>
-				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( (string) ( $first_plan['url'] ?? $data['cta_url'] ) ); ?>"><?php echo esc_html( $data['cta_label'] ); ?></a>
+				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( (string) ( $first_plan['url'] ?? $data['cta_url'] ) ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_cta' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></a>
 			</div>
 		<?php else : ?>
 			<div class="ppaccess-paywall-actions">
-				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"><?php echo esc_html( $data['cta_label'] ); ?></a>
+				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_cta' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></a>
 			</div>
 		<?php endif; ?>
 		<?php if ( ! empty( $data['meter_opt_out']['post_id'] ) ) : ?>

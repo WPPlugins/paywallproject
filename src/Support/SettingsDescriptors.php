@@ -612,6 +612,29 @@ final class SettingsDescriptors {
 					'sanitize' => 'raw_array',
 				),
 			),
+			'minilytics'         => array(
+				'minilytics_enabled'    => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'minilytics_url'        => array(
+					'default'  => '',
+					'sanitize' => 'url',
+				),
+				'minilytics_site_id'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'minilytics_api_key'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'minilytics_add_script' => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+			),
 			'e_edition'          => array(
 				// Off by default: it moves files, so a site switches it on.
 				'e_edition_protect'                => array(
@@ -818,6 +841,7 @@ final class SettingsDescriptors {
 			'woocommerce'        => 'woocommerce',
 			'newsletter'         => 'newsletter',
 			'e-edition'          => 'e_edition',
+			'minilytics'         => 'minilytics',
 			'webhooks'           => 'webhooks',
 			'ai-shield'          => 'ai_shield',
 			'advanced'           => 'advanced',

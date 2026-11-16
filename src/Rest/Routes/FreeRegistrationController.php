@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\Rest\Routes;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
+use PaywallProjectAccess\Registration\Captcha;
 use PaywallProjectAccess\Registration\EmailDomainPolicy;
 use PaywallProjectAccess\Registration\OtpService;
 use PaywallProjectAccess\Rest\RestController;
@@ -41,6 +42,19 @@ final class FreeRegistrationController extends RestController {
 	/** Email checks one IP address may make per window. */
 	public const CHECK_PER_IP = 30;
 
+	/** Option name prefix of the per-IP buckets for checks whose CAPTCHA failed. */
+	public const UNVERIFIED_BUCKET_PREFIX = 'ppaccess_free_check_uv_ip_';
+
+	/** Window the checks whose CAPTCHA failed are counted in. */
+	public const UNVERIFIED_WINDOW = HOUR_IN_SECONDS;
+
+	/**
+	 * Checks whose CAPTCHA failed that one IP address may make per window.
+	 * A real reader needs one; a script that cannot pass the CAPTCHA gets
+	 * too few to be worth running.
+	 */
+	public const UNVERIFIED_PER_IP = 5;
+
 	/**
 	 * Register routes.
 	 *
@@ -64,8 +78,10 @@ final class FreeRegistrationController extends RestController {
 				// it is harder to use for probing than that route:
 				// - the page's REST nonce is required (check_public_nonce), so
 				// another site cannot call it from a visitor's browser;
-				// - the site's CAPTCHA, when one is set, is required
-				// (Captcha::protected_routes());
+				// - the site's CAPTCHA, when one is set, is checked
+				// (Captcha::protected_routes()); a check that fails it is still
+				// answered, but only 5 times per IP per hour (check_email()),
+				// so an existing reader whose CAPTCHA fails is not sent a code;
 				// - lookups are capped per IP address (take_check_slot());
 				// - the reply is only exists: true/false.
 				'permission_callback' => array( $this, 'check_public_nonce' ),
@@ -169,7 +185,10 @@ final class FreeRegistrationController extends RestController {
 			return new WP_Error( 'ppaccess_invalid_email', __( 'Please enter a valid email.', 'paywallproject' ), array( 'status' => 400 ) );
 		}
 
-		if ( ! self::take_check_slot() ) {
+		// A check whose CAPTCHA failed (a blocker, a low score, the provider
+		// unreachable) is still answered, from a much smaller allowance.
+		// Refusing it sent existing readers down the new-account path.
+		if ( ! self::take_check_slot( Captcha::is_unverified( $request ) ) ) {
 			return new WP_Error(
 				'ppaccess_email_check_throttled',
 				__( 'Too many requests. Please try again later.', 'paywallproject' ),
@@ -186,9 +205,25 @@ final class FreeRegistrationController extends RestController {
 	/**
 	 * Take one email-check slot for the caller's IP address.
 	 *
+	 * @param bool $unverified Whether the request's CAPTCHA failed.
 	 * @return bool False when this IP has used up its lookups for the window.
 	 */
-	private static function take_check_slot(): bool {
+	private static function take_check_slot( bool $unverified = false ): bool {
+		$ip  = Request::remote_ip();
+		$key = '' !== $ip ? hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ) : 'unknown';
+
+		if ( $unverified ) {
+			/**
+			 * Filters how many free-registration email checks whose CAPTCHA
+			 * failed one IP address may make per hour. Each reader needs one.
+			 *
+			 * @param int $limit Checks per IP per hour.
+			 */
+			$limit = (int) apply_filters( 'ppaccess_free_registration_unverified_check_limit', self::UNVERIFIED_PER_IP );
+			RateBucket::sweep( self::UNVERIFIED_BUCKET_PREFIX, time() - DAY_IN_SECONDS );
+			return RateBucket::take( self::UNVERIFIED_BUCKET_PREFIX . $key, $limit, self::UNVERIFIED_WINDOW );
+		}
+
 		/**
 		 * Filters how many free-registration email checks one IP address may
 		 * make per 15 minutes. Many readers can share one address (an office,
@@ -197,8 +232,6 @@ final class FreeRegistrationController extends RestController {
 		 * @param int $limit Checks per IP per window.
 		 */
 		$limit = (int) apply_filters( 'ppaccess_free_registration_check_limit', self::CHECK_PER_IP );
-		$ip    = Request::remote_ip();
-		$key   = '' !== $ip ? hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ) : 'unknown';
 		RateBucket::sweep( self::CHECK_BUCKET_PREFIX, time() - DAY_IN_SECONDS );
 		return RateBucket::take( self::CHECK_BUCKET_PREFIX . $key, $limit, self::CHECK_WINDOW );
 	}

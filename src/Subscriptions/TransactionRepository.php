@@ -110,7 +110,11 @@ final class TransactionRepository {
 	 */
 	public function update_status( int $id, string $status ): void {
 		global $wpdb;
+		$before = 'refunded' === $status ? $this->find( $id ) : null;
 		$wpdb->update( $this->table(), array( 'status' => $status ), array( 'id' => $id ) );
+		if ( null !== $before && 'refunded' !== (string) $before['status'] ) {
+			$this->announce_refund( $id, (float) $before['amount'], (float) ( $before['amount_refunded'] ?? 0 ) );
+		}
 	}
 
 	/**
@@ -124,8 +128,9 @@ final class TransactionRepository {
 	 */
 	public function update_refund( int $id, string $status, float $amount_refunded ): void {
 		global $wpdb;
-		$amount = number_format( $amount_refunded, 2, '.', '' );
-		$wpdb->query(
+		$amount   = number_format( $amount_refunded, 2, '.', '' );
+		$previous = (float) $wpdb->get_var( $wpdb->prepare( 'SELECT amount_refunded FROM %i WHERE id = %d', $this->table(), $id ) );
+		$changed  = $wpdb->query(
 			$wpdb->prepare(
 				'UPDATE %i SET status = %s, amount_refunded = %s WHERE id = %d AND amount_refunded <= %s',
 				$this->table(),
@@ -135,6 +140,23 @@ final class TransactionRepository {
 				$amount
 			)
 		);
+		if ( $changed ) {
+			$this->announce_refund( $id, (float) $amount, $previous );
+		}
+	}
+
+	/**
+	 * Tell listeners how much more of a transaction was refunded.
+	 *
+	 * @param int   $id       Transaction ID.
+	 * @param float $total    Total refunded now, in major units.
+	 * @param float $previous Total refunded before, in major units.
+	 * @return void
+	 */
+	private function announce_refund( int $id, float $total, float $previous ): void {
+		if ( round( $total, 2 ) > round( $previous, 2 ) ) {
+			do_action( 'ppaccess_transaction_refunded', $id, $total, $previous );
+		}
 	}
 
 	/**

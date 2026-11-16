@@ -3,6 +3,28 @@
 
 	window.ppaccessCore = window.ppaccessCore || {};
 
+	// How long a submit waits for a fresh Turnstile token before sending
+	// without one. Long enough for a reader to tick a checkbox Turnstile shows.
+	var TURNSTILE_WAIT_MS = 30000;
+
+	// How long a submit waits for a reCAPTCHA v3 token. v3 never asks the
+	// reader anything, so a token that has not come by now is not coming.
+	var RECAPTCHA_WAIT_MS = 10000;
+
+	// When Turnstile last reported an error. With appearance interaction-only
+	// an erroring widget (a hostname the key does not allow, a bad key,
+	// Cloudflare down) shows the reader nothing, so a submit waiting for its
+	// token stops at the error instead of sitting out the whole wait.
+	// An error in the last 10s before the submit counts too: Cloudflare
+	// retries a broken widget every few seconds, so it is still broken.
+	// Widgets name this callback in data-error-callback; returning nothing
+	// leaves Cloudflare's own retry in place.
+	var turnstileErrorAt = 0;
+	window.ppaccessTurnstileError = function (code) {
+		turnstileErrorAt = Date.now();
+		console.warn('PaywallProject Captcha: Turnstile error', code);
+	};
+
 	// When the provider's script is ready to render widgets by hand. Resolves
 	// false if it never loads (blocked, offline), so callers don't hang.
 	function apiReady(provider) {
@@ -57,7 +79,11 @@
 					try {
 						var key = el.getAttribute('data-sitekey') || siteKey;
 						var id = provider === 'turnstile'
-							? window.turnstile.render(el, { sitekey: key })
+							? window.turnstile.render(el, {
+								sitekey: key,
+								appearance: el.getAttribute('data-appearance') || 'interaction-only',
+								'error-callback': window.ppaccessTurnstileError
+							})
 							: window.grecaptcha.render(el, { sitekey: key });
 						if (id !== undefined && id !== null) { el.setAttribute('data-widget-id', String(id)); }
 					} catch (e) {
@@ -67,10 +93,24 @@
 			});
 		},
 
-		// Whether a form's v2 widget has an answer. Always true for other
-		// providers, whose token is fetched at submit time.
+		// Whether a form's widget is ready to submit. False when the reader
+		// still has to tick its box: a v2 checkbox without an answer, or a
+		// Turnstile box on show (interaction-only shows it only when Cloudflare
+		// needs a click) with no token yet. Callers ask before submitting, so
+		// pressing the button first gets a prompt, not a long wait. True for
+		// v3 and for a Turnstile widget that is hidden (still solving on its
+		// own; the submit waits for it), erroring, or not loaded.
 		hasAnswer: function (cfg, form) {
-			if (!cfg || cfg.captcha_provider !== 'recaptcha_v2' || !cfg.captcha_site_key || !form) { return true; }
+			if (!cfg || !cfg.captcha_site_key || !form) { return true; }
+			if (cfg.captcha_provider === 'turnstile') {
+				var box = form.querySelector('.cf-turnstile');
+				if (!box || box.style.display === 'none' || typeof window.turnstile === 'undefined') { return true; }
+				var tokenInput = box.querySelector('[name="cf-turnstile-response"]');
+				if (tokenInput && tokenInput.value) { return true; }
+				if (turnstileErrorAt && Date.now() - turnstileErrorAt < 10000) { return true; }
+				return box.getBoundingClientRect().height < 5;
+			}
+			if (cfg.captcha_provider !== 'recaptcha_v2') { return true; }
 			var el = form.querySelector('.g-recaptcha');
 			if (!el) { return true; }
 			var field = el.querySelector('textarea[name="g-recaptcha-response"]');
@@ -108,24 +148,39 @@
 			// from a previous (possibly failed) submission.
 			if (provider === 'recaptcha_v3') {
 				return new Promise(function (resolve) {
+					// Google's script can be blocked (an ad or privacy blocker, a
+					// firewall) or slow. Past the limit, send without a token: the
+					// server says the check could not run, instead of the reader
+					// waiting on a spinner forever.
+					var settled = false;
+					var finish = function () {
+						if (settled) { return; }
+						settled = true;
+						resolve(body);
+					};
+					var deadline = Date.now() + RECAPTCHA_WAIT_MS;
+					setTimeout(function () {
+						if (!settled) { console.warn('PaywallProject Captcha: no reCAPTCHA token in time; sending without one'); }
+						finish();
+					}, RECAPTCHA_WAIT_MS);
 					function executeWhenReady() {
+						if (settled) { return; }
 						// Wait for the onload callback to fire (ppaccessRecaptchaLoaded flag)
 						if (typeof window.ppaccessRecaptchaLoaded === 'undefined' || !window.ppaccessRecaptchaLoaded) {
-							console.log('PaywallProject Captcha: Waiting for reCAPTCHA v3 to be ready...');
-							setTimeout(executeWhenReady, 100);
+							if (Date.now() < deadline) { setTimeout(executeWhenReady, 100); }
 							return;
 						}
 						// Now use grecaptcha.ready() which ensures internal initialization is complete
 						grecaptcha.ready(function () {
 							grecaptcha.execute(siteKey, { action: action || 'ppaccess_signup' }).then(function (token) {
+								if (settled) { return; }
 								body.captcha_token = token;
 								var input = form.querySelector('[name="captcha_token"]');
 								if (input) { input.value = token; }
-								console.log('PaywallProject Captcha: Token generated successfully (length: ' + token.length + ')');
-								resolve(body);
+								finish();
 							}).catch(function (err) {
 								console.error('PaywallProject Captcha: reCAPTCHA execute failed', err);
-								resolve(body);
+								finish();
 							});
 						});
 					}
@@ -133,35 +188,52 @@
 				});
 			}
 
-			// Handle Turnstile: tokens are single-use. Reset the widget to get a
-			// fresh token rather than reusing one from a prior submission.
+			// Handle Turnstile. Tokens are single-use, so each one is sent once.
 			if (provider === 'turnstile') {
-				if (typeof turnstile === 'undefined') {
-					console.warn('PaywallProject Captcha: Turnstile not loaded');
+				var widgetEl = form.querySelector('.cf-turnstile');
+				// No widget in this form (sign-in, lost password, the paywall's
+				// inline sign-in) or no Turnstile script (blocked, offline): send
+				// without a token rather than wait for one that can never come.
+				// Routes that need a token answer that it is missing, so the
+				// reader sees a message instead of a spinner.
+				if (!widgetEl || typeof turnstile === 'undefined') {
+					if (widgetEl) { console.warn('PaywallProject Captcha: Turnstile not loaded'); }
 					return Promise.resolve(body);
 				}
+				var tokenField = function () {
+					return widgetEl.querySelector('[name="cf-turnstile-response"]') || form.querySelector('[name="cf-turnstile-response"]');
+				};
+				// Cloudflare accepts each token once. Once one is sent, reset the
+				// widget straight away, so the next submit finds a new token (or
+				// the reader sees a fresh checkbox) instead of reusing a spent one.
+				var take = function (token) {
+					body['cf-turnstile-response'] = token;
+					var field = tokenField();
+					if (field) { field.value = ''; }
+					try {
+						turnstile.reset(widgetEl.getAttribute('data-widget-id') || widgetEl);
+					} catch (e) {
+						console.warn('PaywallProject Captcha: Turnstile reset failed', e);
+					}
+					return body;
+				};
 				return new Promise(function (resolve) {
-					var widgetEl = form.querySelector('.cf-turnstile');
-					var widgetId = widgetEl ? widgetEl.getAttribute('data-widget-id') : null;
-					function waitForToken() {
-						var turnstileInput = form.querySelector('[name="cf-turnstile-response"]');
-						if (turnstileInput && turnstileInput.value) {
-							body['cf-turnstile-response'] = turnstileInput.value;
+					// Long enough for a reader to tick a checkbox the widget is
+					// showing; after that, send without a token so the form answers.
+					var started = Date.now();
+					var deadline = started + TURNSTILE_WAIT_MS;
+					(function waitForToken() {
+						var input = tokenField();
+						var token = input ? input.value : '';
+						if (token) {
+							resolve(take(token));
+						} else if (Date.now() > deadline || turnstileErrorAt >= started - 10000) {
+							console.warn('PaywallProject Captcha: no Turnstile token; sending without one');
 							resolve(body);
 						} else {
 							setTimeout(waitForToken, 100);
 						}
-					}
-					try {
-						if (widgetId) {
-							turnstile.reset(widgetId);
-						} else if (widgetEl) {
-							turnstile.reset(widgetEl);
-						}
-					} catch (e) {
-						console.warn('PaywallProject Captcha: Turnstile reset failed', e);
-					}
-					waitForToken();
+					})();
 				});
 			}
 

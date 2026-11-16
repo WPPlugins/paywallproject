@@ -909,6 +909,10 @@ final class PublicAuthController extends RestController {
 		if ( ! $level ) {
 			return new WP_Error( 'ppaccess_invalid_level', __( 'Level not found.', 'paywallproject' ), array( 'status' => 404 ) );
 		}
+		$postal_refusal = $this->postal_code_refusal( $level, $user_id, $request );
+		if ( null !== $postal_refusal ) {
+			return $postal_refusal;
+		}
 
 		/** @var \PaywallProjectAccess\Support\Settings $settings */
 		$settings     = $this->container->get( \PaywallProjectAccess\Support\Settings::class );
@@ -1085,6 +1089,10 @@ final class PublicAuthController extends RestController {
 		if ( ! $level ) {
 			return new WP_Error( 'ppaccess_invalid_level', __( 'Level not found.', 'paywallproject' ), array( 'status' => 404 ) );
 		}
+		$postal_refusal = $this->postal_code_refusal( $level, $user_id, $request );
+		if ( null !== $postal_refusal ) {
+			return $postal_refusal;
+		}
 
 		if ( ! $level->recurring ) {
 			try {
@@ -1139,6 +1147,50 @@ final class PublicAuthController extends RestController {
 				'level_name' => $result['level_name'],
 				'status'     => $result['status'],
 				'redirect'   => $redirect,
+			)
+		);
+	}
+
+	/**
+	 * Refuse a plan change to a level the subscriber's postal code may not take.
+	 *
+	 * The code typed on the form wins; otherwise the delivery address already
+	 * on the account decides. With neither, the reader is refused and sent to
+	 * the checkout, which asks for one.
+	 *
+	 * @param \PaywallProjectAccess\Domain\Level $level   Level being switched to.
+	 * @param int                                $user_id Subscriber.
+	 * @param WP_REST_Request                    $request REST request.
+	 * @return WP_Error|null
+	 */
+	private function postal_code_refusal( \PaywallProjectAccess\Domain\Level $level, int $user_id, WP_REST_Request $request ): ?WP_Error {
+		if ( ! \PaywallProjectAccess\Subscriptions\PostalCodePolicy::restricts( $level ) ) {
+			return null;
+		}
+		$postal = sanitize_text_field( (string) ( $request->get_param( 'shipping_postal_code' ) ?? '' ) );
+		if ( '' === trim( $postal ) ) {
+			$stored = get_user_meta( $user_id, \PaywallProjectAccess\Subscriptions\SubscriberAdminService::META_SHIPPING, true );
+			$postal = is_array( $stored ) ? (string) ( $stored['postal_code'] ?? '' ) : '';
+		}
+		$refusal = \PaywallProjectAccess\Subscriptions\PostalCodePolicy::refusal(
+			$level,
+			$postal,
+			\PaywallProjectAccess\Subscriptions\PostalCodePolicy::alternative(
+				$level,
+				$this->subscription_service()->levels(),
+				$this->container->get( \PaywallProjectAccess\Support\Settings::class )
+			)
+		);
+		if ( null === $refusal ) {
+			return null;
+		}
+		return new WP_Error(
+			'ppaccess_postal_code_not_eligible',
+			$refusal['message'],
+			array(
+				'status'    => 403,
+				'alt_url'   => $refusal['alt_url'],
+				'alt_label' => $refusal['alt_label'],
 			)
 		);
 	}
