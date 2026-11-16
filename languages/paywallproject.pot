@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: PaywallProject 4.4.0\n"
+"Project-Id-Version: PaywallProject 4.5.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paywallproject\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-15T09:01:27+00:00\n"
+"POT-Creation-Date: 2026-11-16T08:51:49+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: paywallproject\n"
@@ -176,7 +176,7 @@ msgstr ""
 
 #: src/Abilities/CouponAbilities.php:152
 #: src/Integrations/NewsletterGlue/NewsletterPreferencesCard.php:61
-#: assets/frontend/js/paywall.js:2956
+#: assets/frontend/js/paywall.js:2815
 msgid "Saved."
 msgstr ""
 
@@ -1286,8 +1286,8 @@ msgstr ""
 #: src/Admin/Pages/OnboardingPage.php:92
 #: src/Admin/Pages/OnboardingPage.php:345
 #: src/Admin/Pages/SettingsPage.php:956
-#: src/Frontend/CheckoutRenderer.php:71
-#: src/Frontend/CheckoutRenderer.php:199
+#: src/Frontend/CheckoutRenderer.php:72
+#: src/Frontend/CheckoutRenderer.php:200
 msgid "Checkout"
 msgstr ""
 
@@ -1542,8 +1542,8 @@ msgstr ""
 #. translators: %s: billing interval (e.g. month)
 #. translators: %s: billing interval.
 #: src/Admin/CheckoutPreviewRenderer.php:87
-#: src/Frontend/CheckoutRenderer.php:898
-#: src/Frontend/CheckoutRenderer.php:1211
+#: src/Frontend/CheckoutRenderer.php:899
+#: src/Frontend/CheckoutRenderer.php:1212
 #, php-format
 msgid "Every %s"
 msgstr ""
@@ -1551,29 +1551,29 @@ msgstr ""
 #. translators: 1: interval count, 2: interval unit (e.g. months)
 #. translators: 1: interval count, 2: interval unit.
 #: src/Admin/CheckoutPreviewRenderer.php:89
-#: src/Frontend/CheckoutRenderer.php:1212
+#: src/Frontend/CheckoutRenderer.php:1213
 #, php-format
 msgid "Every %1$d %2$s"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:91
-#: src/Frontend/CheckoutRenderer.php:1216
-#: src/Frontend/GiftShortcodes.php:583
+#: src/Frontend/CheckoutRenderer.php:1217
+#: src/Frontend/GiftShortcodes.php:589
 msgid "Lifetime access"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:95
-#: src/Frontend/CheckoutRenderer.php:1245
+#: src/Frontend/CheckoutRenderer.php:1246
 msgid "Access to protected content included in this level."
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:97
-#: src/Frontend/CheckoutRenderer.php:1247
+#: src/Frontend/CheckoutRenderer.php:1248
 msgid "Renews automatically until canceled."
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:98
-#: src/Frontend/CheckoutRenderer.php:1249
+#: src/Frontend/CheckoutRenderer.php:1250
 msgid "Access starts after checkout is complete."
 msgstr ""
 
@@ -1584,9 +1584,9 @@ msgstr ""
 #: src/Admin/Pages/PaywallPage.php:182
 #: src/EEdition/AccessPage.php:178
 #: src/EEdition/EEditionIntegration.php:417
-#: src/Frontend/CheckoutRenderer.php:655
-#: src/Frontend/CheckoutRenderer.php:660
-#: src/Frontend/SubscribeShortcode.php:121
+#: src/Frontend/CheckoutRenderer.php:656
+#: src/Frontend/CheckoutRenderer.php:661
+#: src/Frontend/SubscribeShortcode.php:122
 #: src/Setup/PageInstaller.php:47
 msgid "Subscribe"
 msgstr ""
@@ -1595,7 +1595,7 @@ msgstr ""
 #. translators: %s: formatted price.
 #. translators: %s: amount to pay, such as $5.00
 #: src/Admin/CheckoutPreviewRenderer.php:119
-#: src/Frontend/CheckoutRenderer.php:661
+#: src/Frontend/CheckoutRenderer.php:662
 #: assets/frontend/js/paywall.js:139
 #, php-format,js-format
 msgid "Pay %s"
@@ -1615,29 +1615,29 @@ msgid "Clicking the button sends the visitor to checkout.stripe.com to complete 
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:176
-#: src/Frontend/CheckoutRenderer.php:648
-#: assets/frontend/js/paywall.js:1486
+#: src/Frontend/CheckoutRenderer.php:649
+#: assets/frontend/js/paywall.js:1366
 msgid "Continue to checkout"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:181
-#: src/Frontend/CheckoutRenderer.php:745
+#: src/Frontend/CheckoutRenderer.php:746
 msgid "Contact info"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:184
-#: src/Frontend/CheckoutRenderer.php:749
-#: src/Frontend/CheckoutRenderer.php:977
-#: src/Frontend/GiftShortcodes.php:274
-#: src/Frontend/GiftShortcodes.php:290
+#: src/Frontend/CheckoutRenderer.php:750
+#: src/Frontend/CheckoutRenderer.php:978
+#: src/Frontend/GiftShortcodes.php:279
+#: src/Frontend/GiftShortcodes.php:295
 msgid "First Name"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:188
-#: src/Frontend/CheckoutRenderer.php:755
-#: src/Frontend/CheckoutRenderer.php:983
-#: src/Frontend/GiftShortcodes.php:278
-#: src/Frontend/GiftShortcodes.php:294
+#: src/Frontend/CheckoutRenderer.php:756
+#: src/Frontend/CheckoutRenderer.php:984
+#: src/Frontend/GiftShortcodes.php:283
+#: src/Frontend/GiftShortcodes.php:299
 msgid "Last Name"
 msgstr ""
 
@@ -1654,36 +1654,36 @@ msgstr ""
 #: src/Export/ExportTemplates.php:98
 #: src/Frontend/AccountShortcode.php:988
 #: src/Frontend/AuthShortcodes.php:34
-#: src/Frontend/CheckoutRenderer.php:333
-#: src/Frontend/CheckoutRenderer.php:497
-#: src/Frontend/CheckoutRenderer.php:760
-#: src/Frontend/CheckoutRenderer.php:823
-#: src/Frontend/GiftShortcodes.php:471
+#: src/Frontend/CheckoutRenderer.php:334
+#: src/Frontend/CheckoutRenderer.php:498
+#: src/Frontend/CheckoutRenderer.php:761
+#: src/Frontend/CheckoutRenderer.php:824
+#: src/Frontend/GiftShortcodes.php:477
 #: src/Frontend/GroupDashboardShortcode.php:111
 #: src/Subscriptions/CheckoutLeads.php:456
 msgid "Email"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:196
-#: src/Frontend/CheckoutRenderer.php:787
-#: src/Frontend/GiftShortcodes.php:328
+#: src/Frontend/CheckoutRenderer.php:788
+#: src/Frontend/GiftShortcodes.php:333
 msgid "Payment info"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:198
-#: src/Frontend/CheckoutRenderer.php:1050
+#: src/Frontend/CheckoutRenderer.php:1051
 msgid "Card details"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:202
-#: src/Frontend/CheckoutRenderer.php:926
-#: src/Frontend/CheckoutRenderer.php:1088
+#: src/Frontend/CheckoutRenderer.php:927
+#: src/Frontend/CheckoutRenderer.php:1089
 msgid "Amount due"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:215
 #: src/Admin/Pages/SettingsPage.php:1849
-#: src/Frontend/CheckoutRenderer.php:815
+#: src/Frontend/CheckoutRenderer.php:816
 msgid "Account"
 msgstr ""
 
@@ -1692,22 +1692,22 @@ msgstr ""
 #: src/Admin/ListTables/CouponsListTable.php:203
 #: src/Admin/Pages/LevelsPage.php:179
 #: src/Admin/Pages/ToolsPage.php:827
-#: src/Frontend/CheckoutRenderer.php:818
+#: src/Frontend/CheckoutRenderer.php:819
 msgid "Edit"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:225
-#: src/Frontend/CheckoutRenderer.php:849
+#: src/Frontend/CheckoutRenderer.php:850
 msgid "Payment"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:226
-#: src/Frontend/CheckoutRenderer.php:850
+#: src/Frontend/CheckoutRenderer.php:851
 msgid "Choose a payment method."
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:233
-#: src/Frontend/CheckoutRenderer.php:857
+#: src/Frontend/CheckoutRenderer.php:858
 msgid "Credit / Debit Card"
 msgstr ""
 
@@ -1716,9 +1716,9 @@ msgstr ""
 #: src/Admin/Pages/OnboardingPage.php:470
 #: src/Admin/Pages/PaywallPage.php:145
 #: src/Admin/Pages/PaywallPage.php:918
-#: src/Frontend/CheckoutRenderer.php:840
-#: src/Frontend/CheckoutRenderer.php:864
-#: src/Frontend/CheckoutRenderer.php:878
+#: src/Frontend/CheckoutRenderer.php:841
+#: src/Frontend/CheckoutRenderer.php:865
+#: src/Frontend/CheckoutRenderer.php:879
 #: src/Restrictions/PaywallCardDataBuilder.php:209
 msgid "Continue"
 msgstr ""
@@ -1726,25 +1726,25 @@ msgstr ""
 #: src/Admin/CheckoutPreviewRenderer.php:249
 #: src/Admin/CheckoutPreviewRenderer.php:567
 #: src/Admin/Pages/LevelsPage.php:383
-#: src/Frontend/CheckoutRenderer.php:872
-#: src/Frontend/CheckoutRenderer.php:897
-#: src/Frontend/CheckoutRenderer.php:1142
+#: src/Frontend/CheckoutRenderer.php:873
+#: src/Frontend/CheckoutRenderer.php:898
+#: src/Frontend/CheckoutRenderer.php:1143
 msgid "Billing"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:250
-#: src/Frontend/CheckoutRenderer.php:873
+#: src/Frontend/CheckoutRenderer.php:874
 msgid "Add the details required for this plan."
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:258
 #: src/Admin/Pages/ImportWizardPanel.php:568
-#: src/Frontend/CheckoutRenderer.php:886
+#: src/Frontend/CheckoutRenderer.php:887
 msgid "Review"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:259
-#: src/Frontend/CheckoutRenderer.php:887
+#: src/Frontend/CheckoutRenderer.php:888
 msgid "Confirm your subscription."
 msgstr ""
 
@@ -1782,10 +1782,10 @@ msgstr ""
 #: src/Admin/Pages/SubscriberDetailPage.php:243
 #: src/Admin/Pages/SubscriberDetailPage.php:269
 #: src/Export/ExportTemplates.php:106
-#: src/Frontend/CheckoutRenderer.php:1007
-#: src/Frontend/CheckoutRenderer.php:1302
-#: src/Frontend/CheckoutRenderer.php:1362
-#: src/Frontend/GiftShortcodes.php:543
+#: src/Frontend/CheckoutRenderer.php:1008
+#: src/Frontend/CheckoutRenderer.php:1303
+#: src/Frontend/CheckoutRenderer.php:1363
+#: src/Frontend/GiftShortcodes.php:549
 msgid "Country"
 msgstr ""
 
@@ -1801,17 +1801,17 @@ msgid "By providing your card information, you allow %s to charge your card for 
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:560
-#: src/Frontend/CheckoutRenderer.php:1126
+#: src/Frontend/CheckoutRenderer.php:1127
 msgid "Your subscription"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:563
-#: src/Frontend/CheckoutRenderer.php:1129
+#: src/Frontend/CheckoutRenderer.php:1130
 msgid "Due today:"
 msgstr ""
 
 #: src/Admin/CheckoutPreviewRenderer.php:572
-#: src/Frontend/CheckoutRenderer.php:1180
+#: src/Frontend/CheckoutRenderer.php:1181
 msgid "What's included:"
 msgstr ""
 
@@ -2008,7 +2008,7 @@ msgid "Sender name"
 msgstr ""
 
 #: src/Admin/FormHandlers/ExportArticleGiftsHandler.php:74
-#: src/Frontend/GiftShortcodes.php:282
+#: src/Frontend/GiftShortcodes.php:287
 msgid "Recipient email"
 msgstr ""
 
@@ -2592,7 +2592,7 @@ msgstr ""
 #: src/Admin/Pages/SubscriberDetailPage.php:354
 #: src/Admin/Pages/TransactionDetailPage.php:114
 #: src/Admin/Pages/TransactionDetailPage.php:254
-#: src/Frontend/CheckoutRenderer.php:693
+#: src/Frontend/CheckoutRenderer.php:694
 msgid "Amount"
 msgstr ""
 
@@ -2633,7 +2633,7 @@ msgstr ""
 #: src/Admin/Pages/EmailsPage.php:372
 #: src/Admin/Pages/LevelsPage.php:1702
 #: src/Admin/Pages/TransactionDetailPage.php:285
-#: src/Frontend/CheckoutRenderer.php:1133
+#: src/Frontend/CheckoutRenderer.php:1134
 #: assets/admin/js/admin-charts.js:690
 #: assets/admin/js/admin-charts.js:793
 msgid "Free"
@@ -2649,7 +2649,7 @@ msgstr ""
 #: src/Admin/ListTables/TransactionsListTable.php:303
 #: src/Admin/Pages/TransactionDetailPage.php:159
 #: src/Admin/Pages/TransactionDetailPage.php:390
-#: src/Frontend/GiftShortcodes.php:245
+#: src/Frontend/GiftShortcodes.php:250
 #: src/Migration/Sources/GhostSource.php:275
 msgid "Gift"
 msgstr ""
@@ -2674,7 +2674,7 @@ msgstr ""
 
 #: src/Admin/ListTables/TransactionsListTable.php:345
 #: src/Admin/Pages/SubscribersPage.php:192
-#: src/Frontend/GiftShortcodes.php:352
+#: src/Frontend/GiftShortcodes.php:357
 #: src/Migration/Sources/LeakyPaywallSource.php:373
 #: assets/frontend/js/gifts.js:147
 msgid "Pending"
@@ -2699,7 +2699,7 @@ msgstr ""
 
 #: src/Admin/ListTables/TransactionsListTable.php:376
 #: src/Admin/Pages/AnalyticsPage.php:137
-#: src/Frontend/SubscribeShortcode.php:90
+#: src/Frontend/SubscribeShortcode.php:91
 msgid "From"
 msgstr ""
 
@@ -3095,7 +3095,7 @@ msgstr[1] ""
 
 #: src/Admin/Pages/AnalyticsPage.php:511
 #: src/Admin/Pages/OnboardingPage.php:89
-#: src/Frontend/CheckoutRenderer.php:893
+#: src/Frontend/CheckoutRenderer.php:894
 #: src/Subscriptions/CheckoutLeads.php:460
 msgid "Plan"
 msgstr ""
@@ -3239,7 +3239,7 @@ msgstr ""
 
 #: src/Admin/Pages/AnalyticsPage.php:678
 #: src/Export/ExportFileWriter.php:85
-#: src/Frontend/GiftShortcodes.php:359
+#: src/Frontend/GiftShortcodes.php:364
 #: assets/admin/js/admin-charts.js:476
 #: assets/admin/js/admin-charts.js:528
 msgid "Total"
@@ -3362,7 +3362,7 @@ msgstr ""
 
 #: src/Admin/Pages/AnalyticsPage.php:884
 #: src/Admin/Pages/DashboardPage.php:232
-#: src/Frontend/SubscribeShortcode.php:50
+#: src/Frontend/SubscribeShortcode.php:51
 msgid "No subscription levels are configured yet."
 msgstr ""
 
@@ -3989,8 +3989,8 @@ msgid "Working…"
 msgstr ""
 
 #: src/Admin/Pages/EEditionSettingsPanel.php:325
-#: assets/frontend/js/paywall.js:2934
-#: assets/frontend/js/paywall.js:2946
+#: assets/frontend/js/paywall.js:2793
+#: assets/frontend/js/paywall.js:2805
 msgid "Done."
 msgstr ""
 
@@ -4233,18 +4233,18 @@ msgid "Created"
 msgstr ""
 
 #: src/Admin/Pages/GiftsPage.php:112
-#: src/Frontend/GiftShortcodes.php:287
+#: src/Frontend/GiftShortcodes.php:292
 msgid "Buyer"
 msgstr ""
 
 #: src/Admin/Pages/GiftsPage.php:113
-#: src/Frontend/GiftShortcodes.php:271
+#: src/Frontend/GiftShortcodes.php:276
 msgid "Recipient"
 msgstr ""
 
 #: src/Admin/Pages/GiftsPage.php:116
-#: src/Frontend/GiftShortcodes.php:303
-#: src/Frontend/GiftShortcodes.php:355
+#: src/Frontend/GiftShortcodes.php:308
+#: src/Frontend/GiftShortcodes.php:360
 msgid "Delivery"
 msgstr ""
 
@@ -4582,8 +4582,8 @@ msgstr ""
 #: src/Export/ExportTemplates.php:96
 #: src/Frontend/AccountShortcode.php:709
 #: src/Frontend/AccountShortcode.php:1025
-#: src/Frontend/CheckoutRenderer.php:321
-#: src/Frontend/GiftShortcodes.php:468
+#: src/Frontend/CheckoutRenderer.php:322
+#: src/Frontend/GiftShortcodes.php:474
 #: src/Frontend/GroupDashboardShortcode.php:149
 #: src/Subscriptions/FormFields.php:40
 msgid "First name"
@@ -4597,8 +4597,8 @@ msgstr ""
 #: src/Export/ExportTemplates.php:97
 #: src/Frontend/AccountShortcode.php:713
 #: src/Frontend/AccountShortcode.php:1029
-#: src/Frontend/CheckoutRenderer.php:327
-#: src/Frontend/GiftShortcodes.php:469
+#: src/Frontend/CheckoutRenderer.php:328
+#: src/Frontend/GiftShortcodes.php:475
 #: src/Frontend/GroupDashboardShortcode.php:153
 #: src/Subscriptions/FormFields.php:45
 msgid "Last name"
@@ -5054,27 +5054,27 @@ msgstr ""
 #: src/Admin/Pages/SubscriberDetailPage.php:231
 #: src/Admin/Pages/SubscriberDetailPage.php:257
 #: src/Export/ExportTemplates.php:103
-#: src/Frontend/CheckoutRenderer.php:1298
-#: src/Frontend/CheckoutRenderer.php:1358
-#: src/Frontend/GiftShortcodes.php:531
+#: src/Frontend/CheckoutRenderer.php:1299
+#: src/Frontend/CheckoutRenderer.php:1359
+#: src/Frontend/GiftShortcodes.php:537
 msgid "City"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:411
 #: src/Export/ExportTemplates.php:104
-#: src/Frontend/CheckoutRenderer.php:1311
-#: src/Frontend/CheckoutRenderer.php:1371
-#: src/Frontend/GiftShortcodes.php:532
+#: src/Frontend/CheckoutRenderer.php:1312
+#: src/Frontend/CheckoutRenderer.php:1372
+#: src/Frontend/GiftShortcodes.php:538
 msgid "State"
 msgstr ""
 
 #: src/Admin/Pages/ImportWizardPanel.php:412
 #: src/Admin/Pages/SubscriberDetailPage.php:239
 #: src/Admin/Pages/SubscriberDetailPage.php:265
-#: src/Frontend/CheckoutRenderer.php:1016
-#: src/Frontend/CheckoutRenderer.php:1324
-#: src/Frontend/CheckoutRenderer.php:1384
-#: src/Frontend/GiftShortcodes.php:542
+#: src/Frontend/CheckoutRenderer.php:1017
+#: src/Frontend/CheckoutRenderer.php:1325
+#: src/Frontend/CheckoutRenderer.php:1385
+#: src/Frontend/GiftShortcodes.php:548
 msgid "Postal code"
 msgstr ""
 
@@ -5936,7 +5936,7 @@ msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:125
 #: src/Admin/Pages/LevelsPage.php:419
-#: src/Frontend/CheckoutRenderer.php:1166
+#: src/Frontend/CheckoutRenderer.php:1167
 #: src/Migration/Sources/LeakyPaywallSource.php:364
 msgid "Trial"
 msgstr ""
@@ -6007,7 +6007,7 @@ msgid "Recurring subscription"
 msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:298
-#: src/Frontend/SubscribeShortcode.php:96
+#: src/Frontend/SubscribeShortcode.php:97
 msgid "Pay what you want"
 msgstr ""
 
@@ -6219,7 +6219,7 @@ msgstr ""
 #: src/Admin/Pages/LevelsPage.php:587
 #: src/Admin/Pages/OnboardingPage.php:91
 #: src/Admin/Pages/OnboardingPage.php:296
-#: src/Frontend/GiftShortcodes.php:351
+#: src/Frontend/GiftShortcodes.php:356
 msgid "Access"
 msgstr ""
 
@@ -6536,8 +6536,8 @@ msgid "Hide"
 msgstr ""
 
 #: src/Admin/Pages/LevelsPage.php:1516
-#: src/Frontend/CheckoutRenderer.php:1321
-#: src/Frontend/CheckoutRenderer.php:1381
+#: src/Frontend/CheckoutRenderer.php:1322
+#: src/Frontend/CheckoutRenderer.php:1382
 msgid "Optional"
 msgstr ""
 
@@ -6592,7 +6592,7 @@ msgstr ""
 #. translators: %d: number of trial days
 #: src/Admin/Pages/LevelsPage.php:1723
 #: src/Admin/Pages/LevelsPage.php:1737
-#: src/Frontend/CheckoutRenderer.php:1171
+#: src/Frontend/CheckoutRenderer.php:1172
 #, php-format
 msgid "%d days free"
 msgstr ""
@@ -8492,7 +8492,7 @@ msgid "Uses the two-column checkout and order summary layout."
 msgstr ""
 
 #: src/Admin/Pages/SettingsPage.php:1543
-#: src/Frontend/GiftShortcodes.php:311
+#: src/Frontend/GiftShortcodes.php:316
 msgid "Gift message"
 msgstr ""
 
@@ -8813,8 +8813,8 @@ msgstr ""
 
 #: src/Admin/Pages/SubscriberDetailPage.php:217
 #: src/Admin/Pages/TransactionDetailPage.php:167
-#: src/Frontend/CheckoutRenderer.php:1347
-#: src/Frontend/GiftShortcodes.php:527
+#: src/Frontend/CheckoutRenderer.php:1348
+#: src/Frontend/GiftShortcodes.php:533
 #: src/Subscriptions/FormFields.php:70
 msgid "Shipping address"
 msgstr ""
@@ -8831,20 +8831,20 @@ msgstr ""
 
 #: src/Admin/Pages/SubscriberDetailPage.php:235
 #: src/Admin/Pages/SubscriberDetailPage.php:261
-#: src/Frontend/CheckoutRenderer.php:1320
-#: src/Frontend/CheckoutRenderer.php:1380
+#: src/Frontend/CheckoutRenderer.php:1321
+#: src/Frontend/CheckoutRenderer.php:1381
 msgid "State / Province"
 msgstr ""
 
 #: src/Admin/Pages/SubscriberDetailPage.php:247
 #: src/Admin/Pages/TransactionDetailPage.php:166
-#: src/Frontend/CheckoutRenderer.php:1287
+#: src/Frontend/CheckoutRenderer.php:1288
 #: src/Subscriptions/FormFields.php:60
 msgid "Billing address"
 msgstr ""
 
 #: src/Admin/Pages/SubscriberDetailPage.php:274
-#: src/Frontend/CheckoutRenderer.php:354
+#: src/Frontend/CheckoutRenderer.php:355
 #: src/Subscriptions/FormFields.php:50
 msgid "Phone number"
 msgstr ""
@@ -9532,7 +9532,7 @@ msgstr ""
 
 #: src/Admin/Pages/ToolsPage.php:976
 #: src/Export/ExportTemplates.php:100
-#: src/Frontend/GiftShortcodes.php:528
+#: src/Frontend/GiftShortcodes.php:534
 msgid "Address"
 msgstr ""
 
@@ -10713,9 +10713,9 @@ msgstr ""
 #: src/Frontend/AccountShortcode.php:547
 #: templates/paywall-card-modal.php:52
 #: assets/frontend/js/paywall.js:415
-#: assets/frontend/js/paywall.js:662
-#: assets/frontend/js/paywall.js:669
-#: assets/frontend/js/paywall.js:1182
+#: assets/frontend/js/paywall.js:542
+#: assets/frontend/js/paywall.js:549
+#: assets/frontend/js/paywall.js:1062
 msgid "Sign in"
 msgstr ""
 
@@ -10724,12 +10724,12 @@ msgid "Email or username"
 msgstr ""
 
 #: src/Frontend/AccountShortcode.php:542
-#: src/Frontend/CheckoutRenderer.php:339
-#: src/Frontend/CheckoutRenderer.php:501
-#: src/Frontend/CheckoutRenderer.php:830
-#: src/Frontend/GiftShortcodes.php:473
+#: src/Frontend/CheckoutRenderer.php:340
+#: src/Frontend/CheckoutRenderer.php:502
+#: src/Frontend/CheckoutRenderer.php:831
+#: src/Frontend/GiftShortcodes.php:479
 #: assets/frontend/js/paywall.js:412
-#: assets/frontend/js/paywall.js:1180
+#: assets/frontend/js/paywall.js:1060
 msgid "Password"
 msgstr ""
 
@@ -10968,370 +10968,370 @@ msgstr ""
 msgid "Sign up"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:75
-#: src/Frontend/CheckoutRenderer.php:141
+#: src/Frontend/CheckoutRenderer.php:76
+#: src/Frontend/CheckoutRenderer.php:142
 msgid "Order summary"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:159
+#: src/Frontend/CheckoutRenderer.php:160
 msgid "Home"
 msgstr ""
 
 #. translators: %s: site name
-#: src/Frontend/CheckoutRenderer.php:162
+#: src/Frontend/CheckoutRenderer.php:163
 #, php-format
 msgid "Go to %s home"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:247
-#: src/Frontend/CheckoutRenderer.php:517
+#: src/Frontend/CheckoutRenderer.php:248
+#: src/Frontend/CheckoutRenderer.php:518
 msgid "Delivery postal code"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:250
+#: src/Frontend/CheckoutRenderer.php:251
 msgid "Check"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:255
+#: src/Frontend/CheckoutRenderer.php:256
 msgid "Delivering to"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:256
+#: src/Frontend/CheckoutRenderer.php:257
 msgid "Change"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:316
+#: src/Frontend/CheckoutRenderer.php:317
 msgid "Click below to add this free plan to your account."
 msgstr ""
 
 #. translators: %d: minimum number of characters.
-#: src/Frontend/CheckoutRenderer.php:345
+#: src/Frontend/CheckoutRenderer.php:346
 #, php-format
 msgid "At least %d characters."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:360
+#: src/Frontend/CheckoutRenderer.php:361
 #: src/Subscriptions/FormFields.php:55
 msgid "Company name"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:373
-#: assets/frontend/js/paywall.js:2538
-#: assets/frontend/js/paywall.js:2694
+#: src/Frontend/CheckoutRenderer.php:374
+#: assets/frontend/js/paywall.js:2397
+#: assets/frontend/js/paywall.js:2553
 msgid "Activate free access"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:373
+#: src/Frontend/CheckoutRenderer.php:374
 msgid "Create free account"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:379
+#: src/Frontend/CheckoutRenderer.php:380
 msgid "We will email you a 6-digit code to confirm your address."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:381
+#: src/Frontend/CheckoutRenderer.php:382
 msgid "You will be signed in right away."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:383
+#: src/Frontend/CheckoutRenderer.php:384
 msgid "You will be signed in right away. To sign in later, we can email you a sign-in link."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:465
+#: src/Frontend/CheckoutRenderer.php:466
 msgid "Renewing your subscription"
 msgstr ""
 
 #. translators: 1: current expiry date, 2: new expiry date after renewal.
-#: src/Frontend/CheckoutRenderer.php:469
+#: src/Frontend/CheckoutRenderer.php:470
 #, php-format
 msgid "Your current access expires %1$s. Completing this purchase will extend it to %2$s."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:523
-#: src/Frontend/CheckoutRenderer.php:792
-#: src/Frontend/CheckoutRenderer.php:1028
-#: src/Frontend/GiftShortcodes.php:320
+#: src/Frontend/CheckoutRenderer.php:524
+#: src/Frontend/CheckoutRenderer.php:793
+#: src/Frontend/CheckoutRenderer.php:1029
+#: src/Frontend/GiftShortcodes.php:325
 #: src/Subscriptions/FormFields.php:65
 msgid "Coupon code"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:555
+#: src/Frontend/CheckoutRenderer.php:556
 msgid "Email me a reminder if I don’t finish"
 msgstr ""
 
 #. translators: 1: number of reminders, 2: days the email is kept.
-#: src/Frontend/CheckoutRenderer.php:579
+#: src/Frontend/CheckoutRenderer.php:580
 #, php-format
 msgid "If you don’t finish checking out, we keep your email for %2$d days and may send you %1$d reminder. It has a link to unsubscribe."
 msgid_plural "If you don’t finish checking out, we keep your email for %2$d days and may send you up to %1$d reminders. Each has a link to unsubscribe."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Frontend/CheckoutRenderer.php:590
+#: src/Frontend/CheckoutRenderer.php:591
 msgid "Privacy policy"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:656
+#: src/Frontend/CheckoutRenderer.php:657
 msgid "Pay"
 msgstr ""
 
 #. translators: 1: minimum amount, 2: maximum amount.
-#: src/Frontend/CheckoutRenderer.php:684
+#: src/Frontend/CheckoutRenderer.php:685
 #, php-format
 msgid "Enter an amount between %1$s and %2$s."
 msgstr ""
 
 #. translators: %s: minimum amount.
-#: src/Frontend/CheckoutRenderer.php:687
+#: src/Frontend/CheckoutRenderer.php:688
 #, php-format
 msgid "Minimum %s."
 msgstr ""
 
 #. translators: %s: maximum amount.
-#: src/Frontend/CheckoutRenderer.php:690
+#: src/Frontend/CheckoutRenderer.php:691
 #, php-format
 msgid "Maximum %s."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:696
+#: src/Frontend/CheckoutRenderer.php:697
 msgid "Choose your amount"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:767
-#: src/Frontend/CheckoutRenderer.php:989
+#: src/Frontend/CheckoutRenderer.php:768
+#: src/Frontend/CheckoutRenderer.php:990
 msgid "Phone Number"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:773
-#: src/Frontend/CheckoutRenderer.php:995
+#: src/Frontend/CheckoutRenderer.php:774
+#: src/Frontend/CheckoutRenderer.php:996
 msgid "Company Name"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:816
+#: src/Frontend/CheckoutRenderer.php:817
 msgid "Enter your email to continue."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:833
+#: src/Frontend/CheckoutRenderer.php:834
 #: assets/frontend/js/paywall.js:419
-#: assets/frontend/js/paywall.js:1184
+#: assets/frontend/js/paywall.js:1064
 msgid "Forgot your password? Email me a sign-in link"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:838
-#: assets/frontend/js/paywall.js:2080
+#: src/Frontend/CheckoutRenderer.php:839
+#: assets/frontend/js/paywall.js:1954
 msgid "We will check whether this email already has an account."
 msgstr ""
 
 #. translators: %s: billing interval.
-#: src/Frontend/CheckoutRenderer.php:898
+#: src/Frontend/CheckoutRenderer.php:899
 msgid "One time"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:902
-#: src/Frontend/CheckoutRenderer.php:1070
+#: src/Frontend/CheckoutRenderer.php:903
+#: src/Frontend/CheckoutRenderer.php:1071
 msgid "Due today"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:906
-#: src/Frontend/CheckoutRenderer.php:1148
+#: src/Frontend/CheckoutRenderer.php:907
+#: src/Frontend/CheckoutRenderer.php:1149
 msgid "Billing starts"
 msgstr ""
 
 #. translators: 1: trial period count, 2: trial period unit.
-#: src/Frontend/CheckoutRenderer.php:907
-#: src/Frontend/CheckoutRenderer.php:1149
+#: src/Frontend/CheckoutRenderer.php:908
+#: src/Frontend/CheckoutRenderer.php:1150
 #, php-format
 msgid "In %1$d %2$s"
 msgstr ""
 
 #. translators: 1: trial amount, 2: subscription price, 3: billing interval, 4: trial period count, 5: trial period unit.
-#: src/Frontend/CheckoutRenderer.php:914
-#: src/Frontend/CheckoutRenderer.php:1077
+#: src/Frontend/CheckoutRenderer.php:915
+#: src/Frontend/CheckoutRenderer.php:1078
 #, php-format
 msgid "You'll be charged %1$s today as an introductory fee. Your recurring subscription of %2$s/%3$s begins in %4$d %5$s."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1009
+#: src/Frontend/CheckoutRenderer.php:1010
 msgid "— Select —"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1034
+#: src/Frontend/CheckoutRenderer.php:1035
 msgid "No extra billing details are required for this plan."
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1110
+#: src/Frontend/CheckoutRenderer.php:1111
 msgid "I agree to the terms above"
 msgstr ""
 
 #. translators: 1: trial amount, 2: level name, 3: trial period count, 4: trial period unit, 5: subscription price and interval.
-#: src/Frontend/CheckoutRenderer.php:1155
+#: src/Frontend/CheckoutRenderer.php:1156
 #, php-format
 msgid "You'll be charged %1$s today. Your %2$s subscription begins in %3$d %4$s at %5$s."
 msgstr ""
 
 #. translators: %s: access interval.
-#: src/Frontend/CheckoutRenderer.php:1220
+#: src/Frontend/CheckoutRenderer.php:1221
 #, php-format
 msgid "Access for 1 %s"
 msgstr ""
 
 #. translators: 1: interval count, 2: interval unit.
-#: src/Frontend/CheckoutRenderer.php:1221
+#: src/Frontend/CheckoutRenderer.php:1222
 #, php-format
 msgid "Access for %1$d %2$s"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1290
-#: src/Frontend/CheckoutRenderer.php:1350
+#: src/Frontend/CheckoutRenderer.php:1291
+#: src/Frontend/CheckoutRenderer.php:1351
 msgid "Street address"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1294
-#: src/Frontend/CheckoutRenderer.php:1354
+#: src/Frontend/CheckoutRenderer.php:1295
+#: src/Frontend/CheckoutRenderer.php:1355
 msgid "Apt, suite, unit (optional)"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1304
-#: src/Frontend/CheckoutRenderer.php:1364
+#: src/Frontend/CheckoutRenderer.php:1305
+#: src/Frontend/CheckoutRenderer.php:1365
 msgid "— Select country —"
 msgstr ""
 
-#: src/Frontend/CheckoutRenderer.php:1313
-#: src/Frontend/CheckoutRenderer.php:1373
-#: src/Frontend/GiftShortcodes.php:534
+#: src/Frontend/CheckoutRenderer.php:1314
+#: src/Frontend/CheckoutRenderer.php:1374
+#: src/Frontend/GiftShortcodes.php:540
 msgid "— Select state —"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:154
+#: src/Frontend/GiftShortcodes.php:159
 msgid "No giftable subscription levels are available yet."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:195
-#: src/Frontend/GiftShortcodes.php:221
+#: src/Frontend/GiftShortcodes.php:200
+#: src/Frontend/GiftShortcodes.php:226
 msgid "Gift subscription"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:227
+#: src/Frontend/GiftShortcodes.php:232
 msgid "Gift order summary"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:248
+#: src/Frontend/GiftShortcodes.php:253
 msgid "Subscription level"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:250
-#: src/Frontend/GiftShortcodes.php:349
-#: src/Frontend/GiftShortcodes.php:360
+#: src/Frontend/GiftShortcodes.php:255
+#: src/Frontend/GiftShortcodes.php:354
+#: src/Frontend/GiftShortcodes.php:365
 #: assets/frontend/js/gifts.js:144
 #: assets/frontend/js/gifts.js:153
 msgid "Select a gift"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:298
+#: src/Frontend/GiftShortcodes.php:303
 msgid "Buyer email"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:306
+#: src/Frontend/GiftShortcodes.php:311
 msgid "Delivery date"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:317
+#: src/Frontend/GiftShortcodes.php:322
 msgid "Discount"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:348
+#: src/Frontend/GiftShortcodes.php:353
 msgid "Gift order"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:356
+#: src/Frontend/GiftShortcodes.php:361
 #: assets/frontend/js/gifts.js:94
 #: assets/frontend/js/gifts.js:96
 msgid "Today"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:363
+#: src/Frontend/GiftShortcodes.php:368
 msgid "Included"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:365
+#: src/Frontend/GiftShortcodes.php:370
 msgid "Gift delivery by email."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:366
+#: src/Frontend/GiftShortcodes.php:371
 msgid "Recipient redeems into their own account."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:369
+#: src/Frontend/GiftShortcodes.php:374
 #: assets/frontend/js/gifts.js:182
-#: assets/frontend/js/gifts.js:421
+#: assets/frontend/js/gifts.js:436
 msgid "Ready when your gift details are complete."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:381
+#: src/Frontend/GiftShortcodes.php:387
 msgid "Pay now"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:427
+#: src/Frontend/GiftShortcodes.php:433
 msgid "Redemption code"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:430
+#: src/Frontend/GiftShortcodes.php:436
 msgid "Redeem gift"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:433
+#: src/Frontend/GiftShortcodes.php:439
 #: src/Subscriptions/Gifts.php:526
 msgid "This gift has already been redeemed."
 msgstr ""
 
 #. translators: %s: sender name.
-#: src/Frontend/GiftShortcodes.php:437
+#: src/Frontend/GiftShortcodes.php:443
 #, php-format
 msgid "%s sent you a subscription"
 msgstr ""
 
 #. translators: %s: subscription level name.
-#: src/Frontend/GiftShortcodes.php:438
+#: src/Frontend/GiftShortcodes.php:444
 #, php-format
 msgid "Gift: %s"
 msgstr ""
 
 #. translators: %s: sender name.
-#: src/Frontend/GiftShortcodes.php:441
+#: src/Frontend/GiftShortcodes.php:447
 #, php-format
 msgid "Message from %s"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:451
+#: src/Frontend/GiftShortcodes.php:457
 msgid "An account already exists for this email address. Sign in to redeem your gift."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:452
+#: src/Frontend/GiftShortcodes.php:458
 msgid "Sign in to redeem"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:462
+#: src/Frontend/GiftShortcodes.php:468
 msgid "Redeem this gift into your signed-in account. Note: your current subscription will be cancelled immediately and replaced with this gift."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:464
+#: src/Frontend/GiftShortcodes.php:470
 msgid "Redeem this gift into your signed-in account."
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:474
+#: src/Frontend/GiftShortcodes.php:480
 msgid "Confirm password"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:478
+#: src/Frontend/GiftShortcodes.php:484
 msgid "Activate gift"
 msgstr ""
 
-#: src/Frontend/GiftShortcodes.php:529
+#: src/Frontend/GiftShortcodes.php:535
 msgid "Apartment, suite, etc. (optional)"
 msgstr ""
 
 #. translators: 1: interval count, 2: interval unit.
-#: src/Frontend/GiftShortcodes.php:587
+#: src/Frontend/GiftShortcodes.php:593
 #, php-format
 msgid "%1$d %2$s access"
 msgid_plural "%1$d %2$s access"
@@ -11386,7 +11386,7 @@ msgid "Please upload a JPG, PNG, GIF or WebP image."
 msgstr ""
 
 #: src/Frontend/ProfilePhoto.php:134
-#: assets/frontend/js/paywall.js:3051
+#: assets/frontend/js/paywall.js:2910
 msgid "The image could not be uploaded."
 msgstr ""
 
@@ -11399,7 +11399,7 @@ msgid "The image could not be saved."
 msgstr ""
 
 #: src/Frontend/ProfilePhoto.php:261
-#: assets/frontend/js/paywall.js:3026
+#: assets/frontend/js/paywall.js:2885
 msgid "Please choose an image under 2 MB."
 msgstr ""
 
@@ -11441,14 +11441,14 @@ msgstr ""
 
 #: src/Frontend/StaffShareUi.php:199
 #: assets/frontend/js/article-gifts.js:97
-#: assets/frontend/js/paywall.js:511
-#: assets/frontend/js/paywall.js:543
-#: assets/frontend/js/paywall.js:749
-#: assets/frontend/js/paywall.js:816
-#: assets/frontend/js/paywall.js:1300
-#: assets/frontend/js/paywall.js:2975
-#: assets/frontend/js/paywall.js:3055
-#: assets/frontend/js/paywall.js:3076
+#: assets/frontend/js/core/email-code.js:80
+#: assets/frontend/js/core/email-code.js:112
+#: assets/frontend/js/paywall.js:629
+#: assets/frontend/js/paywall.js:696
+#: assets/frontend/js/paywall.js:1180
+#: assets/frontend/js/paywall.js:2834
+#: assets/frontend/js/paywall.js:2914
+#: assets/frontend/js/paywall.js:2935
 msgid "Network error. Please try again."
 msgstr ""
 
@@ -11496,8 +11496,8 @@ msgstr ""
 msgid "Free link"
 msgstr ""
 
-#: src/Frontend/SubscribeShortcode.php:83
-#: src/Frontend/SubscribeShortcode.php:124
+#: src/Frontend/SubscribeShortcode.php:84
+#: src/Frontend/SubscribeShortcode.php:125
 msgid "Current plan"
 msgstr ""
 
@@ -11534,13 +11534,12 @@ msgid "The payment has no charge to refund."
 msgstr ""
 
 #: src/Gateways/Stripe/StripeGateway.php:1202
-#: src/Rest/Routes/PaymentElementIntentController.php:60
 #: src/Subscriptions/GiftCheckoutService.php:98
 #: src/Subscriptions/SubscriberAdminService.php:815
 #: src/Subscriptions/SubscriptionCheckoutService.php:384
 #: assets/frontend/js/gifts.js:282
-#: assets/frontend/js/gifts.js:370
-#: assets/frontend/js/paywall.js:1850
+#: assets/frontend/js/gifts.js:373
+#: assets/frontend/js/paywall.js:1729
 msgid "Stripe is not configured."
 msgstr ""
 
@@ -11737,7 +11736,7 @@ msgstr ""
 
 #: src/Integrations/NewsletterGlue/NewsletterPreferencesCard.php:62
 #: assets/frontend/js/paywall.js:400
-#: assets/frontend/js/paywall.js:2896
+#: assets/frontend/js/paywall.js:2755
 msgid "Saving…"
 msgstr ""
 
@@ -12732,13 +12731,13 @@ msgid "no answer"
 msgstr ""
 
 #. translators: 1: site name, 2: new plan name
-#: src/Plugin.php:570
+#: src/Plugin.php:572
 #, php-format
 msgid "[%1$s] Your subscription has been updated"
 msgstr ""
 
 #. translators: 1: first name, 2: site name, 3: plan name
-#: src/Plugin.php:573
+#: src/Plugin.php:575
 #, php-format
 msgid ""
 "Hi %1$s,\n"
@@ -12752,21 +12751,21 @@ msgid ""
 "%2$s"
 msgstr ""
 
-#: src/Plugin.php:579
+#: src/Plugin.php:581
 msgid "new plan"
 msgstr ""
 
 #. translators: 1: Privacy Policy URL, 2: Terms of Service URL
-#: src/Registration/Captcha.php:141
+#: src/Registration/Captcha.php:149
 #, php-format
 msgid "This site is protected by reCAPTCHA and the Google <a href=\"%1$s\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy Policy</a> and <a href=\"%2$s\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Service</a> apply."
 msgstr ""
 
-#: src/Registration/Captcha.php:198
+#: src/Registration/Captcha.php:206
 msgid "We couldn’t run our security check. If you use an ad or privacy blocker, allow this site and try again."
 msgstr ""
 
-#: src/Registration/Captcha.php:200
+#: src/Registration/Captcha.php:208
 msgid "We couldn’t confirm this request came from a person. Please try again, or contact us if it keeps happening."
 msgstr ""
 
@@ -12912,21 +12911,13 @@ msgstr ""
 msgid "Newsletter preferences are not available."
 msgstr ""
 
-#: src/Rest/Routes/PaymentElementIntentController.php:69
-#: src/Rest/Routes/PublicAuthController.php:910
-#: src/Rest/Routes/PublicAuthController.php:1090
-#: src/Subscriptions/LevelService.php:352
-#: src/Subscriptions/LevelService.php:464
-msgid "Level not found."
-msgstr ""
-
 #: src/Rest/Routes/PublicAuthController.php:412
 msgid "Please enter a password."
 msgstr ""
 
 #: src/Rest/Routes/PublicAuthController.php:422
-#: assets/frontend/js/paywall.js:663
-#: assets/frontend/js/paywall.js:1297
+#: assets/frontend/js/paywall.js:543
+#: assets/frontend/js/paywall.js:1177
 msgid "Invalid email or password."
 msgstr ""
 
@@ -12941,7 +12932,7 @@ msgstr ""
 #. translators: %s: email address the link was sent to.
 #: src/Rest/Routes/PublicAuthController.php:564
 #: src/Subscriptions/SubscriptionCheckoutService.php:697
-#: assets/frontend/js/paywall.js:1328
+#: assets/frontend/js/paywall.js:1208
 #, php-format,js-format
 msgid "Check your inbox. We sent a sign-in link to %s."
 msgstr ""
@@ -13003,6 +12994,13 @@ msgstr ""
 #: src/Rest/Routes/PublicAuthController.php:899
 #: src/Rest/Routes/PublicAuthController.php:1080
 msgid "No subscription found."
+msgstr ""
+
+#: src/Rest/Routes/PublicAuthController.php:910
+#: src/Rest/Routes/PublicAuthController.php:1090
+#: src/Subscriptions/LevelService.php:352
+#: src/Subscriptions/LevelService.php:464
+msgid "Level not found."
 msgstr ""
 
 #: src/Rest/Routes/PublicAuthController.php:1121
@@ -13493,7 +13491,7 @@ msgstr ""
 
 #: src/Subscriptions/GiftCheckoutService.php:262
 #: src/Subscriptions/SubscriptionCheckoutService.php:1287
-#: assets/frontend/js/gifts.js:402
+#: assets/frontend/js/gifts.js:417
 msgid "Payment did not complete."
 msgstr ""
 
@@ -14191,7 +14189,7 @@ msgid "Your subscription account has been created"
 msgstr ""
 
 #: src/Subscriptions/SubscriptionCheckoutService.php:182
-#: assets/frontend/js/paywall.js:1130
+#: assets/frontend/js/paywall.js:1010
 msgid "Could not start checkout."
 msgstr ""
 
@@ -14717,6 +14715,55 @@ msgstr ""
 msgid "Request failed."
 msgstr ""
 
+#: assets/frontend/js/core/email-code.js:48
+#: assets/frontend/js/core/email-code.js:79
+msgid "We couldn’t send you a code. Please try again."
+msgstr ""
+
+#. translators: %s: email address
+#: assets/frontend/js/core/email-code.js:56
+#, js-format
+msgid "We couldn’t confirm this automatically, so we’ve emailed a 6-digit code to %s."
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:58
+msgid "One more quick step"
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:60
+#: assets/frontend/js/paywall.js:2394
+#: assets/frontend/js/paywall.js:2549
+msgid "Enter your code"
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:63
+#: assets/frontend/js/paywall.js:621
+#: assets/frontend/js/paywall.js:713
+#: assets/frontend/js/paywall.js:717
+msgid "Resend code"
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:79
+msgid "We’ve sent a new code."
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:92
+#: assets/frontend/js/paywall.js:640
+#: assets/frontend/js/paywall.js:2408
+msgid "Please enter the 6-digit code."
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:101
+#: assets/frontend/js/paywall.js:653
+#: assets/frontend/js/paywall.js:2416
+#: assets/frontend/js/paywall.js:2627
+msgid "Incorrect code."
+msgstr ""
+
+#: assets/frontend/js/core/email-code.js:108
+msgid "Email confirmed."
+msgstr ""
+
 #: assets/frontend/js/gifts.js:44
 msgid "Gift subscription purchased. The recipient email has been sent."
 msgstr ""
@@ -14768,37 +14815,44 @@ msgid "Gift purchased."
 msgstr ""
 
 #: assets/frontend/js/gifts.js:361
-#: assets/frontend/js/paywall.js:2150
-#: assets/frontend/js/paywall.js:2178
+#: assets/frontend/js/paywall.js:2024
+#: assets/frontend/js/paywall.js:2052
 msgid "Please enter your card details."
 msgstr ""
 
-#: assets/frontend/js/gifts.js:365
+#: assets/frontend/js/gifts.js:364
+#: assets/frontend/js/paywall.js:448
+msgid "Please tick the security check box first."
+msgstr ""
+
+#: assets/frontend/js/gifts.js:368
 msgid "Processing payment."
 msgstr ""
 
-#: assets/frontend/js/gifts.js:366
+#: assets/frontend/js/gifts.js:369
 msgid "Processing payment..."
 msgstr ""
 
-#: assets/frontend/js/gifts.js:386
-#: assets/frontend/js/paywall.js:2363
+#: assets/frontend/js/gifts.js:389
+#: assets/frontend/js/paywall.js:2203
+#: assets/frontend/js/paywall.js:2222
 msgid "Card was declined."
 msgstr ""
 
-#: assets/frontend/js/gifts.js:406
-#: assets/frontend/js/paywall.js:2294
-#: assets/frontend/js/paywall.js:2334
+#: assets/frontend/js/gifts.js:405
+#: assets/frontend/js/gifts.js:421
+#: assets/frontend/js/paywall.js:2168
+#: assets/frontend/js/paywall.js:2194
 msgid "Payment failed."
 msgstr ""
 
 #. translators: %s: Stripe payment status, such as processing
-#: assets/frontend/js/gifts.js:411
+#: assets/frontend/js/gifts.js:426
 #, js-format
 msgid "Payment status: %s."
 msgstr ""
 
-#: assets/frontend/js/gifts.js:439
+#: assets/frontend/js/gifts.js:454
 msgid "Gift activated. Redirecting..."
 msgstr ""
 
@@ -14811,27 +14865,27 @@ msgid "Success."
 msgstr ""
 
 #: assets/frontend/js/paywall.js:391
-#: assets/frontend/js/paywall.js:670
-#: assets/frontend/js/paywall.js:1136
-#: assets/frontend/js/paywall.js:1555
-#: assets/frontend/js/paywall.js:1712
-#: assets/frontend/js/paywall.js:2126
-#: assets/frontend/js/paywall.js:2372
-#: assets/frontend/js/paywall.js:2542
-#: assets/frontend/js/paywall.js:2579
-#: assets/frontend/js/paywall.js:2731
-#: assets/frontend/js/paywall.js:2788
+#: assets/frontend/js/paywall.js:550
+#: assets/frontend/js/paywall.js:1016
+#: assets/frontend/js/paywall.js:1435
+#: assets/frontend/js/paywall.js:1592
+#: assets/frontend/js/paywall.js:2000
+#: assets/frontend/js/paywall.js:2231
+#: assets/frontend/js/paywall.js:2401
+#: assets/frontend/js/paywall.js:2438
+#: assets/frontend/js/paywall.js:2590
+#: assets/frontend/js/paywall.js:2647
 msgid "Network error."
 msgstr ""
 
 #: assets/frontend/js/paywall.js:398
-#: assets/frontend/js/paywall.js:657
+#: assets/frontend/js/paywall.js:537
 msgid "Signing in…"
 msgstr ""
 
 #: assets/frontend/js/paywall.js:399
-#: assets/frontend/js/paywall.js:632
-#: assets/frontend/js/paywall.js:829
+#: assets/frontend/js/paywall.js:512
+#: assets/frontend/js/paywall.js:709
 msgid "Sending…"
 msgstr ""
 
@@ -14840,439 +14894,381 @@ msgid "An account with that email already exists. Sign in to continue:"
 msgstr ""
 
 #: assets/frontend/js/paywall.js:422
-#: assets/frontend/js/paywall.js:1185
+#: assets/frontend/js/paywall.js:1065
 msgid "Use a different email"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:448
-msgid "Please tick the security check box first."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:479
-#: assets/frontend/js/paywall.js:510
-msgid "We couldn’t send you a code. Please try again."
-msgstr ""
-
-#. translators: %s: email address
-#: assets/frontend/js/paywall.js:487
-#, js-format
-msgid "We couldn’t confirm this automatically, so we’ve emailed a 6-digit code to %s."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:489
-msgid "One more quick step"
-msgstr ""
-
-#: assets/frontend/js/paywall.js:491
-#: assets/frontend/js/paywall.js:2535
-#: assets/frontend/js/paywall.js:2690
-msgid "Enter your code"
-msgstr ""
-
-#: assets/frontend/js/paywall.js:494
-#: assets/frontend/js/paywall.js:741
-#: assets/frontend/js/paywall.js:833
-#: assets/frontend/js/paywall.js:837
-msgid "Resend code"
-msgstr ""
-
-#: assets/frontend/js/paywall.js:510
-msgid "We’ve sent a new code."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:523
-#: assets/frontend/js/paywall.js:760
-#: assets/frontend/js/paywall.js:2549
-msgid "Please enter the 6-digit code."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:532
-#: assets/frontend/js/paywall.js:773
-#: assets/frontend/js/paywall.js:2557
-#: assets/frontend/js/paywall.js:2768
-msgid "Incorrect code."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:539
-msgid "Email confirmed."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:635
+#: assets/frontend/js/paywall.js:515
 msgid "Could not send the link. Try again"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:644
+#: assets/frontend/js/paywall.js:524
 msgid "Check your email for a link to sign in. The link expires in 30 minutes."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:687
+#: assets/frontend/js/paywall.js:567
 msgid "Please enter your email."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:695
+#: assets/frontend/js/paywall.js:575
 msgid "Checking…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:707
+#: assets/frontend/js/paywall.js:587
 msgid "Sending code…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:711
-#: assets/frontend/js/paywall.js:765
+#: assets/frontend/js/paywall.js:591
+#: assets/frontend/js/paywall.js:645
 msgid "Verify & create account"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:711
-#: assets/frontend/js/paywall.js:765
+#: assets/frontend/js/paywall.js:591
+#: assets/frontend/js/paywall.js:645
 msgid "Verify & continue"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:715
+#: assets/frontend/js/paywall.js:595
 msgid "Could not send code."
 msgstr ""
 
 #. translators: %s: email address
-#: assets/frontend/js/paywall.js:728
+#: assets/frontend/js/paywall.js:608
 #, js-format
 msgid "We sent a 6-digit code to %s. Enter it below to verify your email."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:733
+#: assets/frontend/js/paywall.js:613
 msgid "Verification code"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:766
+#: assets/frontend/js/paywall.js:646
 msgid "Verifying…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:777
+#: assets/frontend/js/paywall.js:657
 msgid "Creating account…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:777
+#: assets/frontend/js/paywall.js:657
 msgid "Continuing…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:788
+#: assets/frontend/js/paywall.js:668
 msgid "Registration failed."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:832
+#: assets/frontend/js/paywall.js:712
 msgid "Code resent!"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:832
-#: assets/frontend/js/paywall.js:836
+#: assets/frontend/js/paywall.js:712
+#: assets/frontend/js/paywall.js:716
 msgid "Could not resend. Try again."
 msgstr ""
 
 #. translators: %s: surcharge amount
-#: assets/frontend/js/paywall.js:866
+#: assets/frontend/js/paywall.js:746
 #, js-format
 msgid "A shipping surcharge of %s per billing period has been added for your area."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1095
-#: assets/frontend/js/paywall.js:2183
+#: assets/frontend/js/paywall.js:975
+#: assets/frontend/js/paywall.js:2057
 msgid "Please agree to the terms above before continuing."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1110
-#: assets/frontend/js/paywall.js:1117
+#: assets/frontend/js/paywall.js:990
+#: assets/frontend/js/paywall.js:997
 msgid "Redirecting to Stripe…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1162
+#: assets/frontend/js/paywall.js:1042
 msgid "You already have an account with this email. Enter your password to sign in."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1196
-#: assets/frontend/js/paywall.js:2026
+#: assets/frontend/js/paywall.js:1076
+#: assets/frontend/js/paywall.js:1900
 msgid "Sending your sign-in link..."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1202
-#: assets/frontend/js/paywall.js:2034
+#: assets/frontend/js/paywall.js:1082
+#: assets/frontend/js/paywall.js:1908
 msgid "Could not send the sign-in link. Please try again."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1281
-#: assets/frontend/js/paywall.js:2064
+#: assets/frontend/js/paywall.js:1161
+#: assets/frontend/js/paywall.js:1938
 msgid "Enter your password to sign in."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1287
-#: assets/frontend/js/paywall.js:2107
+#: assets/frontend/js/paywall.js:1167
+#: assets/frontend/js/paywall.js:1981
 msgid "Signing in..."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1465
-#: assets/frontend/js/paywall.js:1722
+#: assets/frontend/js/paywall.js:1345
+#: assets/frontend/js/paywall.js:1602
 msgid "Could not preview the plan change. Please reload and try again."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1476
+#: assets/frontend/js/paywall.js:1356
 msgid "Your current trial will be cancelled and a new subscription will start today."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1477
+#: assets/frontend/js/paywall.js:1357
 msgid "Your current subscription will be cancelled and a new subscription will start today."
 msgstr ""
 
 #. translators: %s: plan name
-#: assets/frontend/js/paywall.js:1479
-#: assets/frontend/js/paywall.js:1533
-#: assets/frontend/js/paywall.js:1588
+#: assets/frontend/js/paywall.js:1359
+#: assets/frontend/js/paywall.js:1413
+#: assets/frontend/js/paywall.js:1468
 #, js-format
 msgid "Switching to %s"
 msgstr ""
 
 #. translators: %s: credit amount
-#: assets/frontend/js/paywall.js:1523
+#: assets/frontend/js/paywall.js:1403
 #, js-format
 msgid "%s credit applied"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1534
+#: assets/frontend/js/paywall.js:1414
 msgid "Your recurring subscription will be cancelled and you'll complete a one-time purchase instead."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1539
+#: assets/frontend/js/paywall.js:1419
 msgid "Cancel subscription & continue"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1543
+#: assets/frontend/js/paywall.js:1423
 msgid "Cancelling subscription…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1549
+#: assets/frontend/js/paywall.js:1429
 msgid "Could not cancel your subscription."
 msgstr ""
 
 #. translators: %s: plan name
-#: assets/frontend/js/paywall.js:1566
+#: assets/frontend/js/paywall.js:1446
 #, js-format
 msgid "Updating your %s subscription"
 msgstr ""
 
 #. translators: %s: amount charged today
-#: assets/frontend/js/paywall.js:1573
+#: assets/frontend/js/paywall.js:1453
 #, js-format
 msgid "A prorated shipping surcharge of %s will be charged today."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1577
+#: assets/frontend/js/paywall.js:1457
 msgid "No charge today — any changes (such as a coupon) will apply on your next renewal."
 msgstr ""
 
 #. translators: %s: credit amount
-#: assets/frontend/js/paywall.js:1595
+#: assets/frontend/js/paywall.js:1475
 #, js-format
 msgid "No charge today — you'll receive a %s credit applied to your next invoice."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1601
+#: assets/frontend/js/paywall.js:1481
 msgid "No charge today — your account credit covers the cost of switching plans."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1606
+#: assets/frontend/js/paywall.js:1486
 msgid "No charge today."
 msgstr ""
 
 #. translators: 1: amount charged now, 2: account credit used
-#: assets/frontend/js/paywall.js:1617
+#: assets/frontend/js/paywall.js:1497
 #, js-format
 msgid "You'll be charged %1$s now (prorated for the remainder of your billing period, including %2$s account credit)."
 msgstr ""
 
 #. translators: %s: amount charged now
-#: assets/frontend/js/paywall.js:1620
+#: assets/frontend/js/paywall.js:1500
 #, js-format
 msgid "You'll be charged %s now (prorated for the remainder of your billing period)."
 msgstr ""
 
 #. translators: %s: tax amount
-#: assets/frontend/js/paywall.js:1656
+#: assets/frontend/js/paywall.js:1536
 #, js-format
 msgid "Includes %s in estimated sales tax."
 msgstr ""
 
 #. translators: %s: plan name
-#: assets/frontend/js/paywall.js:1683
+#: assets/frontend/js/paywall.js:1563
 #, js-format
 msgid "Confirm switch to %s"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1689
+#: assets/frontend/js/paywall.js:1569
 msgid "Switching plan…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1698
+#: assets/frontend/js/paywall.js:1578
 msgid "The quote expired."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1698
+#: assets/frontend/js/paywall.js:1578
 msgid "Refreshing the quote…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1703
+#: assets/frontend/js/paywall.js:1583
 msgid "Could not switch plans."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1706
+#: assets/frontend/js/paywall.js:1586
 msgid "Plan switched! Redirecting…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1763
+#: assets/frontend/js/paywall.js:1643
 msgid "Sales tax"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1816
-#: assets/frontend/js/paywall.js:2817
+#: assets/frontend/js/paywall.js:1696
+#: assets/frontend/js/paywall.js:2676
 msgid "Processing…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1883
-#: assets/frontend/js/paywall.js:1898
+#: assets/frontend/js/paywall.js:1772
 msgid "Could not initialise payment form."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:1966
+#: assets/frontend/js/paywall.js:1840
 msgid "Account ready."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2044
+#: assets/frontend/js/paywall.js:1918
 msgid "Checking account..."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2050
+#: assets/frontend/js/paywall.js:1924
 msgid "Could not check that email."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2064
+#: assets/frontend/js/paywall.js:1938
 msgid "Create a password to finish your account."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2069
+#: assets/frontend/js/paywall.js:1943
 msgid "Network error while checking email."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2114
+#: assets/frontend/js/paywall.js:1988
 msgid "Could not continue."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2173
+#: assets/frontend/js/paywall.js:2047
 msgid "Please complete the account step first."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2191
+#: assets/frontend/js/paywall.js:2065
 msgid "Email is required."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2279
+#: assets/frontend/js/paywall.js:2153
 msgid "Could not start subscription."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2283
-#: assets/frontend/js/paywall.js:2303
+#: assets/frontend/js/paywall.js:2157
+#: assets/frontend/js/paywall.js:2177
 msgid "Subscribed."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2343
-msgid "Could not retrieve payment method."
-msgstr ""
-
-#: assets/frontend/js/paywall.js:2485
+#: assets/frontend/js/paywall.js:2344
 msgid "You're eligible for free access"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2490
+#: assets/frontend/js/paywall.js:2349
 msgid "This email address qualifies for this plan at no cost. To check that the address is yours, we'll send it a 6-digit code."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2492
+#: assets/frontend/js/paywall.js:2351
 msgid "Send the code to this email"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2496
+#: assets/frontend/js/paywall.js:2355
 msgid "No thanks, I will pay for this plan"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2520
+#: assets/frontend/js/paywall.js:2379
 msgid "Sending a code…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2525
+#: assets/frontend/js/paywall.js:2384
 msgid "Could not send a code."
 msgstr ""
 
 #. translators: %s: email address
-#: assets/frontend/js/paywall.js:2531
+#: assets/frontend/js/paywall.js:2390
 #, js-format
 msgid "We sent a 6-digit code to %s. Enter it below and your free access starts right away."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2552
+#: assets/frontend/js/paywall.js:2411
 msgid "Confirming…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2572
-#: assets/frontend/js/paywall.js:2781
+#: assets/frontend/js/paywall.js:2431
+#: assets/frontend/js/paywall.js:2640
 msgid "Could not activate."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2575
-#: assets/frontend/js/paywall.js:2785
+#: assets/frontend/js/paywall.js:2434
+#: assets/frontend/js/paywall.js:2644
 msgid "Done. Redirecting…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2683
+#: assets/frontend/js/paywall.js:2542
 msgid "Could not send a code to that address."
 msgstr ""
 
 #. translators: %s: email address
-#: assets/frontend/js/paywall.js:2696
+#: assets/frontend/js/paywall.js:2555
 #, js-format
 msgid "We sent a 6-digit code to %s."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2697
+#: assets/frontend/js/paywall.js:2556
 msgid "We sent a 6-digit code to your email."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2708
+#: assets/frontend/js/paywall.js:2567
 msgid "Checking your email address…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2717
+#: assets/frontend/js/paywall.js:2576
 msgid "This plan is limited to specific organizations. Either this address is not one of them, or it already has an account — in which case please sign in."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2754
-#: assets/frontend/js/paywall.js:2761
+#: assets/frontend/js/paywall.js:2613
+#: assets/frontend/js/paywall.js:2620
 msgid "Activating…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2856
+#: assets/frontend/js/paywall.js:2715
 msgid "Copied!"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2879
+#: assets/frontend/js/paywall.js:2738
 msgid "Cancelling…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2899
+#: assets/frontend/js/paywall.js:2758
 msgid "Regenerating…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2912
+#: assets/frontend/js/paywall.js:2771
 msgid "Redirecting…"
 msgstr ""
 
-#: assets/frontend/js/paywall.js:2965
+#: assets/frontend/js/paywall.js:2824
 msgid "Failed."
 msgstr ""
 
-#: assets/frontend/js/paywall.js:3073
+#: assets/frontend/js/paywall.js:2932
 msgid "The photo could not be removed."
 msgstr ""

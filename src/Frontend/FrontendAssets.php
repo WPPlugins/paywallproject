@@ -178,6 +178,7 @@ final class FrontendAssets {
 			'ppaccess-core-coupon',
 			'ppaccess-core-captcha',
 			'ppaccess-core-stripe-card',
+			'ppaccess-core-email-code',
 		);
 		if ( 'inline' === $mode ) {
 			$deps[] = 'ppaccess-stripe';
@@ -300,17 +301,23 @@ final class FrontendAssets {
 			'ppaccess-core-coupon'      => 'assets/frontend/js/core/coupon.js',
 			'ppaccess-core-captcha'     => 'assets/frontend/js/core/captcha.js',
 			'ppaccess-core-stripe-card' => 'assets/frontend/js/core/stripe-card.js',
+			'ppaccess-core-email-code'  => 'assets/frontend/js/core/email-code.js',
+		);
+		$deps    = array(
+			'ppaccess-core-api'        => array( 'wp-i18n' ),
+			'ppaccess-core-email-code' => array( 'wp-i18n', 'ppaccess-core-api' ),
 		);
 
 		foreach ( $scripts as $handle => $asset ) {
 			wp_register_script(
 				$handle,
 				PPACCESS_PLUGIN_URL . $asset,
-				'ppaccess-core-api' === $handle ? array( 'wp-i18n' ) : array(),
+				$deps[ $handle ] ?? array(),
 				PPACCESS_VERSION,
 				true
 			);
 		}
 		ScriptTranslations::attach( 'ppaccess-core-api' );
+		ScriptTranslations::attach( 'ppaccess-core-email-code' );
 	}
 }

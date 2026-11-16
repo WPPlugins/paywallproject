@@ -257,7 +257,14 @@ final class Captcha {
 	 * @return string Sanitized email, or ''.
 	 */
 	public static function request_email( object $request ): string {
-		$email = method_exists( $request, 'get_param' ) ? sanitize_email( (string) $request->get_param( 'email' ) ) : '';
+		$email = '';
+		if ( method_exists( $request, 'get_param' ) ) {
+			// The gift checkout names its buyer purchaser_email.
+			$email = sanitize_email( (string) ( $request->get_param( 'email' ) ?? '' ) );
+			if ( '' === $email ) {
+				$email = sanitize_email( (string) ( $request->get_param( 'purchaser_email' ) ?? '' ) );
+			}
+		}
 		if ( '' === $email && is_user_logged_in() ) {
 			$email = sanitize_email( (string) wp_get_current_user()->user_email );
 		}
@@ -316,6 +323,9 @@ final class Captcha {
 			'/ppaccess/v1/public/subscribe',
 			'/ppaccess/v1/public/create-subscription-intent',
 			'/ppaccess/v1/public/free-registration/submit',
+			// Charges a card: without the CAPTCHA a bot could test stolen cards
+			// by buying gifts.
+			'/ppaccess/v1/public/gifts/checkout-intent',
 			// Says whether an email has an account; the CAPTCHA makes probing costly.
 			'/ppaccess/v1/public/free-registration/check-email',
 		);

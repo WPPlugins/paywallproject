@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.5.1
+Stable tag: 4.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,11 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.5.2 =
+* Security: Closed two ways to test stolen card numbers on your checkout without passing the CAPTCHA. The Stripe Payment Element no longer contacts Stripe until the reader submits and the CAPTCHA has passed, and gift checkout now has the same CAPTCHA (or emailed code) as regular checkout.
+* Improvement: Cards that need 3-D Secure now see one bank prompt at checkout instead of two.
+* Improvement: Minilytics lists free and paid paywall views as separate goals, `paywall_shown_free` and `paywall_shown_paid`, so each shows up in the Goals report.
 
 = 4.5.1 =
 * Improvement: Minilytics records whether each paywall view was the free or the paid wall, so you can compare free sign-ups and paid clicks against views of each.

@@ -72,15 +72,18 @@ final class Tracker {
 
 		// The script runs queued calls once it loads, so these can come first.
 		$inline = 'window.minilytics=window.minilytics||function(){(window.minilytics.q=window.minilytics.q||[]).push(arguments)};'
-			// One "paywall_shown" goal per page, so each article's paywall views can
-			// be compared with its sign-ups. The paywall is either in the page as
+			// One paywall goal per page, so each article's paywall views can be
+			// compared with its sign-ups. The paywall is either in the page as
 			// served, or put there later by the resolver, which fires the event.
-			// "wall" says which offer it was (free sign-up or paid), read from the
-			// data-ppaccess-wall attribute the paywall templates print. The
-			// resolver puts the markup in the page before it fires the event.
-			. '(function(){var s=0;function f(l){if(s)return;s=1;var p={},w=document.querySelector("[data-ppaccess-wall]");'
-			. 'if(l)p.layout=String(l);if(w)p.wall=w.getAttribute("data-ppaccess-wall");'
-			. 'window.minilytics("goal","paywall_shown",p.layout||p.wall?p:void 0)}'
+			// The goal is named for the offer: "paywall_shown_free" (free sign-up
+			// wall) or "paywall_shown_paid", read from the data-ppaccess-wall
+			// attribute the paywall templates print, because Minilytics groups
+			// goals by name only. The resolver puts the markup in the page before
+			// it fires the event. Markup without the attribute (an older cached
+			// page) still sends plain "paywall_shown".
+			. '(function(){var s=0;function f(l){if(s)return;s=1;var p={},w=document.querySelector("[data-ppaccess-wall]"),t=w?w.getAttribute("data-ppaccess-wall"):"";'
+			. 'if(l)p.layout=String(l);if(t)p.wall=t;'
+			. 'window.minilytics("goal",t==="free"||t==="paid"?"paywall_shown_"+t:"paywall_shown",p.layout||p.wall?p:void 0)}'
 			. 'document.addEventListener("ppaccess:paywall_shown",function(e){f((e.detail||{}).layout)});'
 			. 'document.addEventListener("DOMContentLoaded",function(){if(document.querySelector(".ppaccess-paywall"))f()})})();';
 		$user = wp_get_current_user();

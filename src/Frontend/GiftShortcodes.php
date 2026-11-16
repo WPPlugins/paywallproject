@@ -106,7 +106,9 @@ final class GiftShortcodes {
 				'ppaccess-core-api',
 				'ppaccess-core-money',
 				'ppaccess-core-coupon',
+				'ppaccess-core-captcha',
 				'ppaccess-core-stripe-card',
+				'ppaccess-core-email-code',
 			),
 			PPACCESS_VERSION,
 			true
@@ -116,16 +118,19 @@ final class GiftShortcodes {
 			'ppaccess-gifts',
 			'ppaccessGifts',
 			array(
-				'rest'            => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
-				'nonce'           => wp_create_nonce( 'wp_rest' ),
-				'publishable_key' => $this->publishable_key(),
+				'rest'             => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
+				'nonce'            => wp_create_nonce( 'wp_rest' ),
+				'publishable_key'  => $this->publishable_key(),
 				// Empty unless the site charges through the PaywallProject
 				// platform. Stripe.js needs it there: the payment is created on
 				// the publisher's connected account, and without naming it the
 				// browser builds one for the platform's account instead.
-				'stripe_account'  => $this->stripe->connected_account_id(),
-				'currency_format' => $this->currency_formatter->script_config(),
-				'account_url'     => $this->account_url(),
+				'stripe_account'   => $this->stripe->connected_account_id(),
+				'currency_format'  => $this->currency_formatter->script_config(),
+				'account_url'      => $this->account_url(),
+				// The gift checkout charges a card, so it carries the CAPTCHA.
+				'captcha_provider' => (string) $this->settings->get( 'captcha_provider', 'none' ),
+				'captcha_site_key' => (string) $this->settings->get( 'captcha_site_key', '' ),
 			)
 		);
 	}
@@ -378,6 +383,7 @@ final class GiftShortcodes {
 	 */
 	private function render_gift_submit_button(): void {
 		?>
+		<?php do_action( 'ppaccess_captcha_fields', 'gift' ); ?>
 		<button class="ppaccess-button ppaccess-subscribe-button" type="submit" data-ppaccess-gift-submit><?php esc_html_e( 'Pay now', 'paywallproject' ); ?></button>
 		<?php
 	}
@@ -617,18 +623,25 @@ final class GiftShortcodes {
 			'ppaccess-core-api'         => 'assets/frontend/js/core/api.js',
 			'ppaccess-core-money'       => 'assets/frontend/js/core/money.js',
 			'ppaccess-core-coupon'      => 'assets/frontend/js/core/coupon.js',
+			'ppaccess-core-captcha'     => 'assets/frontend/js/core/captcha.js',
 			'ppaccess-core-stripe-card' => 'assets/frontend/js/core/stripe-card.js',
+			'ppaccess-core-email-code'  => 'assets/frontend/js/core/email-code.js',
+		);
+		$deps    = array(
+			'ppaccess-core-api'        => array( 'wp-i18n' ),
+			'ppaccess-core-email-code' => array( 'wp-i18n', 'ppaccess-core-api' ),
 		);
 
 		foreach ( $scripts as $handle => $asset ) {
 			wp_register_script(
 				$handle,
 				PPACCESS_PLUGIN_URL . $asset,
-				'ppaccess-core-api' === $handle ? array( 'wp-i18n' ) : array(),
+				$deps[ $handle ] ?? array(),
 				PPACCESS_VERSION,
 				true
 			);
 		}
 		ScriptTranslations::attach( 'ppaccess-core-api' );
+		ScriptTranslations::attach( 'ppaccess-core-email-code' );
 	}
 }

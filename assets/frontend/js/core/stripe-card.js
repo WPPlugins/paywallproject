@@ -48,12 +48,21 @@
 		}
 	};
 
-	// Modern Payment Element — supports cards, Apple Pay, Google Pay, Link, etc.
+	// Modern Payment Element, cards only (see create-subscription-intent).
 	// Mounting is handled by the caller after the container is visible in the DOM.
+	//
+	// Deferred mode: no SetupIntent exists until the reader submits. The
+	// browser turns the card into a PaymentMethod (Stripe does not ask the bank
+	// at that point), and the server checks the CAPTCHA before it asks Stripe
+	// to check the card. Creating an intent on page load let anyone test
+	// stolen cards against Stripe without passing the CAPTCHA.
 	window.ppaccessCore.stripePaymentElement = {
-		createElements: function (stripe, clientSecret) {
+		createElements: function (stripe, currency) {
 			return stripe.elements({
-				clientSecret: clientSecret,
+				mode: 'setup',
+				currency: String(currency || 'usd').toLowerCase(),
+				paymentMethodTypes: ['card'],
+				paymentMethodCreation: 'manual',
 				appearance: {
 					theme: 'stripe',
 					variables: {

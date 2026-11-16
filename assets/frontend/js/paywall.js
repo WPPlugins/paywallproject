@@ -449,129 +449,9 @@
 	}
 
 	// ── Email-code way past a failed CAPTCHA ─────────────────────────────
-	// When a protected form fails the CAPTCHA (a low score, Google's script
-	// blocked), the server says so with data.fallback = 'email_code'. Instead
-	// of a dead end, the reader is emailed a 6-digit code, and the form is
-	// sent again with the confirmed code's token, which the server takes in
-	// place of the CAPTCHA for that email.
-	function wantsEmailCode(res) {
-		return !!(res && !res.ok && res.body && res.body.data && res.body.data.fallback === 'email_code');
-	}
-
-	function emailCodeKey(email) {
-		return String(email || '').trim().toLowerCase();
-	}
-
-	function removeEmailCodePanel(form) {
-		var panel = form.querySelector('[data-ppaccess-email-code]');
-		if (panel && panel.parentNode) { panel.parentNode.removeChild(panel); }
-	}
-
-	// Email the reader a code and show a box for it above the form's button.
-	// While the box is open, submitting the form (the button, or Enter in the
-	// box) confirms the code. Resolves with the confirmed code's token;
-	// rejects with the reason when no code can be sent (a throwaway address,
-	// too many codes).
-	// ui: { ready(): button usable, busy(): button working, say(message, isError) }
-	function askEmailCode(form, email, ui) {
-		return postJSON('/public/captcha-code', email ? { email: email } : {}, { skipToken: true }).then(function (res) {
-			if (!res.ok || !res.body || !res.body.sent) {
-				throw new Error((res.body && res.body.message) || __('We couldn’t send you a code. Please try again.', 'paywallproject'));
-			}
-			var to = res.body.email || email;
-			removeEmailCodePanel(form);
-			var panel = document.createElement('div');
-			panel.className = 'ppaccess-email-code';
-			panel.setAttribute('data-ppaccess-email-code', '');
-			/* translators: %s: email address */
-			var sentTo = __('We couldn’t confirm this automatically, so we’ve emailed a 6-digit code to %s.', 'paywallproject');
-			panel.innerHTML =
-				'<p class="ppaccess-email-code-title"><strong>' + escHtml(__('One more quick step', 'paywallproject')) + '</strong></p>' +
-				'<p class="ppaccess-email-code-text">' + sprintf(escHtml(sentTo), '<strong>' + escHtml(to) + '</strong>') + '</p>' +
-				'<label for="ppaccess-email-code-input">' + escHtml(__('Enter your code', 'paywallproject')) + '</label>' +
-				'<input id="ppaccess-email-code-input" type="text" name="ppaccess_email_code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">' +
-				'<p class="ppaccess-email-code-status" role="status" aria-live="polite"></p>' +
-				'<button type="button" class="ppaccess-link-button" data-ppaccess-email-code-resend>' + escHtml(__('Resend code', 'paywallproject')) + '</button>';
-			var button = form.querySelector('[type="submit"]');
-			if (button && button.parentNode) { button.parentNode.insertBefore(panel, button); } else { form.appendChild(panel); }
-			var input = panel.querySelector('input');
-			var status = panel.querySelector('.ppaccess-email-code-status');
-			var say = function (message, isError) {
-				status.classList.toggle('error', !!isError);
-				status.textContent = message;
-			};
-			ui.say('', false);
-			ui.ready();
-			input.focus();
-
-			panel.querySelector('[data-ppaccess-email-code-resend]').addEventListener('click', function () {
-				say('', false);
-				postJSON('/public/captcha-code', { email: to }, { skipToken: true }).then(function (again) {
-					say(again.ok ? __('We’ve sent a new code.', 'paywallproject') : ((again.body && again.body.message) || __('We couldn’t send you a code. Please try again.', 'paywallproject')), !again.ok);
-				}, function () { say(__('Network error. Please try again.', 'paywallproject'), true); });
-			});
-
-			return new Promise(function (resolve) {
-				// Capture phase on the document runs before the form's own
-				// submit handlers, which would otherwise start over.
-				var onSubmit = function (event) {
-					if (event.target !== form) { return; }
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					var code = String(input.value || '').replace(/\D/g, '');
-					if (code.length !== 6) {
-						say(__('Please enter the 6-digit code.', 'paywallproject'), true);
-						input.focus();
-						return;
-					}
-					say('', false);
-					ui.busy();
-					postJSON('/public/free-registration/verify-otp', { email: to, code: code }, { skipToken: true }).then(function (res) {
-						if (!res.ok || !res.body || !res.body.otp_token) {
-							ui.ready();
-							say((res.body && res.body.message) || __('Incorrect code.', 'paywallproject'), true);
-							input.focus();
-							return;
-						}
-						document.removeEventListener('submit', onSubmit, true);
-						// Kept for this form, so a retry (a declined card) is not asked again.
-						form.ppaccessEmailCode = { email: emailCodeKey(email), token: res.body.otp_token };
-						say(__('Email confirmed.', 'paywallproject'), false);
-						resolve(res.body.otp_token);
-					}, function () {
-						ui.ready();
-						say(__('Network error. Please try again.', 'paywallproject'), true);
-					});
-				};
-				document.addEventListener('submit', onSubmit, true);
-			});
-		});
-	}
-
-	// Post a CAPTCHA-protected form. When the server turns it away with the
-	// email-code offer, run that, then send the same body again with the
-	// confirmed code's token. Resolves with the final response either way.
+	// Lives in core/email-code.js, shared with the gift checkout.
 	function postProtected(form, path, body, ui) {
-		var email = body.email || '';
-		var held = form.ppaccessEmailCode;
-		if (held && held.email === emailCodeKey(email)) { body.otp_token = held.token; }
-		// A refused request did not use the stepped checkout's account token,
-		// but sending it cleared it here; the second try needs it again.
-		var checkoutToken = cfg.checkoutToken;
-		return postJSON(path, body).then(function (res) {
-			if (!wantsEmailCode(res)) { return res; }
-			return askEmailCode(form, email, ui).then(function (token) {
-				body.otp_token = token;
-				if (checkoutToken) { cfg.checkoutToken = checkoutToken; }
-				// The button is still working from confirming the code.
-				return postJSON(path, body).then(function (again) {
-					if (!again.ok) { removeEmailCodePanel(form); }
-					return again;
-				});
-			}, function (err) {
-				return { ok: false, status: 0, body: { message: err.message } };
-			});
-		});
+		return core.emailCode.post(cfg, form, path, body, ui);
 	}
 
 	// Ask whether an email already has an account. Resolves 'exists' or 'new',
@@ -1839,7 +1719,6 @@
 		// Declare before bindSteppedCheckout() so setStep('payment') can set
 		// paymentStepVisible = true without it being reset by a later var declaration.
 		var paymentElementSetup = null;
-		var confirmedPmId = null; // cached after a successful confirmSetup so retries don't re-confirm an already-succeeded SetupIntent
 		var paymentElementMounted = false;
 		var paymentStepVisible = false;
 
@@ -1876,27 +1755,22 @@
 			// Mark payment step as visible immediately for non-stepped layouts.
 			if (!isStepped) { paymentStepVisible = true; }
 
-			postJSON('/public/payment-element-intent', {
-				level_id: form.getAttribute('data-level-id') || ''
-			}, { skipToken: true }).then(function (res) {
-				if (!res.ok || !res.body || !res.body.client_secret) {
-					setStatus(__('Could not initialise payment form.', 'paywallproject'), true);
-					return;
-				}
-				var elements = core.stripePaymentElement.createElements(stripe, res.body.client_secret);
+			// No intent yet (deferred mode): the server makes one only after
+			// the CAPTCHA, in create-subscription-intent.
+			try {
+				var elements = core.stripePaymentElement.createElements(stripe, form.getAttribute('data-currency') || 'usd');
 				var pe = elements.create('payment');
 				paymentElementSetup = {
 					elements: elements,
 					paymentElement: pe,
 					isComplete: function () { return cardComplete; }
 				};
-
 				// Mount immediately if the payment step is already visible
 				// (non-stepped layout, or logged-in user who skipped the account step).
 				mountPaymentElement();
-			}).catch(function () {
+			} catch (e) {
 				setStatus(__('Could not initialise payment form.', 'paywallproject'), true);
-			});
+			}
 		} else {
 			// Classic card element.
 			var cardSetup = core.stripeCard.create(stripe, mountTarget, errorTarget);
@@ -2311,44 +2185,29 @@
 			var submitPromise;
 
 			if (usePaymentElement && paymentElementSetup) {
-				// Payment Element: confirm the SetupIntent client-side to save the
-				// payment method (no charge here), then hand the payment_method id to
-				// our existing create-subscription-intent endpoint which handles the
-				// actual charge / subscription creation identically to the card element.
-				// If confirmSetup already succeeded on a prior attempt (e.g. server returned
-				// an error after the card was saved), reuse the cached pmId instead of
-				// calling confirmSetup again on the already-succeeded SetupIntent.
-				var confirmPromise;
-				if (confirmedPmId) {
-					confirmPromise = Promise.resolve(confirmedPmId);
-				} else {
-					confirmPromise = stripe.confirmSetup({
+				// Payment Element: turn the card into a PaymentMethod (Stripe does
+				// not ask the bank yet), then hand its id to create-subscription-
+				// intent, which checks the CAPTCHA before any charge or card check,
+				// identically to the classic card element.
+				var pmPromise = paymentElementSetup.elements.submit().then(function (checked) {
+					if (checked.error) {
+						setStatus(checked.error.message || __('Payment failed.', 'paywallproject'), true);
+						setLoading(false);
+						return null;
+					}
+					return stripe.createPaymentMethod({
 						elements: paymentElementSetup.elements,
-						confirmParams: {
-							return_url: window.location.href,
-							payment_method_data: { billing_details: billingDetails }
-						},
-						redirect: 'if_required'
+						params: { billing_details: billingDetails }
 					}).then(function (result) {
-						if (result.error) {
-							setStatus(result.error.message || __('Payment failed.', 'paywallproject'), true);
+						if (result.error || !result.paymentMethod) {
+							setStatus((result.error && result.error.message) || __('Card was declined.', 'paywallproject'), true);
 							setLoading(false);
 							return null;
 						}
-						var intent = result.setupIntent;
-						var pmId = typeof intent.payment_method === 'string'
-							? intent.payment_method
-							: (intent.payment_method && intent.payment_method.id) || '';
-						if (!pmId) {
-							setStatus(__('Could not retrieve payment method.', 'paywallproject'), true);
-							setLoading(false);
-							return null;
-						}
-						confirmedPmId = pmId;
-						return pmId;
+						return result.paymentMethod.id;
 					});
-				}
-				submitPromise = confirmPromise.then(function (pmId) {
+				});
+				submitPromise = pmPromise.then(function (pmId) {
 					if (!pmId) { return; }
 					return submitToServer(pmId);
 				});

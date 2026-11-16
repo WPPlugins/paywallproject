@@ -360,6 +360,9 @@
         if (amountCents > 0 && !cardComplete) {
           throw new Error(__('Please enter your card details.', 'paywallproject'));
         }
+        if (!core.captcha.hasAnswer(cfg, form)) {
+          throw new Error(__('Please tick the security check box first.', 'paywallproject'));
+        }
 
         if (submit) submit.disabled = true;
         setStage(__('Processing payment.', 'paywallproject'));
@@ -389,7 +392,19 @@
           data.payment_method = paymentMethod.paymentMethod.id;
         }
 
-        const intent = await postJSON('/public/gifts/checkout-intent', data);
+        // The charge is CAPTCHA-protected; a reader the CAPTCHA turns away is
+        // emailed a code instead (core/email-code.js).
+        const body = await core.captcha.add(cfg, form, data, 'ppaccess_gift_checkout');
+        const sent = await core.emailCode.post(cfg, form, '/public/gifts/checkout-intent', body, {
+          ready: () => { if (submit) submit.disabled = false; },
+          busy: () => { if (submit) submit.disabled = true; },
+          say: (message, isError) => setMessage(root, message, isError ? 'error' : '')
+        }, 'purchaser_email');
+        core.captcha.reset(cfg, form);
+        if (!sent.ok || !sent.body) {
+          throw new Error((sent.body && sent.body.message) || __('Payment failed.', 'paywallproject'));
+        }
+        const intent = sent.body;
         giftId = intent.gift_id || 0;
         paymentIntentId = intent.payment_intent_id || '';
 
