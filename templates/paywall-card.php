@@ -47,7 +47,7 @@ if ( ! empty( $custom_colors['button_bg'] ) )    { $color_style .= '--ppaccess-b
 if ( ! empty( $custom_colors['button_text'] ) )  { $color_style .= '--ppaccess-box-button-text:' . $custom_colors['button_text'] . ';'; $has_colors = true; }
 if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-box-terms-text:' . $custom_colors['terms_text'] . ';'; $has_colors = true; }
 ?>
-<aside class="ppaccess-paywall ppaccess-paywall--<?php echo esc_attr( $variant ); ?><?php echo $is_register_variant ? ' ppaccess-paywall--slideup' : ''; ?> ppaccess-paywall--preset-<?php echo esc_attr( $preset ); ?>"<?php echo $color_style ? ' style="' . esc_attr( $color_style ) . '"' : ''; ?><?php echo $has_colors ? ' data-custom-colors' : ''; ?> data-reason="<?php echo esc_attr( $data['reason'] ); ?>" data-preset="<?php echo esc_attr( $preset ); ?>" role="region" aria-label="<?php echo esc_attr( $data['heading'] ); ?>">
+<aside class="ppaccess-paywall ppaccess-paywall--<?php echo esc_attr( $variant ); ?><?php echo $is_register_variant ? ' ppaccess-paywall--slideup' : ''; ?> ppaccess-paywall--preset-<?php echo esc_attr( $preset ); ?>"<?php echo $color_style ? ' style="' . esc_attr( $color_style ) . '"' : ''; ?><?php echo $has_colors ? ' data-custom-colors' : ''; ?> data-reason="<?php echo esc_attr( $data['reason'] ); ?>" data-preset="<?php echo esc_attr( $preset ); ?>" data-ppaccess-wall="<?php echo $is_register_variant ? 'free' : 'paid'; ?>" role="region" aria-label="<?php echo esc_attr( $data['heading'] ); ?>">
 	<div class="ppaccess-paywall-card">
 		<div class="ppaccess-paywall-icon" aria-hidden="true">
 			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
@@ -119,8 +119,8 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 							<label for="<?php echo esc_attr( $email_input_id ); ?>"><?php esc_html_e( 'Email Address', 'paywallproject' ); ?></label>
 							<input id="<?php echo esc_attr( $email_input_id ); ?>" type="email" name="email" required autocomplete="email" placeholder="<?php esc_attr_e( 'Enter your email', 'paywallproject' ); ?>">
 						</div>
-						<?php // Above the button: a reader shown Turnstile's checkbox sees it before clicking. ?>
-						<?php do_action( 'ppaccess_captcha_fields', 'quick_register' ); ?>
+						<?php // Widget above the button (a reader shown Turnstile's checkbox sees it before clicking); no reCAPTCHA notice here. ?>
+						<?php do_action( 'ppaccess_captcha_fields', 'quick_register', false ); ?>
 						<button type="submit" class="ppaccess-button ppaccess-paywall-cta"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_register' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></button>
 						<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
 					</form>

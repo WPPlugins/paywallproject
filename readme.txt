@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.5.0
+Stable tag: 4.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,11 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.5.1 =
+* Improvement: Minilytics records whether each paywall view was the free or the paid wall, so you can compare free sign-ups and paid clicks against views of each.
+* Fix: On sites using reCAPTCHA, the paywall’s sign-up form no longer shows Google’s “This site is protected by reCAPTCHA” line between the email field and the button.
+* Fix: Plugin updates no longer say “Not tested” with WordPress point releases such as 7.1.4.
+
 = 4.5.0 =
 * Feature: A level can be limited by delivery postal code — only these codes, or every code except these — so a paper can be free in its own town and paid everywhere else. Readers enter their postal code first; one the level doesn’t take is pointed to the plan you name instead, with the code carried over. Checked on free sign-up, every checkout layout, redirect checkout and plan changes. Set it under the level’s Access → Postal code eligibility.
 * Feature: Minilytics integration — send paid checkouts, renewals, gift purchases and refunds to Minilytics, credited to the article, campaign or referrer that brought the reader in, and record paywall views, plan picks, checkout clicks and sign-ups as goals. Under Settings → Minilytics. Off by default.
@@ -135,14 +140,5 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 = 4.3.0 =
 * Feature: A level can let readers continue past their article limit without upgrading — a “No thanks, continue reading” link on the upgrade prompt, for donation-funded publishers that ask for support but can’t require it. Set the link text, and how long to wait before asking again (one day by default, or every article). It also covers readers whose subscription is canceled, expired, or past due — they’re still asked to renew each time. Off by default; visitors who aren’t signed in still have to sign up.
-
-= 4.2.1 =
-* Fix: Gift and staff share links open the full story on block themes such as Twenty Twenty-Five, with no change to the container setting.
-* Fix: The Print button lines up with the story on block themes, and the printed byline keeps its “Written by” and “in”.
-* Fix: Changing an export column’s field updates its heading, and default headings and the Mailing list name stay in the site’s language after you save a template.
-* Fix: The Staff share links tab has its own title and description.
-* Fix: Spanish: the one-off export’s Status options and the MCP guide title are translated.
-* Fix: Reconcile Stripe payments shows only when Stripe is connected.
-* Fix: The checkout form leaves space between the price and its first heading.
 
 Older releases are listed in changelog.txt.

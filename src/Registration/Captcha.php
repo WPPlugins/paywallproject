@@ -33,7 +33,7 @@ final class Captcha {
 	 */
 	public function register(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
-		add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ) );
+		add_action( 'ppaccess_captcha_fields', array( $this, 'render_widget' ), 10, 2 );
 		add_filter( 'rest_pre_dispatch', array( $this, 'maybe_verify_rest' ), 10, 3 );
 	}
 
@@ -105,9 +105,13 @@ final class Captcha {
 	/**
 	 * Render the CAPTCHA widget.
 	 *
-	 * @param string $context The context for rendering (default empty).
+	 * The paywall card passes $with_legal false: it keeps the form clean, with
+	 * no reCAPTCHA notice between the email field and the button.
+	 *
+	 * @param string $context    The context for rendering (default empty).
+	 * @param bool   $with_legal Whether to print the reCAPTCHA notice here.
 	 */
-	public function render_widget( string $context = '' ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Required by WP callback signature.
+	public function render_widget( string $context = '', bool $with_legal = true ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Required by WP callback signature.
 		$key = $this->site_key();
 		if ( '' === $key ) {
 			return;
@@ -115,11 +119,15 @@ final class Captcha {
 		switch ( $this->provider() ) {
 			case 'recaptcha_v2':
 				printf( '<div class="g-recaptcha" data-sitekey="%s"></div>', esc_attr( $key ) );
-				$this->render_recaptcha_legal();
+				if ( $with_legal ) {
+					$this->render_recaptcha_legal();
+				}
 				break;
 			case 'recaptcha_v3':
 				printf( '<input type="hidden" name="captcha_token" data-recaptcha-key="%s">', esc_attr( $key ) );
-				$this->render_recaptcha_legal();
+				if ( $with_legal ) {
+					$this->render_recaptcha_legal();
+				}
 				break;
 			case 'turnstile':
 				// Shown only when Cloudflare needs the reader to do something,
