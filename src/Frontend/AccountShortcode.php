@@ -255,6 +255,16 @@ final class AccountShortcode {
 								<span class="ppaccess-sub-plan-billing-separator" aria-hidden="true">&middot;</span>
 							<?php endif; ?>
 							<span><?php echo esc_html( self::billing_cadence_label( $level ) ); ?></span>
+							<?php if ( $show_billing_portal ) : ?>
+								<span class="ppaccess-sub-plan-billing-history">
+									<span class="ppaccess-sub-plan-billing-separator" aria-hidden="true">&middot;</span>
+									<?php $this->print_billing_history_link(); ?>
+								</span>
+							<?php endif; ?>
+						</p>
+					<?php elseif ( $show_billing_portal ) : ?>
+						<p class="ppaccess-sub-plan-billing">
+							<?php $this->print_billing_history_link(); ?>
 						</p>
 					<?php endif; ?>
 					<?php if ( $is_pending_cancel ) : ?>
@@ -369,6 +379,18 @@ final class AccountShortcode {
 				echo '<button type="button" class="ppaccess-button" data-ppaccess-account-action="' . esc_attr( (string) ( $action['action'] ?? '' ) ) . '">' . esc_html( $action['label'] ) . '</button>';
 			}
 		}
+	}
+
+	/**
+	 * Print the small "Billing history" link on the plan card. It opens the
+	 * same Stripe customer portal as "Update payment method" (via the shared
+	 * account-action handler), where past invoices and receipts are listed.
+	 */
+	private function print_billing_history_link(): void {
+		echo '<a href="#" class="ppaccess-sub-billing-history-link" data-ppaccess-account-action="update-card">'
+			. esc_html__( 'Billing history', 'paywallproject' )
+			. '<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h6v6M10 2 3 9"/></svg>'
+			. '</a>';
 	}
 
 	/**

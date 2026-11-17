@@ -677,6 +677,17 @@ body.ppaccess-slideup-open {
 	color: rgba(255, 255, 255, .72);
 }
 .ppaccess-sub-plan-billing-separator { color: rgba(255, 255, 255, .38); }
+.ppaccess-sub-plan-billing-history { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ppaccess-account a.ppaccess-sub-billing-history-link {
+	display: inline-flex; align-items: center; gap: 3px;
+	color: rgba(255, 255, 255, .88);
+	text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+	text-decoration-color: rgba(255, 255, 255, .35);
+}
+.ppaccess-sub-billing-history-link svg { opacity: .7; flex: none; }
+.ppaccess-account a.ppaccess-sub-billing-history-link:hover,
+.ppaccess-account a.ppaccess-sub-billing-history-link:focus-visible { color: #fff; text-decoration-color: #fff; }
+.ppaccess-sub-billing-history-link:focus-visible { outline: 2px solid rgba(255, 255, 255, .6); outline-offset: 3px; border-radius: 2px; }
 .ppaccess-sub-card-footer {
 	display: flex; align-items: center; justify-content: space-between;
 	gap: 16px 24px; flex-wrap: wrap;
@@ -839,6 +850,8 @@ button.ppaccess-button--link:hover,
 @media (max-width: 560px) {
 	.ppaccess-account-card { padding: 20px 18px; }
 	.ppaccess-sub-plan { font-size: 23px; }
+	.ppaccess-sub-plan-billing-history { flex-basis: 100%; }
+	.ppaccess-sub-plan-billing-history .ppaccess-sub-plan-billing-separator { display: none; }
 	.ppaccess-sub-card-actions { width: 100%; }
 	.ppaccess-sub-card-actions .ppaccess-button,
 	.ppaccess-sub-card-actions a.ppaccess-button { flex: 1 1 100%; text-align: center; }
@@ -892,6 +905,14 @@ button.ppaccess-button--link:hover,
 }
 .ppaccess-form-field input:focus {
 	outline: 0; border-color: #1e2747; box-shadow: 0 0 0 3px rgba(30, 39, 71, .12);
+}
+/* Keep our fields white while typing. Themes restyle field backgrounds on
+   :focus — Blocksy's `input:is([type=email]):focus` (0,2,1) applies its
+   Customizer focus colour, which some sites set to transparent — and that
+   outranks our resting `background: #fff`. This selector is (0,3,1). */
+:is(.ppaccess-form-field, .ppaccess-form, .ppaccess-account, .ppaccess-paywall) :is(input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=submit], [type=button]), select, textarea):focus {
+	background-color: #fff;
+	color: #1f2937;
 }
 /* Render the custom-amount number field like a plain text field (no spinners). */
 .ppaccess-form-field input[type=number]::-webkit-outer-spin-button,

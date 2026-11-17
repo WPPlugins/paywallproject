@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.5.2
+Stable tag: 4.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,10 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.5.3 =
+* Improvement: The account page has a small “Billing history” link next to the plan’s price, so readers can find past receipts and invoices. It opens the Stripe customer portal, like “Update payment method”, and shows whenever that button does.
+* Fix: Checkout, sign-in, account and gift form fields stay white while you type on themes that change field colors on focus, such as Blocksy set to a transparent focus background.
 
 = 4.5.2 =
 * Security: Closed two ways to test stolen card numbers on your checkout without passing the CAPTCHA. The Stripe Payment Element no longer contacts Stripe until the reader submits and the CAPTCHA has passed, and gift checkout now has the same CAPTCHA (or emailed code) as regular checkout.

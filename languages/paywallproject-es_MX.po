@@ -957,7 +957,7 @@ msgid "No subscriber has this user_id."
 msgstr "Ningún suscriptor tiene este user_id."
 
 #: src/Abilities/SubscriptionAbilities.php:42
-#: src/Frontend/AccountShortcode.php:905
+#: src/Frontend/AccountShortcode.php:927
 msgid "Cancel subscription"
 msgstr "Cancelar suscripción"
 
@@ -1651,7 +1651,7 @@ msgstr "Apellido"
 #: src/Admin/Pages/SubscribersPage.php:162
 #: src/Admin/Pages/ToolsPage.php:393
 #: src/Export/ExportTemplates.php:98
-#: src/Frontend/AccountShortcode.php:988
+#: src/Frontend/AccountShortcode.php:1010
 #: src/Frontend/AuthShortcodes.php:34
 #: src/Frontend/CheckoutRenderer.php:334
 #: src/Frontend/CheckoutRenderer.php:498
@@ -2045,7 +2045,7 @@ msgstr "URL del artículo"
 #: src/Admin/Pages/ToolsPage.php:112
 #: src/Admin/Pages/TransactionDetailPage.php:124
 #: src/Export/ExportTemplates.php:109
-#: src/Frontend/AccountShortcode.php:989
+#: src/Frontend/AccountShortcode.php:1011
 #: src/Frontend/GroupDashboardShortcode.php:112
 msgid "Status"
 msgstr "Estado"
@@ -2407,7 +2407,7 @@ msgstr "Se aplica a varios niveles"
 #: src/Admin/ListTables/CouponsListTable.php:174
 #: src/Admin/Pages/LevelsPage.php:169
 #: src/Admin/Pages/LevelsPage.php:172
-#: src/Frontend/AccountShortcode.php:772
+#: src/Frontend/AccountShortcode.php:794
 msgid "Copy link"
 msgstr "Copiar enlace"
 
@@ -2443,7 +2443,7 @@ msgstr "Eliminar"
 #: src/Admin/Pages/LevelsPage.php:259
 #: src/Admin/Pages/SubscriberDetailPage.php:219
 #: src/Export/ExportTemplates.php:95
-#: src/Frontend/AccountShortcode.php:987
+#: src/Frontend/AccountShortcode.php:1009
 #: src/Frontend/GroupDashboardShortcode.php:110
 msgid "Name"
 msgstr "Nombre"
@@ -2510,7 +2510,7 @@ msgstr "¿Seguro que quieres eliminar este suscriptor? Esta acción no se puede 
 #: src/Admin/Pages/GiftsPage.php:246
 #: src/Admin/Pages/SubscriberDetailPage.php:123
 #: src/Admin/Pages/ToolsPage.php:746
-#: src/Frontend/AccountShortcode.php:272
+#: src/Frontend/AccountShortcode.php:282
 #: src/Frontend/StaffShareUi.php:247
 msgid "Never"
 msgstr "Nunca"
@@ -2876,7 +2876,7 @@ msgstr "compras de regalo"
 #: src/Admin/Pages/AnalyticsPage.php:179
 #: src/Admin/Pages/LevelsPage.php:816
 #: src/Admin/Pages/SubscriberDetailPage.php:643
-#: src/Frontend/AccountShortcode.php:826
+#: src/Frontend/AccountShortcode.php:848
 msgid "Gift articles"
 msgstr "Artículos de regalo"
 
@@ -4272,7 +4272,7 @@ msgstr "Reenviar correo"
 #: src/Admin/Pages/GiftsPage.php:206
 #: src/Admin/Pages/SubscribersPage.php:195
 #: src/Export/ExportTemplates.php:140
-#: src/Frontend/AccountShortcode.php:815
+#: src/Frontend/AccountShortcode.php:837
 #: src/Migration/Sources/LeakyPaywallSource.php:369
 #: src/Migration/Sources/MemberPressSource.php:224
 #: src/Migration/Sources/RestrictContentSource.php:163
@@ -4281,7 +4281,7 @@ msgid "Expired"
 msgstr "Vencida"
 
 #: src/Admin/Pages/GiftsPage.php:207
-#: src/Frontend/AccountShortcode.php:814
+#: src/Frontend/AccountShortcode.php:836
 msgid "Revoked"
 msgstr "Revocado"
 
@@ -4328,7 +4328,7 @@ msgstr "%1$s de %2$s"
 #: src/Admin/Pages/GiftsPage.php:264
 #: src/Admin/Pages/McpSettingsPanel.php:219
 #: src/Admin/Pages/McpSettingsPanel.php:320
-#: src/Frontend/AccountShortcode.php:873
+#: src/Frontend/AccountShortcode.php:895
 msgid "Revoke"
 msgstr "Revocar"
 
@@ -4533,7 +4533,7 @@ msgid "Update seats"
 msgstr "Actualizar plazas"
 
 #: src/Admin/Pages/GroupAccountsPage.php:394
-#: src/Frontend/AccountShortcode.php:983
+#: src/Frontend/AccountShortcode.php:1005
 msgid "Members"
 msgstr "Miembros"
 
@@ -4556,20 +4556,20 @@ msgstr "¿Quitar a este miembro?"
 #: src/Admin/Pages/GroupAccountsPage.php:433
 #: src/Admin/Pages/PaywallPage.php:1043
 #: src/Admin/Pages/SettingsPage.php:403
-#: src/Frontend/AccountShortcode.php:700
-#: src/Frontend/AccountShortcode.php:1007
+#: src/Frontend/AccountShortcode.php:722
+#: src/Frontend/AccountShortcode.php:1029
 #: src/Frontend/GroupDashboardShortcode.php:129
 msgid "Remove"
 msgstr "Quitar"
 
 #: src/Admin/Pages/GroupAccountsPage.php:441
-#: src/Frontend/AccountShortcode.php:1010
+#: src/Frontend/AccountShortcode.php:1032
 msgid "Resend invite"
 msgstr "Reenviar invitación"
 
 #: src/Admin/Pages/GroupAccountsPage.php:458
 #: src/Admin/Pages/GroupAccountsPage.php:483
-#: src/Frontend/AccountShortcode.php:1036
+#: src/Frontend/AccountShortcode.php:1058
 #: src/Frontend/GroupDashboardShortcode.php:160
 msgid "Add Member"
 msgstr "Añadir miembro"
@@ -4579,8 +4579,8 @@ msgstr "Añadir miembro"
 #: src/Admin/Pages/SubscriberDetailPage.php:157
 #: src/Admin/Pages/SubscribersPage.php:169
 #: src/Export/ExportTemplates.php:96
-#: src/Frontend/AccountShortcode.php:709
-#: src/Frontend/AccountShortcode.php:1025
+#: src/Frontend/AccountShortcode.php:731
+#: src/Frontend/AccountShortcode.php:1047
 #: src/Frontend/CheckoutRenderer.php:322
 #: src/Frontend/GiftShortcodes.php:474
 #: src/Frontend/GroupDashboardShortcode.php:149
@@ -4594,8 +4594,8 @@ msgstr "Nombre"
 #: src/Admin/Pages/SubscribersPage.php:173
 #: src/Admin/Pages/ToolsPage.php:959
 #: src/Export/ExportTemplates.php:97
-#: src/Frontend/AccountShortcode.php:713
-#: src/Frontend/AccountShortcode.php:1029
+#: src/Frontend/AccountShortcode.php:735
+#: src/Frontend/AccountShortcode.php:1051
 #: src/Frontend/CheckoutRenderer.php:328
 #: src/Frontend/GiftShortcodes.php:475
 #: src/Frontend/GroupDashboardShortcode.php:153
@@ -4604,9 +4604,9 @@ msgid "Last name"
 msgstr "Apellido"
 
 #: src/Admin/Pages/GroupAccountsPage.php:469
-#: src/Frontend/AccountShortcode.php:587
-#: src/Frontend/AccountShortcode.php:717
-#: src/Frontend/AccountShortcode.php:1033
+#: src/Frontend/AccountShortcode.php:609
+#: src/Frontend/AccountShortcode.php:739
+#: src/Frontend/AccountShortcode.php:1055
 #: src/Frontend/GroupDashboardShortcode.php:157
 msgid "Email address"
 msgstr "Dirección de correo electrónico"
@@ -10763,9 +10763,9 @@ msgid "Manage subscription"
 msgstr "Gestionar suscripción"
 
 #: src/Frontend/AccountShortcode.php:240
-#: src/Frontend/AccountShortcode.php:323
-#: src/Frontend/AccountShortcode.php:484
-#: src/Frontend/AccountShortcode.php:526
+#: src/Frontend/AccountShortcode.php:333
+#: src/Frontend/AccountShortcode.php:506
+#: src/Frontend/AccountShortcode.php:548
 msgid "My account"
 msgstr "Mi cuenta"
 
@@ -10777,79 +10777,79 @@ msgstr "Gestiona tu suscripción y tus datos personales."
 msgid "Your plan"
 msgstr "Tu plan"
 
-#: src/Frontend/AccountShortcode.php:261
+#: src/Frontend/AccountShortcode.php:271
 msgid "Your subscription is set to cancel at the end of the current billing period."
 msgstr "Tu suscripción se cancelará al final del periodo de facturación actual."
 
-#: src/Frontend/AccountShortcode.php:264
+#: src/Frontend/AccountShortcode.php:274
 msgid "Your last payment failed. Please update your payment method to restore access."
 msgstr "Tu último pago falló. Actualiza tu método de pago para recuperar el acceso."
 
-#: src/Frontend/AccountShortcode.php:282
+#: src/Frontend/AccountShortcode.php:292
 msgid "No active subscription"
 msgstr "No hay ninguna suscripción activa"
 
-#: src/Frontend/AccountShortcode.php:386
+#: src/Frontend/AccountShortcode.php:408
 msgid "Billed daily"
 msgstr "Facturación diaria"
 
-#: src/Frontend/AccountShortcode.php:387
+#: src/Frontend/AccountShortcode.php:409
 msgid "Billed weekly"
 msgstr "Facturación semanal"
 
-#: src/Frontend/AccountShortcode.php:388
+#: src/Frontend/AccountShortcode.php:410
 msgid "Billed annually"
 msgstr "Facturación anual"
 
-#: src/Frontend/AccountShortcode.php:389
+#: src/Frontend/AccountShortcode.php:411
 msgid "Billed monthly"
 msgstr "Facturación mensual"
 
-#: src/Frontend/AccountShortcode.php:394
+#: src/Frontend/AccountShortcode.php:416
 msgid "days"
 msgstr "días"
 
-#: src/Frontend/AccountShortcode.php:395
+#: src/Frontend/AccountShortcode.php:417
 msgid "weeks"
 msgstr "semanas"
 
-#: src/Frontend/AccountShortcode.php:396
+#: src/Frontend/AccountShortcode.php:418
 msgid "years"
 msgstr "años"
 
-#: src/Frontend/AccountShortcode.php:397
+#: src/Frontend/AccountShortcode.php:419
 msgid "months"
 msgstr "meses"
 
 #. translators: 1: billing interval count, 2: billing interval unit.
-#: src/Frontend/AccountShortcode.php:402
+#: src/Frontend/AccountShortcode.php:424
 #, php-format
 msgid "Billed every %1$d %2$s"
 msgstr "Facturación cada %1$d %2$s"
 
-#: src/Frontend/AccountShortcode.php:487
+#: src/Frontend/AccountShortcode.php:509
 msgid "You’re already signed in."
 msgstr "Ya iniciaste sesión."
 
-#: src/Frontend/AccountShortcode.php:490
+#: src/Frontend/AccountShortcode.php:512
 msgid "Go to my account"
 msgstr "Ir a mi cuenta"
 
-#: src/Frontend/AccountShortcode.php:492
-#: src/Frontend/AccountShortcode.php:900
+#: src/Frontend/AccountShortcode.php:514
+#: src/Frontend/AccountShortcode.php:922
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
-#: src/Frontend/AccountShortcode.php:527
+#: src/Frontend/AccountShortcode.php:549
 msgid "Sign in to manage your subscription and account details."
 msgstr "Inicia sesión para gestionar tu suscripción y los datos de tu cuenta."
 
-#: src/Frontend/AccountShortcode.php:531
+#: src/Frontend/AccountShortcode.php:553
 msgid "Your password has been reset. Please sign in with your new password."
 msgstr "Se restableció tu contraseña. Inicia sesión con tu nueva contraseña."
 
-#: src/Frontend/AccountShortcode.php:533
-#: src/Frontend/AccountShortcode.php:547
+#: src/Frontend/AccountShortcode.php:555
+#: src/Frontend/AccountShortcode.php:569
 #: templates/paywall-card-modal.php:52
 #: assets/frontend/js/paywall.js:415
 #: assets/frontend/js/paywall.js:542
@@ -10858,11 +10858,11 @@ msgstr "Se restableció tu contraseña. Inicia sesión con tu nueva contraseña.
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
-#: src/Frontend/AccountShortcode.php:538
+#: src/Frontend/AccountShortcode.php:560
 msgid "Email or username"
 msgstr "Correo electrónico o nombre de usuario"
 
-#: src/Frontend/AccountShortcode.php:542
+#: src/Frontend/AccountShortcode.php:564
 #: src/Frontend/CheckoutRenderer.php:340
 #: src/Frontend/CheckoutRenderer.php:502
 #: src/Frontend/CheckoutRenderer.php:831
@@ -10872,112 +10872,112 @@ msgstr "Correo electrónico o nombre de usuario"
 msgid "Password"
 msgstr "Contraseña"
 
-#: src/Frontend/AccountShortcode.php:548
+#: src/Frontend/AccountShortcode.php:570
 msgid "Forgot password?"
 msgstr "¿Olvidaste tu contraseña?"
 
-#: src/Frontend/AccountShortcode.php:578
-#: src/Frontend/AccountShortcode.php:628
+#: src/Frontend/AccountShortcode.php:600
+#: src/Frontend/AccountShortcode.php:650
 msgid "Reset password"
 msgstr "Restablecer contraseña"
 
-#: src/Frontend/AccountShortcode.php:579
+#: src/Frontend/AccountShortcode.php:601
 msgid "Enter your email and we’ll send you a link to reset your password."
 msgstr "Introduce tu correo y te enviaremos un enlace para restablecer tu contraseña."
 
-#: src/Frontend/AccountShortcode.php:582
+#: src/Frontend/AccountShortcode.php:604
 msgid "Forgot password"
 msgstr "Contraseña olvidada"
 
-#: src/Frontend/AccountShortcode.php:592
+#: src/Frontend/AccountShortcode.php:614
 msgid "Send reset link"
 msgstr "Enviar enlace"
 
-#: src/Frontend/AccountShortcode.php:593
-#: src/Frontend/AccountShortcode.php:655
+#: src/Frontend/AccountShortcode.php:615
+#: src/Frontend/AccountShortcode.php:677
 msgid "Back to sign in"
 msgstr "Volver a iniciar sesión"
 
-#: src/Frontend/AccountShortcode.php:632
+#: src/Frontend/AccountShortcode.php:654
 msgid "Link expired"
 msgstr "El enlace venció"
 
-#: src/Frontend/AccountShortcode.php:633
+#: src/Frontend/AccountShortcode.php:655
 msgid "This password reset link is invalid or has expired. Request a new one to continue."
 msgstr "Este enlace para restablecer la contraseña no es válido o ya venció. Solicita uno nuevo para continuar."
 
-#: src/Frontend/AccountShortcode.php:635
+#: src/Frontend/AccountShortcode.php:657
 msgid "Request a new link"
 msgstr "Solicitar un enlace nuevo"
 
-#: src/Frontend/AccountShortcode.php:638
+#: src/Frontend/AccountShortcode.php:660
 msgid "Choose a new password"
 msgstr "Elige una contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:645
-#: src/Frontend/AccountShortcode.php:721
+#: src/Frontend/AccountShortcode.php:667
+#: src/Frontend/AccountShortcode.php:743
 msgid "New password"
 msgstr "Contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:649
-#: src/Frontend/AccountShortcode.php:725
+#: src/Frontend/AccountShortcode.php:671
+#: src/Frontend/AccountShortcode.php:747
 msgid "Confirm new password"
 msgstr "Confirma la contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:654
+#: src/Frontend/AccountShortcode.php:676
 msgid "Save new password"
 msgstr "Guardar contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:687
+#: src/Frontend/AccountShortcode.php:709
 msgid "Profile"
 msgstr "Perfil"
 
-#: src/Frontend/AccountShortcode.php:696
+#: src/Frontend/AccountShortcode.php:718
 msgid "Upload photo"
 msgstr "Subir foto"
 
-#: src/Frontend/AccountShortcode.php:697
+#: src/Frontend/AccountShortcode.php:719
 msgid "Change photo"
 msgstr "Cambiar foto"
 
-#: src/Frontend/AccountShortcode.php:702
+#: src/Frontend/AccountShortcode.php:724
 msgid "JPG, PNG, GIF or WebP, up to 2 MB."
 msgstr "JPG, PNG, GIF o WebP, hasta 2 MB."
 
-#: src/Frontend/AccountShortcode.php:729
+#: src/Frontend/AccountShortcode.php:751
 msgid "Leave the password fields blank to keep your current password."
 msgstr "Deja los campos de contraseña en blanco para mantener tu contraseña actual."
 
-#: src/Frontend/AccountShortcode.php:731
+#: src/Frontend/AccountShortcode.php:753
 msgid "Save profile"
 msgstr "Guardar perfil"
 
-#: src/Frontend/AccountShortcode.php:763
+#: src/Frontend/AccountShortcode.php:785
 msgid "RSS feed"
 msgstr "Feed RSS"
 
-#: src/Frontend/AccountShortcode.php:764
+#: src/Frontend/AccountShortcode.php:786
 msgid "Add this personal link to your feed reader to get full articles, including subscriber-only content."
 msgstr "Añade este enlace personal a tu lector de feeds para recibir los artículos completos, incluido el contenido para suscriptores."
 
-#: src/Frontend/AccountShortcode.php:767
+#: src/Frontend/AccountShortcode.php:789
 msgid "Your feed URL"
 msgstr "URL de tu feed"
 
-#: src/Frontend/AccountShortcode.php:773
+#: src/Frontend/AccountShortcode.php:795
 msgid "Regenerate link"
 msgstr "Generar un enlace nuevo"
 
-#: src/Frontend/AccountShortcode.php:812
+#: src/Frontend/AccountShortcode.php:834
 msgid "Not opened yet"
 msgstr "Sin abrir todavía"
 
-#: src/Frontend/AccountShortcode.php:813
+#: src/Frontend/AccountShortcode.php:835
 msgid "Read"
 msgstr "Leído"
 
 #. translators: %d: monthly gift allowance
-#: src/Frontend/AccountShortcode.php:835
+#: src/Frontend/AccountShortcode.php:857
 #, php-format
 msgid "gift left of %d this month"
 msgid_plural "gifts left of %d this month"
@@ -10985,68 +10985,68 @@ msgstr[0] "regalo restante de %d este mes"
 msgstr[1] "regalos restantes de %d este mes"
 
 #. translators: %s: date the allowance resets
-#: src/Frontend/AccountShortcode.php:844
+#: src/Frontend/AccountShortcode.php:866
 #, php-format
 msgid "Resets %s"
 msgstr "Se reinicia %s"
 
-#: src/Frontend/AccountShortcode.php:852
+#: src/Frontend/AccountShortcode.php:874
 msgid "Open any article and choose “Gift this article” to send one. Each gift unlocks that article for one person, once — to share with several people, send each of them their own."
 msgstr "Abre cualquier artículo y elige “Regalar este artículo” para enviar uno. Cada regalo desbloquea ese artículo para una persona, una sola vez; para compartirlo con varias personas, envía un regalo a cada una."
 
-#: src/Frontend/AccountShortcode.php:855
+#: src/Frontend/AccountShortcode.php:877
 msgid "You haven’t sent any gifts this month."
 msgstr "No has enviado ningún regalo este mes."
 
-#: src/Frontend/AccountShortcode.php:868
+#: src/Frontend/AccountShortcode.php:890
 msgid "Shared by link"
 msgstr "Compartido por enlace"
 
-#: src/Frontend/AccountShortcode.php:931
+#: src/Frontend/AccountShortcode.php:953
 msgid "Cancel subscription?"
 msgstr "¿Cancelar la suscripción?"
 
-#: src/Frontend/AccountShortcode.php:932
+#: src/Frontend/AccountShortcode.php:954
 msgid "Your access stays active until the end of the current billing period, then your subscription won't renew. You can resubscribe anytime."
 msgstr "Tu acceso sigue activo hasta el final del periodo de facturación actual; después, tu suscripción no se renovará. Puedes volver a suscribirte cuando quieras."
 
-#: src/Frontend/AccountShortcode.php:934
+#: src/Frontend/AccountShortcode.php:956
 msgid "Keep subscription"
 msgstr "Mantener la suscripción"
 
-#: src/Frontend/AccountShortcode.php:935
+#: src/Frontend/AccountShortcode.php:957
 msgid "Yes, cancel"
 msgstr "Sí, cancelar"
 
-#: src/Frontend/AccountShortcode.php:968
+#: src/Frontend/AccountShortcode.php:990
 #: src/Groups/GroupRepository.php:32
 msgid "Group Account"
 msgstr "Cuenta de grupo"
 
 #. translators: 1: used seats, 2: total seats
-#: src/Frontend/AccountShortcode.php:975
+#: src/Frontend/AccountShortcode.php:997
 #: src/Frontend/GroupDashboardShortcode.php:100
 #, php-format
 msgid "Using %1$d of %2$d seats."
 msgstr "Usando %1$d de %2$d plazas."
 
-#: src/Frontend/AccountShortcode.php:1020
+#: src/Frontend/AccountShortcode.php:1042
 #: src/Frontend/GroupDashboardShortcode.php:145
 msgid "Add a Member"
 msgstr "Añadir un miembro"
 
-#: src/Frontend/AccountShortcode.php:1040
+#: src/Frontend/AccountShortcode.php:1062
 msgid "All seats are filled."
 msgstr "Todas las plazas están ocupadas."
 
 #. translators: %s: group name
-#: src/Frontend/AccountShortcode.php:1051
+#: src/Frontend/AccountShortcode.php:1073
 #: src/Frontend/GroupDashboardShortcode.php:182
 #, php-format
 msgid "You are a member of %s."
 msgstr "Eres miembro de %s."
 
-#: src/Frontend/AccountShortcode.php:1057
+#: src/Frontend/AccountShortcode.php:1079
 #: src/Frontend/GroupDashboardShortcode.php:188
 msgid "Group owner:"
 msgstr "Propietario del grupo:"
@@ -15426,3 +15426,7 @@ msgstr "Falló."
 #: assets/frontend/js/paywall.js:2932
 msgid "The photo could not be removed."
 msgstr "No se pudo quitar la foto."
+
+#: src/Frontend/AccountShortcode.php:391
+msgid "Billing history"
+msgstr "Historial de facturación"
