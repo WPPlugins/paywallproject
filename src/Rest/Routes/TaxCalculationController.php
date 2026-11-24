@@ -54,7 +54,12 @@ final class TaxCalculationController extends RestController {
 		$settings = $this->container->get( Settings::class );
 
 		if ( ! (bool) $settings->get( 'stripe_tax_enabled' ) ) {
-			return new WP_REST_Response( array( 'tax_amount_cents' => 0, 'tax_display' => '' ) );
+			return new WP_REST_Response(
+				array(
+					'tax_amount_cents' => 0,
+					'tax_display'      => '',
+				)
+			);
 		}
 
 		$level_id = (int) $request->get_param( 'level_id' );
@@ -67,7 +72,7 @@ final class TaxCalculationController extends RestController {
 		}
 
 		$override_cents = $request->get_param( 'amount_cents' );
-		$amount_cents   = $override_cents !== null ? (int) $override_cents : (int) round( $level->price * 100 );
+		$amount_cents   = null !== $override_cents ? (int) $override_cents : (int) round( $level->price * 100 );
 		$currency       = strtolower( $level->currency );
 
 		// Build address from whichever fields the customer filled in.
@@ -89,14 +94,50 @@ final class TaxCalculationController extends RestController {
 		$tax_code = trim( (string) $settings->get( 'stripe_tax_code' ) );
 
 		$body = array(
-			'currency'                                       => $currency,
-			'line_items[0][amount]'                          => $amount_cents,
-			'line_items[0][reference]'                       => 'subscription',
-			'line_items[0][tax_behavior]'                    => 'exclusive',
+			'currency'                    => $currency,
+			'line_items[0][amount]'       => $amount_cents,
+			'line_items[0][reference]'    => 'subscription',
+			'line_items[0][tax_behavior]' => 'exclusive',
 		);
 
 		if ( '' !== $tax_code ) {
 			$body['line_items[0][tax_code]'] = $tax_code;
+		}
+		// Add-ons and products ticked at checkout are taxed too, each with
+		// its own code, so the estimate matches what the reader is charged.
+		$line  = 1;
+		$extra = 0;
+		foreach ( array_unique( array_map( 'absint', (array) $request->get_param( 'addon_level_ids' ) ) ) as $addon_id ) {
+			$addon = $addon_id > 0 && $addon_id !== $level->id ? $levels->find( $addon_id ) : null;
+			if ( ! $addon || $addon->custom_amount_active() || (float) $addon->price <= 0 ) {
+				continue;
+			}
+			$cents                                     = (int) round( (float) $addon->price * 100 );
+			$extra                                    += $cents;
+			$body[ "line_items[$line][amount]" ]       = $cents;
+			$body[ "line_items[$line][reference]" ]    = 'addon-' . $addon->id;
+			$body[ "line_items[$line][tax_behavior]" ] = 'exclusive';
+			if ( '' !== $tax_code ) {
+				$body[ "line_items[$line][tax_code]" ] = $tax_code;
+			}
+			++$line;
+		}
+		$product_ids = array_unique( array_map( 'absint', (array) $request->get_param( 'extra_ids' ) ) );
+		if ( array() !== array_filter( $product_ids ) && $this->container->has( \PaywallProjectAccess\Extras\ExtraRepository::class ) ) {
+			$products = $this->container->get( \PaywallProjectAccess\Extras\ExtraRepository::class );
+			$tax      = new \PaywallProjectAccess\Gateways\Stripe\OneOffTax( $this->container->get( StripeGateway::class ), $settings );
+			foreach ( $product_ids as $product_id ) {
+				$product = $product_id > 0 ? $products->find( $product_id ) : null;
+				if ( ! $product || $product->amount_cents() <= 0 ) {
+					continue;
+				}
+				$extra                                    += $product->amount_cents();
+				$body[ "line_items[$line][amount]" ]       = $product->amount_cents();
+				$body[ "line_items[$line][reference]" ]    = 'extra-' . $product->id;
+				$body[ "line_items[$line][tax_behavior]" ] = 'exclusive';
+				$body[ "line_items[$line][tax_code]" ]     = $tax->product_code( $product->physical );
+				++$line;
+			}
 		}
 
 		// Stripe Tax requires at least a country to calculate.
@@ -117,7 +158,7 @@ final class TaxCalculationController extends RestController {
 			$body['customer_details[address_source]'] = 'billing';
 		} else {
 			// No address — Stripe will use IP geolocation.
-			$body['customer_details[ip_address]'] = \PaywallProjectAccess\Support\Request::remote_ip();
+			$body['customer_details[ip_address]']     = \PaywallProjectAccess\Support\Request::remote_ip();
 			$body['customer_details[address_source]'] = 'ip';
 		}
 
@@ -127,7 +168,12 @@ final class TaxCalculationController extends RestController {
 
 		if ( ! empty( $response['error'] ) ) {
 			// Non-fatal: return zero tax so checkout can still proceed.
-			return new WP_REST_Response( array( 'tax_amount_cents' => 0, 'tax_display' => '' ) );
+			return new WP_REST_Response(
+				array(
+					'tax_amount_cents' => 0,
+					'tax_display'      => '',
+				)
+			);
 		}
 
 		$tax_cents = (int) ( $response['tax_amount_exclusive'] ?? 0 );
@@ -136,8 +182,8 @@ final class TaxCalculationController extends RestController {
 			array(
 				'tax_amount_cents' => $tax_cents,
 				'tax_display'      => $tax_cents > 0 ? $this->format_money( $tax_cents, $currency ) : '',
-				'total_cents'      => $amount_cents + $tax_cents,
-				'total_display'    => $this->format_money( $amount_cents + $tax_cents, $currency ),
+				'total_cents'      => $amount_cents + $extra + $tax_cents,
+				'total_display'    => $this->format_money( $amount_cents + $extra + $tax_cents, $currency ),
 			)
 		);
 	}

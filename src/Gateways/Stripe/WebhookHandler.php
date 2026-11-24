@@ -170,6 +170,13 @@ final class WebhookHandler {
 		};
 		add_filter( 'query', $latch );
 
+		// A one-off charge taxed with a Tax Calculation (OneOffTax) becomes a
+		// Tax Transaction once paid, whichever handler settles it below. The
+		// browser path records it too; the second call is a no-op.
+		if ( 'payment_intent.succeeded' === $type && '' !== (string) ( $data['metadata'][ OneOffTax::META ] ?? '' ) ) {
+			( new OneOffTax( $this->event_gateway ?? $this->container->get( StripeGateway::class ), $this->container->get( \PaywallProjectAccess\Support\Settings::class ) ) )->record( $data );
+		}
+
 		$stripe_unreadable = false;
 		$claimed           = AddOns::may_claim( $type, $data ) ? $this->addons()->claims_event( $type, $data ) : false;
 		// Extras bill on their own Stripe objects, marked ppaccess_extra. They

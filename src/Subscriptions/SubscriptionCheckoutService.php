@@ -13,6 +13,7 @@ namespace PaywallProjectAccess\Subscriptions;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\Stripe\OneOffTax;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
@@ -323,7 +324,10 @@ final class SubscriptionCheckoutService {
 			}
 		}
 
-		$updated = $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $stripe_coupon_id, null === $coupon, billing_mode: PlanChangeBilling::for_change( $this->settings, $subscriber ? $this->levels->find( $subscriber->level_id() ) : null ) );
+		// The level being left decides; listeners need it too (an add-on the new
+		// plan includes ends now with credit only on a prorated change).
+		$billing_mode = PlanChangeBilling::for_change( $this->settings, $subscriber ? $this->levels->find( $subscriber->level_id() ) : null );
+		$updated      = $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $stripe_coupon_id, null === $coupon, billing_mode: $billing_mode );
 		if ( empty( $updated['id'] ) ) {
 			throw new OperationException(
 				'ppaccess_upgrade_failed',
@@ -345,7 +349,7 @@ final class SubscriptionCheckoutService {
 			$subscriber->switch_level( $level->id, 'self_service' );
 		}
 
-		do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
+		do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id, $billing_mode );
 
 		// Determine where to send the user after the upgrade.
 		$source_post_id = (int) ( $command['source_post_id'] ?? 0 );
@@ -831,12 +835,7 @@ final class SubscriptionCheckoutService {
 			$body['metadata[coupon_id]']   = (int) $coupon['id'];
 			$body['metadata[coupon_code]'] = (string) $coupon['code'];
 		}
-		if ( $this->level_is_taxable( $level ) && '' !== $card_postal_code ) {
-			$body['automatic_tax[enabled]']         = 'true';
-			$body['shipping[name]']                 = 'Customer';
-			$body['shipping[address][postal_code]'] = $card_postal_code;
-			$body['shipping[address][country]']     = 'US';
-		}
+		$body = OneOffTax::apply( $body, $this->one_off_tax_for( $level, $amount, $card_postal_code, $payment_method ) );
 
 		$payment_intent = $this->stripe->request( 'POST', 'payment_intents', $body, $this->addon_idempotency_key( $user_id, $level, $payment_method ) );
 		if ( ! empty( $payment_intent['error'] ) ) {
@@ -846,6 +845,7 @@ final class SubscriptionCheckoutService {
 
 		$status = (string) ( $payment_intent['status'] ?? '' );
 		if ( 'succeeded' === $status ) {
+			$this->one_off_tax()->record( $payment_intent );
 			$this->addons->apply_one_time( $payment_intent );
 			$this->addons->record_payment(
 				$user_id,
@@ -1665,12 +1665,7 @@ final class SubscriptionCheckoutService {
 		// Added after the plugin's own keys, so it can't overwrite them.
 		$body += $this->checkout_metadata( $user_id );
 
-		if ( $this->level_is_taxable( $level ) && '' !== $card_postal_code ) {
-			$body['automatic_tax[enabled]']         = 'true';
-			$body['shipping[name]']                 = 'Customer';
-			$body['shipping[address][postal_code]'] = $card_postal_code;
-			$body['shipping[address][country]']     = 'US';
-		}
+		$body = OneOffTax::apply( $body, $this->one_off_tax_for( $level, (int) $amount, $card_postal_code, $payment_method ) );
 
 		$payment_intent = $this->stripe->request( 'POST', 'payment_intents', $body );
 		if ( ! empty( $payment_intent['error'] ) ) {
@@ -1680,6 +1675,7 @@ final class SubscriptionCheckoutService {
 
 		$status = (string) ( $payment_intent['status'] ?? '' );
 		if ( 'succeeded' === $status ) {
+			$this->one_off_tax()->record( $payment_intent );
 			$this->finalize_one_time( $user_id, $level, $payment_intent, $customer_id );
 			return $this->with_login_token(
 				array(
@@ -2183,6 +2179,48 @@ final class SubscriptionCheckoutService {
 		}
 
 		return $fallback;
+	}
+
+	/**
+	 * Stripe Tax for one-off charges.
+	 *
+	 * @return OneOffTax
+	 */
+	private function one_off_tax(): OneOffTax {
+		return new OneOffTax( $this->stripe, $this->settings );
+	}
+
+	/**
+	 * The tax on a one-off level charge, or null when it isn't taxed.
+	 *
+	 * @param Level  $level       Level.
+	 * @param int    $amount      Cents before tax.
+	 * @param string $postal_code    The card's postal code, when the form has its own field.
+	 * @param string $payment_method The card, whose billing address is used otherwise.
+	 * @return array{id:string,amount_total:int,tax:int}|null
+	 */
+	private function one_off_tax_for( Level $level, int $amount, string $postal_code, string $payment_method = '' ): ?array {
+		if ( ! $this->level_is_taxable( $level ) ) {
+			return null;
+		}
+		$address = array( 'postal_code' => $postal_code );
+		if ( '' === trim( $postal_code ) && '' !== $payment_method ) {
+			// The Payment Element asks for the postal code itself.
+			$pm      = $this->stripe->request( 'GET', 'payment_methods/' . rawurlencode( $payment_method ), array() );
+			$address = array_map( 'strval', (array) ( $pm['billing_details']['address'] ?? array() ) );
+		}
+		$tax = $this->one_off_tax();
+		return $tax->calculate(
+			(string) $level->currency,
+			array(
+				array(
+					'amount'    => $amount,
+					'tax_code'  => $tax->level_code(),
+					'reference' => 'level-' . $level->id,
+				),
+			),
+			$address
+		);
 	}
 
 	/**

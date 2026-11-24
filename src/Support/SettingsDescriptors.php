@@ -490,75 +490,83 @@ final class SettingsDescriptors {
 				),
 			),
 			'stripe'             => array(
-				'stripe_mode'                => array(
+				'stripe_mode'                  => array(
 					'default'  => 'test',
 					'sanitize' => 'key',
 					'allowed'  => array( 'test', 'live' ),
 				),
-				'stripe_test_publishable'    => array(
+				'stripe_test_publishable'      => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_test_secret'         => array(
+				'stripe_test_secret'           => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_test_webhook_secret' => array(
+				'stripe_test_webhook_secret'   => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_live_publishable'    => array(
+				'stripe_live_publishable'      => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_live_secret'         => array(
+				'stripe_live_secret'           => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_live_webhook_secret' => array(
+				'stripe_live_webhook_secret'   => array(
 					'default'  => '',
 					'sanitize' => 'text',
 					'secret'   => true,
 				),
-				'stripe_tax_enabled'         => array(
+				'stripe_tax_enabled'           => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'stripe_tax_code'            => array(
+				'stripe_tax_code_physical'     => array(
+					'default'  => 'txcd_99999999',
+					'sanitize' => 'text',
+				),
+				'stripe_tax_code_contribution' => array(
+					'default'  => 'txcd_00000000',
+					'sanitize' => 'text',
+				),
+				'stripe_tax_code'              => array(
 					'default'  => 'txcd_10501000',
 					'sanitize' => 'text',
 				),
-				'plan_change_billing'        => array(
+				'plan_change_billing'          => array(
 					'default'  => 'prorate',
 					'sanitize' => 'key',
 					'allowed'  => array( 'prorate', 'full_price' ),
 				),
-				'stripe_customer_portal'     => array(
+				'stripe_customer_portal'       => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'past_due_banner'            => array(
+				'past_due_banner'              => array(
 					'default'  => 1,
 					'sanitize' => 'bool',
 				),
-				'reader_edit_shipping'       => array(
+				'reader_edit_shipping'         => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'shipping_note_enabled'      => array(
+				'shipping_note_enabled'        => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
-				'shipping_note_message'      => array(
+				'shipping_note_message'        => array(
 					'default'  => '',
 					'sanitize' => 'text',
 				),
-				'shipping_note_email'        => array(
+				'shipping_note_email'          => array(
 					'default'  => '',
 					'sanitize' => 'email',
 				),

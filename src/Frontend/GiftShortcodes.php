@@ -373,6 +373,9 @@ final class GiftShortcodes {
 				<span><?php esc_html_e( 'Total', 'paywallproject' ); ?></span>
 				<strong data-ppaccess-gift-summary-total><?php esc_html_e( 'Select a gift', 'paywallproject' ); ?></strong>
 			</div>
+			<?php if ( (bool) $this->settings->get( 'stripe_tax_enabled' ) ) : ?>
+				<p class="ppaccess-order-summary-tax" style="margin:4px 0 0;font-size:13px;color:#64748b"><?php esc_html_e( 'Plus sales tax, worked out when you pay.', 'paywallproject' ); ?></p>
+			<?php endif; ?>
 			<div class="ppaccess-order-summary-includes">
 				<p><?php esc_html_e( 'Included', 'paywallproject' ); ?></p>
 				<ul>

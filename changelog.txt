@@ -2,6 +2,10 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.5.3 =
+* Improvement: The account page has a small “Billing history” link next to the plan’s price, so readers can find past receipts and invoices. It opens the Stripe customer portal, like “Update payment method”, and shows whenever that button does.
+* Fix: Checkout, sign-in, account and gift form fields stay white while you type on themes that change field colors on focus, such as Blocksy set to a transparent focus background.
+
 = 4.5.2 =
 * Security: Closed two ways to test stolen card numbers on your checkout without passing the CAPTCHA. The Stripe Payment Element no longer contacts Stripe until the reader submits and the CAPTCHA has passed, and gift checkout now has the same CAPTCHA (or emailed code) as regular checkout.
 * Improvement: Cards that need 3-D Secure now see one bank prompt at checkout instead of two.

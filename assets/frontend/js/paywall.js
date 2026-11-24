@@ -1674,6 +1674,10 @@
 			return el ? el.value.trim() : '';
 		}
 
+		function checked(name) {
+			return Array.prototype.map.call(form.querySelectorAll('[name="' + name + '"]:checked'), function (el) { return parseInt(el.value, 10) || 0; });
+		}
+
 		function upsertTaxRow(taxDisplay, totalDisplay) {
 			var existing = reviewPanel.querySelector('[data-ppaccess-tax-row]');
 			if (taxDisplay) {
@@ -1722,6 +1726,9 @@
 				shipping_state:       val('shipping_state'),
 				shipping_postal_code: val('shipping_postal_code'),
 				shipping_country:     val('shipping_country'),
+				// Ticked add-ons and products are taxed too.
+				addon_level_ids:      checked('ppaccess_addon_levels[]'),
+				extra_ids:            checked('ppaccess_extras[]'),
 				}, { skipToken: true }).then(function (res) {
 					if (res.ok && res.body) {
 						upsertTaxRow(res.body.tax_display || '', res.body.total_display || '');
@@ -3121,23 +3128,39 @@
 		// Older links (#ppaccess-add-ons, #ppaccess-billing) still land in the right place.
 		var legacy = { 'ppaccess-add-ons': 'subscriptions', 'ppaccess-subscriptions': 'subscriptions', 'ppaccess-payment': 'subscriptions', 'ppaccess-billing': 'billing', 'ppaccess-orders': 'orders', 'ppaccess-gifts': 'gifts', 'ppaccess-profile': 'profile' };
 		var main = root.querySelector('.ppaccess-account-main');
-		// The page never gets shorter while switching tabs: a short tab after
-		// a long one would make the browser pull the page up to fit. The extra
-		// room sits below Sign out. A resize starts over.
-		function holdHeight() {
+		// A short tab after a long one would make the browser pull the page
+		// up to fit, so the page jumps. Hold only the room needed to stay
+		// where the reader is scrolled, and give it back as they scroll up:
+		// at the top of the page there's no extra space at all.
+		var heldScroll = 0;
+		function fitHeight() {
 			if (!main) { return; }
-			var h = main.offsetHeight;
-			if (h > (parseFloat(main.style.minHeight) || 0)) { main.style.minHeight = h + 'px'; }
+			main.style.minHeight = '';
+			var natural = main.offsetHeight;
+			var docH = document.documentElement.scrollHeight;
+			var need = Math.min(heldScroll, heldScroll + window.innerHeight - docH);
+			if (need > 0) { main.style.minHeight = (natural + need) + 'px'; }
 		}
-		var heldWidth = window.innerWidth;
-		window.addEventListener('resize', function () {
-			// Phones fire resize as the address bar hides; only a new width resets.
-			if (main && window.innerWidth !== heldWidth) { heldWidth = window.innerWidth; main.style.minHeight = ''; }
-		});
+		window.addEventListener('scroll', function () {
+			if (!main || !main.style.minHeight) { return; }
+			var y = window.scrollY || window.pageYOffset || 0;
+			// Only ever give room back as the reader scrolls up.
+			if (y < heldScroll) { heldScroll = y; fitHeight(); }
+		}, { passive: true });
 		function show(key, scroll, initial) {
 			if (keys.indexOf(key) === -1) { key = keys[0]; }
-			if (!initial) { holdHeight(); }
+			heldScroll = window.scrollY || window.pageYOffset || 0;
 			panels.forEach(function (p) { p.hidden = p.getAttribute('data-ppaccess-panel') !== key; });
+			if (scroll) {
+				// A link further down the page (Billing history on the plan
+				// card) is a jump the reader asked for: no room is held, the
+				// page settles to its own height and the tab row comes into view.
+				if (main) { main.style.minHeight = ''; }
+			} else if (!initial) {
+				fitHeight();
+				// Reading the height may already have nudged the page; put it back.
+				if ((window.scrollY || window.pageYOffset || 0) !== heldScroll) { window.scrollTo(0, heldScroll); }
+			}
 			root.querySelectorAll('[data-ppaccess-tab]').forEach(function (a) {
 				if (a.getAttribute('data-ppaccess-tab') === key) { a.setAttribute('aria-current', 'true'); } else { a.removeAttribute('aria-current'); }
 			});

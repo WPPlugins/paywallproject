@@ -384,6 +384,9 @@ final class ExtrasView {
 								);
 								?>
 							</p>
+							<?php if ( (bool) $this->settings->get( 'stripe_tax_enabled' ) ) : ?>
+								<p class="ppaccess-extras-hint"><?php esc_html_e( 'Plus sales tax, worked out when you pay.', 'paywallproject' ); ?></p>
+							<?php endif; ?>
 							<div class="ppaccess-modal__actions">
 								<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-modal-close><?php esc_html_e( 'Not now', 'paywallproject' ); ?></button>
 								<button type="submit" class="ppaccess-button"><?php esc_html_e( 'Add to my subscription', 'paywallproject' ); ?></button>

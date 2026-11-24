@@ -1004,6 +1004,11 @@ final class SettingsPage extends BasePage {
 						<?php esc_html_e( 'Find the right tax code at', 'paywallproject' ); ?>
 						<a href="https://docs.stripe.com/tax/tax-codes" target="_blank" rel="noopener">docs.stripe.com/tax/tax-codes</a>.
 					</p>
+					<label for="stripe_tax_code_physical" class="ppaccess-subfield-label" style="margin-top:12px"><?php esc_html_e( 'Tax code for products you mail', 'paywallproject' ); ?></label>
+					<input type="text" id="stripe_tax_code_physical" name="stripe_tax_code_physical" value="<?php echo esc_attr( (string) $settings->get( 'stripe_tax_code_physical', 'txcd_99999999' ) ); ?>" style="width:220px;max-width:100%" placeholder="txcd_99999999">
+					<label for="stripe_tax_code_contribution" class="ppaccess-subfield-label" style="margin-top:12px"><?php esc_html_e( 'Tax code for contributions', 'paywallproject' ); ?></label>
+					<input type="text" id="stripe_tax_code_contribution" name="stripe_tax_code_contribution" value="<?php echo esc_attr( (string) $settings->get( 'stripe_tax_code_contribution', 'txcd_00000000' ) ); ?>" style="width:220px;max-width:100%" placeholder="txcd_00000000">
+					<p class="description"><?php esc_html_e( 'Products use these instead of the tax code above, which is for plans. The defaults are Stripe’s codes for general tangible goods and for items that aren’t taxed.', 'paywallproject' ); ?></p>
 				</div>
 				<?php
 				\PaywallProjectAccess\Support\InlineAssets::script(
@@ -1029,13 +1034,6 @@ final class SettingsPage extends BasePage {
 					<option value="full_price" <?php selected( $settings->get( 'plan_change_billing' ), 'full_price' ); ?>><?php esc_html_e( 'No proration', 'paywallproject' ); ?></option>
 				</select>
 				<p class="description"><?php esc_html_e( 'Prorate charges or credits the difference today. No proration charges the full new plan price, gives no credit for the old plan, and restarts the billing period today. Applies to reader and staff plan changes. A level can override this under Levels → edit → Plan changes.', 'paywallproject' ); ?></p>
-			</div>
-		</div>
-		<div class="ppaccess-form-row">
-			<label><?php esc_html_e( 'Customer Portal', 'paywallproject' ); ?></label>
-			<div>
-				<label><input type="checkbox" name="stripe_customer_portal" value="1" <?php checked( (int) $settings->get( 'stripe_customer_portal' ), 1 ); ?>> <?php esc_html_e( 'Show a "Billing history" link in My Account.', 'paywallproject' ); ?></label>
-				<p class="description"><?php esc_html_e( 'It opens Stripe’s page of the reader’s past invoices and receipts, and nothing else. Readers change their card, cancel and switch plans in My Account itself, where a new card also covers their add-ons.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
 		<div class="ppaccess-form-row">

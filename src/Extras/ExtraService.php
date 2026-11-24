@@ -16,6 +16,7 @@ use PaywallProjectAccess\Database\TableRegistry;
 use PaywallProjectAccess\Domain\Extra;
 use PaywallProjectAccess\Domain\ExtraOrder;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\Stripe\OneOffTax;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use PaywallProjectAccess\Subscriptions\AddOns;
@@ -201,6 +202,65 @@ class ExtraService {
 	}
 
 	/**
+	 * Stripe Tax for one-off charges.
+	 *
+	 * @return OneOffTax
+	 */
+	private function tax(): OneOffTax {
+		return new OneOffTax( $this->stripe, $this->settings );
+	}
+
+	/**
+	 * The tax on one-time products, or null when they aren't taxed. Taxed at
+	 * the address they ship to, or the card's billing address otherwise.
+	 *
+	 * @param string                             $currency       Currency.
+	 * @param array<int,array{0:Extra,1:string}> $items          Extras and options.
+	 * @param array<string,string>               $ship_to        Address.
+	 * @param string                             $payment_method Card.
+	 * @return array{id:string,amount_total:int,tax:int}|null
+	 */
+	private function one_off_tax( string $currency, array $items, array $ship_to, string $payment_method ): ?array {
+		$tax = $this->tax();
+		if ( ! $tax->enabled() ) {
+			return null;
+		}
+		$lines = array();
+		foreach ( $items as $i => $item ) {
+			$lines[] = array(
+				'amount'    => $item[0]->amount_cents(),
+				'tax_code'  => $tax->product_code( $item[0]->physical ),
+				'reference' => 'extra-' . $item[0]->id . '-' . $i,
+			);
+		}
+		$address = array();
+		if ( '' !== trim( (string) ( $ship_to['postal_code'] ?? '' ) ) ) {
+			$address             = $ship_to;
+			$address['shipping'] = '1';
+		} elseif ( '' !== $payment_method ) {
+			$pm      = $this->stripe->request( 'GET', 'payment_methods/' . rawurlencode( $payment_method ), array() );
+			$address = array_map( 'strval', (array) ( $pm['billing_details']['address'] ?? array() ) );
+		}
+		if ( '' === trim( (string) ( $address['postal_code'] ?? '' ) ) ) {
+			$this->logger->warning( 'extra.tax_skipped', array( 'reason' => 'no address to tax' ) );
+			return null;
+		}
+		return $tax->calculate( $currency, $lines, $address );
+	}
+
+	/**
+	 * Whether Stripe refused because it can't place the customer for tax.
+	 *
+	 * @param array<string,mixed> $response Stripe response.
+	 * @return bool
+	 */
+	private static function is_tax_location_error( array $response ): bool {
+		$code    = (string) ( $response['error']['code'] ?? '' );
+		$message = strtolower( (string) ( $response['error']['message'] ?? '' ) );
+		return 'customer_tax_location_invalid' === $code || str_contains( $message, 'tax location' ) || str_contains( $message, 'automatic tax' );
+	}
+
+	/**
 	 * Create or refresh an extra's Stripe product and price. Prices are
 	 * immutable, so a changed amount or schedule gets a new price; the old
 	 * one stays for anyone already billed by it.
@@ -221,6 +281,11 @@ class ExtraService {
 		);
 		if ( '' !== $extra->description ) {
 			$product_body['description'] = wp_strip_all_tags( $extra->description );
+		}
+		$tax = $this->tax();
+		if ( $tax->enabled() ) {
+			// A tote bag isn't taxed like a news subscription.
+			$product_body['tax_code'] = $tax->product_code( $extra->physical );
 		}
 		$image = ! empty( $extra->image_ids[0] ) ? (string) wp_get_attachment_image_url( (int) $extra->image_ids[0], 'large' ) : '';
 		if ( '' !== $image && str_starts_with( $image, 'https://' ) ) {
@@ -459,6 +524,7 @@ class ExtraService {
 			$body['shipping[address][postal_code]'] = $ship_to['postal_code'];
 			$body['shipping[address][country]']     = $ship_to['country'];
 		}
+		$body   = OneOffTax::apply( $body, $this->one_off_tax( $currency, $items, $ship_to, $payment_method ) );
 		$intent = $this->stripe->request( 'POST', 'payment_intents', $body, 'ppaccess-extras-' . md5( home_url() . '|' . implode( ',', $order_ids ) ) );
 		if ( empty( $intent['id'] ) ) {
 			foreach ( $order_ids as $id ) {
@@ -470,6 +536,7 @@ class ExtraService {
 			$this->orders->update( $id, array( 'payment_intent_id' => (string) $intent['id'] ) );
 		}
 		if ( 'succeeded' === ( $intent['status'] ?? '' ) ) {
+			$this->tax()->record( $intent );
 			$this->settle_payment( $intent );
 			return array(
 				'orders'        => $order_ids,
@@ -550,7 +617,23 @@ class ExtraService {
 			$body['billing_cycle_anchor'] = $plan_end;
 			$body['proration_behavior']   = 'create_prorations';
 		}
+		if ( $this->tax()->enabled() ) {
+			$body['automatic_tax[enabled]'] = 'true';
+		}
 		$subscription = $this->stripe->request( 'POST', 'subscriptions', $body, 'ppaccess-extra-sub-' . md5( home_url() . '|' . $order_id ) );
+		if ( empty( $subscription['id'] ) && isset( $body['automatic_tax[enabled]'] ) && self::is_tax_location_error( $subscription ) ) {
+			// Stripe can't place a customer with no address on file. Sell it
+			// untaxed rather than refuse it, and say so in the log.
+			unset( $body['automatic_tax[enabled]'] );
+			$this->logger->warning(
+				'extra.tax_skipped',
+				array(
+					'order_id' => $order_id,
+					'reason'   => (string) ( $subscription['error']['message'] ?? '' ),
+				)
+			);
+			$subscription = $this->stripe->request( 'POST', 'subscriptions', $body, 'ppaccess-extra-sub-notax-' . md5( home_url() . '|' . $order_id ) );
+		}
 		if ( empty( $subscription['id'] ) ) {
 			$this->orders->update( $order_id, array( 'status' => ExtraOrder::CANCELED ) );
 			throw new OperationException( 'ppaccess_extra_payment_failed', $this->error_message( $subscription, __( 'You were not charged for the add-ons.', 'paywallproject' ) ), 402 );

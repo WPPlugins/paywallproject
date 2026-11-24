@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.6.0
+Stable tag: 4.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,13 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.6.1 =
+* Improvement: Stripe Tax now covers products, one-time and recurring, and gifts. Products have their own tax codes under Settings → Stripe: “Tax code for products you mail” and “Tax code for contributions”. Every one-off payment is recorded in Stripe Tax, the checkout estimate includes ticked add-ons and products, and My Account and the gift form say “Plus sales tax, worked out when you pay.”
+* Improvement: The unused Customer Portal setting is gone from Settings → Stripe. Billing history is its own tab in My Account.
+* Fix: With Stripe Tax on, one-time plans and one-time add-ons bought on the page couldn’t be paid. They’re now taxed and charged.
+* Fix: Switching plans through checkout ends an add-on the new plan includes right away, with credit for the unused time, as checkout says.
+* Fix: My Account no longer leaves empty space under a short tab, such as Billing history.
+
 = 4.6.0 =
 * Feature: Add-ons: sell your other levels on top of a plan. On each level, “Add-ons at checkout” sets every other level to Not offered, Sell as add-on or Include free. Readers add them at checkout, from My Account (“Add a subscription”) or from the paywall’s “Add …” button, each as its own subscription, and a plan that includes one ends it with credit for the unused time.
 * Feature: Products: sell physical items, contributions and digital extras alongside a plan or a gift — one-time, monthly or yearly, with photos, options and stock. The new Shipping screen lists orders to ship, marks them shipped with an optional tracking number that emails the reader, and exports a mailing list.
@@ -138,9 +145,5 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 * Fix: One-time levels paid with a card that needed 3-D Secure are activated. They were charged but stayed pending. Products bought with them are charged too.
 * Fix: A prorated plan change keeps the reader’s shipping surcharge.
 * Fix: A refund made in Stripe marks product orders refunded and takes them off Orders to ship.
-
-= 4.5.3 =
-* Improvement: The account page has a small “Billing history” link next to the plan’s price, so readers can find past receipts and invoices. It opens the Stripe customer portal, like “Update payment method”, and shows whenever that button does.
-* Fix: Checkout, sign-in, account and gift form fields stay white while you type on themes that change field colors on focus, such as Blocksy set to a transparent focus background.
 
 Older releases are listed in changelog.txt.

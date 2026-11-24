@@ -14,6 +14,7 @@ use PaywallProjectAccess\Extras\ExtraService;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\Stripe\OneOffTax;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
 use PaywallProjectAccess\Support\CurrencyFormatter;
@@ -52,6 +53,47 @@ final class GiftCheckoutService {
 		private readonly Settings $settings,
 		private readonly ?ExtraService $extras = null
 	) {}
+
+	/**
+	 * The tax on a gift and any products with it, or null when not taxed.
+	 * Taxed where the products ship, or at the buyer's card address.
+	 *
+	 * @param Level                                                                                                          $level          Gifted level.
+	 * @param int                                                                                                            $amount_cents   The gift's price.
+	 * @param array{items:array<int,array{0:\PaywallProjectAccess\Domain\Extra,1:string}>,ship_to:array<string,string>}|null $products Products.
+	 * @param string                                                                                                         $payment_method Card.
+	 * @return array{id:string,amount_total:int,tax:int}|null
+	 */
+	private function gift_tax( Level $level, int $amount_cents, ?array $products, string $payment_method ): ?array {
+		$tax = new OneOffTax( $this->stripe, $this->settings );
+		if ( ! $tax->enabled() ) {
+			return null;
+		}
+		$lines = array();
+		if ( ! $level->custom_amount_active() ) {
+			$lines[] = array(
+				'amount'    => $amount_cents,
+				'tax_code'  => $tax->level_code(),
+				'reference' => 'gift-level-' . $level->id,
+			);
+		}
+		foreach ( (array) ( $products['items'] ?? array() ) as $i => $item ) {
+			$lines[] = array(
+				'amount'    => $item[0]->amount_cents(),
+				'tax_code'  => $tax->product_code( $item[0]->physical ),
+				'reference' => 'extra-' . $item[0]->id . '-' . $i,
+			);
+		}
+		$ship_to = (array) ( $products['ship_to'] ?? array() );
+		if ( '' !== trim( (string) ( $ship_to['postal_code'] ?? '' ) ) ) {
+			$address             = array_map( 'strval', $ship_to );
+			$address['shipping'] = '1';
+		} else {
+			$pm      = $this->stripe->request( 'GET', 'payment_methods/' . rawurlencode( $payment_method ), array() );
+			$address = array_map( 'strval', (array) ( $pm['billing_details']['address'] ?? array() ) );
+		}
+		return $tax->calculate( (string) $level->currency, $lines, $address );
+	}
 
 	/**
 	 * Price the products picked on the gift form, if any.
@@ -254,6 +296,12 @@ final class GiftCheckoutService {
 			$body['description']                    .= ' + ' . implode( ', ', (array) ( $products['names'] ?? array() ) );
 		}
 
+		try {
+			$body = OneOffTax::apply( $body, $this->gift_tax( $level, $amount_cents, $products, $payment_method ) );
+		} catch ( OperationException $e ) {
+			$this->extras?->attach_gift_payment( $order_ids, '' );
+			throw $e;
+		}
 		$intent = $this->stripe->request( 'POST', 'payment_intents', $body );
 		if ( ! empty( $intent['error'] ) || empty( $intent['id'] ) ) {
 			$this->extras?->attach_gift_payment( $order_ids, '' );
@@ -264,6 +312,7 @@ final class GiftCheckoutService {
 		$this->extras?->attach_gift_payment( $order_ids, (string) $intent['id'] );
 		$status = (string) ( $intent['status'] ?? '' );
 		if ( 'succeeded' === $status ) {
+			( new OneOffTax( $this->stripe, $this->settings ) )->record( $intent );
 			try {
 				$gift = $this->gifts->mark_paid( $gift_id, $intent );
 			} catch ( RuntimeException $e ) {
