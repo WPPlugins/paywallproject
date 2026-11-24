@@ -14,6 +14,7 @@ use PaywallProjectAccess\Subscriptions\CheckoutAttempts;
 use PaywallProjectAccess\Subscriptions\FinalizeToken;
 use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Extras\ExtraService;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -151,12 +152,18 @@ final class SubscribeIntentController extends RestController {
 				// that created the subscription.
 				'permission_callback' => array( $this, 'can_finalize' ),
 				'args'                => array(
-					'subscription_id' => array(
-						'required'          => true,
+					// One of these: a subscription, or a one-time level payment.
+					'subscription_id'   => array(
+						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'finalize_token'  => array(
+					'payment_intent_id' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'finalize_token'    => array(
 						'required'          => true,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
@@ -175,7 +182,7 @@ final class SubscribeIntentController extends RestController {
 	public function can_finalize( WP_REST_Request $request ) {
 		$user_id = FinalizeToken::user_for(
 			(string) $request->get_param( 'finalize_token' ),
-			(string) $request->get_param( 'subscription_id' )
+			self::finalize_subject( $request )
 		);
 		if ( $user_id > 0 ) {
 			return true;
@@ -188,6 +195,22 @@ final class SubscribeIntentController extends RestController {
 	}
 
 	/**
+	 * What the finalize request claims to finish: a subscription, or a
+	 * one-time level payment.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return string Finalize token subject, or empty.
+	 */
+	private static function finalize_subject( WP_REST_Request $request ): string {
+		$subscription_id = (string) $request->get_param( 'subscription_id' );
+		if ( '' !== $subscription_id ) {
+			return $subscription_id;
+		}
+		$payment_intent_id = (string) $request->get_param( 'payment_intent_id' );
+		return '' !== $payment_intent_id ? SubscriptionCheckoutService::one_time_subject( $payment_intent_id ) : '';
+	}
+
+	/**
 	 * Finalize subscription.
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -197,16 +220,69 @@ final class SubscribeIntentController extends RestController {
 		/** @var SubscriptionCheckoutService $checkout */
 		$checkout = $this->container->get( SubscriptionCheckoutService::class );
 
+		if ( '' === (string) $request->get_param( 'subscription_id' ) && '' !== (string) $request->get_param( 'payment_intent_id' ) ) {
+			// Read the buyer before the token is spent, for the extras below.
+			$buyer = FinalizeToken::user_for( (string) $request->get_param( 'finalize_token' ), self::finalize_subject( $request ) );
+			try {
+				$result = $checkout->finalize_one_time_payment( (string) $request->get_param( 'payment_intent_id' ), (string) $request->get_param( 'finalize_token' ) );
+			} catch ( OperationException $e ) {
+				return $this->operation_error( $e );
+			}
+			return new WP_REST_Response( $this->with_extras( $result, $buyer, $request ) );
+		}
+
 		try {
-			return new WP_REST_Response(
-				$checkout->finalize_inline_payment(
-					(string) $request->get_param( 'subscription_id' ),
-					(string) $request->get_param( 'finalize_token' )
-				)
-			);
+			$subscription_id = (string) $request->get_param( 'subscription_id' );
+			$result          = $checkout->finalize_inline_payment( $subscription_id, (string) $request->get_param( 'finalize_token' ) );
 		} catch ( OperationException $e ) {
 			return $this->operation_error( $e );
 		}
+		if ( 'succeeded' === ( $result['status'] ?? '' ) && '' !== $subscription_id ) {
+			$owners = get_users(
+				array(
+					'meta_key'   => \PaywallProjectAccess\Domain\Subscriber::META_SUBSCRIPTION, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One lookup after a checkout.
+					'meta_value' => $subscription_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+					'number'     => 1,
+					'fields'     => 'ID',
+				)
+			);
+			$result = $this->with_extras( $result, (int) ( $owners[0] ?? 0 ), $request );
+		}
+		return new WP_REST_Response( $result );
+	}
+
+	/**
+	 * Charge the extras ticked on the checkout form, once the plan is paid.
+	 * A failure here never undoes the plan; the reader is told and can add
+	 * the extras later from My Account.
+	 *
+	 * @param array<string,mixed> $result  Checkout response.
+	 * @param int                 $user_id Buyer.
+	 * @param WP_REST_Request     $request Request with `extras` and `extras_ship_to`.
+	 * @return array<string,mixed>
+	 */
+	private function with_extras( array $result, int $user_id, WP_REST_Request $request ): array {
+		$picks = ExtrasController::picks( $request->get_param( 'extras' ) );
+		if ( array() === $picks || $user_id <= 0 ) {
+			return $result;
+		}
+		try {
+			$result['extras'] = $this->container->get( ExtraService::class )->purchase(
+				$user_id,
+				$picks,
+				(array) ( $request->get_param( 'extras_ship_to' ) ?? array() ),
+				sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) )
+			);
+		} catch ( \Throwable $e ) {
+			$result['extras'] = array(
+				'status'  => 'failed',
+				'message' => $e instanceof OperationException
+					/* translators: %s: why the extras failed. */
+					? sprintf( __( 'Your subscription is active, but the add-ons were not added: %s You can add them from your account.', 'paywallproject' ), $e->getMessage() )
+					: __( 'Your subscription is active, but the add-ons were not added. You can add them from your account.', 'paywallproject' ),
+			);
+		}
+		return $result;
 	}
 
 	/**
@@ -284,6 +360,9 @@ final class SubscribeIntentController extends RestController {
 
 		if ( $result instanceof OperationException ) {
 			return $this->operation_error( $result, $retry );
+		}
+		if ( 'succeeded' === ( $result['status'] ?? '' ) ) {
+			$result = $this->with_extras( $result, $created_user > 0 ? $created_user : get_current_user_id(), $request );
 		}
 		return new WP_REST_Response( array_merge( $result, $retry ) );
 	}

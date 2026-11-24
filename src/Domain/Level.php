@@ -79,6 +79,12 @@ final class Level {
 	 * @param array       $postal_codes Postal codes the mode names.
 	 * @param string      $postal_codes_notice What the sign-up form says about who this level is for; blank uses the default wording.
 	 * @param int         $postal_codes_alt_level Level an ineligible reader is sent to instead (0 = none).
+	 * @param bool        $addon Whether readers buy this level on top of their plan, never as the plan itself.
+	 * @param string      $plan_change_billing How a reader leaving this level is billed: '' follows the site setting, or prorate / full_price.
+	 * @param int[]       $addon_included_in For an add-on level: plan levels that already include it, so their readers are never offered it.
+	 * @param int[]       $offer_levels Other levels a reader buying this one may add at checkout, each its own subscription at its own price.
+	 * @param int[]       $offer_extras Products (extras) a reader buying this one may add at checkout.
+	 * @param int[]       $include_levels Other levels this one already includes: it opens what they open, its readers are never offered them, and moving to it ends them as add-ons.
 	 */
 	public function __construct(
 		public int $id,
@@ -139,6 +145,12 @@ final class Level {
 		public array $postal_codes = array(),
 		public string $postal_codes_notice = '',
 		public int $postal_codes_alt_level = 0,
+		public bool $addon = false,
+		public string $plan_change_billing = '',
+		public array $addon_included_in = array(),
+		public array $offer_levels = array(),
+		public array $offer_extras = array(),
+		public array $include_levels = array(),
 	) {}
 
 	/**
@@ -205,6 +217,12 @@ final class Level {
 			postal_codes: PostalCodePolicy::parse_list( self::decode_array( $row['postal_codes'] ?? null, array() ) ),
 			postal_codes_notice: (string) ( $row['postal_codes_notice'] ?? '' ),
 			postal_codes_alt_level: max( 0, (int) ( $row['postal_codes_alt_level'] ?? 0 ) ),
+			addon: ! empty( $row['addon'] ),
+			plan_change_billing: \PaywallProjectAccess\Subscriptions\PlanChangeBilling::sanitize_level_mode( $row['plan_change_billing'] ?? '' ),
+			addon_included_in: array_values( array_filter( array_map( 'absint', self::decode_array( $row['addon_included_in'] ?? null, array() ) ) ) ),
+			offer_levels: array_values( array_filter( array_map( 'absint', self::decode_array( $row['offer_levels'] ?? null, array() ) ) ) ),
+			offer_extras: array_values( array_filter( array_map( 'absint', self::decode_array( $row['offer_extras'] ?? null, array() ) ) ) ),
+			include_levels: array_values( array_filter( array_map( 'absint', self::decode_array( $row['include_levels'] ?? null, array() ) ) ) ),
 		);
 	}
 
@@ -309,6 +327,12 @@ final class Level {
 			'custom_amount_default'  => $this->custom_amount_default,
 			'position'               => $this->position,
 			'status'                 => $this->status,
+			'addon'                  => $this->addon,
+			'plan_change_billing'    => $this->plan_change_billing,
+			'addon_included_in'      => $this->addon_included_in,
+			'offer_levels'           => $this->offer_levels,
+			'offer_extras'           => $this->offer_extras,
+			'include_levels'         => $this->include_levels,
 		);
 	}
 

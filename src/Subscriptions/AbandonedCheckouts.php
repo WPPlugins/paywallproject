@@ -526,6 +526,10 @@ final class AbandonedCheckouts {
 	 * @return void
 	 */
 	public function on_transaction_recorded( int $user_id, array $transaction ): void {
+		$metadata = is_array( $transaction['metadata'] ?? null ) ? $transaction['metadata'] : array();
+		if ( ! empty( $metadata['addon'] ) ) {
+			return;
+		}
 		if ( $user_id > 0 && 'succeeded' === (string) ( $transaction['status'] ?? '' ) ) {
 			$this->records->close_paid( $user_id, current_time( 'mysql', true ) );
 		}

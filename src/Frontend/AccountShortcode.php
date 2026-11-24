@@ -11,10 +11,13 @@ namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
 use PaywallProjectAccess\Domain\GroupAccount;
+use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Rss\SubscriberFeed;
+use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\SubscriberAdminService;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\ScriptTranslations;
 use PaywallProjectAccess\Support\Settings;
@@ -34,13 +37,15 @@ final class AccountShortcode {
 	 * @param SubscriberFeed          $feed               The subscriber feed service.
 	 * @param CurrencyFormatter|null  $currency_formatter The currency formatter (optional).
 	 * @param ArticleGiftService|null $article_gifts      The gift-article service (optional).
+	 * @param ExtrasView|null         $extras_view        Add-ons and orders cards (optional; read from the container when null).
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
 		private readonly Settings $settings,
 		private readonly SubscriberFeed $feed,
 		private readonly ?CurrencyFormatter $currency_formatter = null,
-		private readonly ?ArticleGiftService $article_gifts = null
+		private readonly ?ArticleGiftService $article_gifts = null,
+		private readonly ?ExtrasView $extras_view = null
 	) {}
 
 	/**
@@ -108,7 +113,6 @@ final class AccountShortcode {
 
 		$management_url      = (string) apply_filters( 'ppaccess_subscription_management_url', '', $user_id, $subscriber, $level );
 		$is_external_managed = (bool) apply_filters( 'ppaccess_subscription_is_external', '' !== $management_url, $user_id, $subscriber );
-		$show_billing_portal = ! $is_external_managed && 1 === (int) $this->settings->get( 'stripe_customer_portal', 0 ) && '' !== $subscriber->customer_id();
 
 		// Determine subscription type.
 		$is_recurring     = '' !== $subscriber->subscription_id();
@@ -152,13 +156,12 @@ final class AccountShortcode {
 			// WooCommerce (and future external gateways) own cancellation,
 			// resumption, plan changes, and billing. The account page offers one
 			// neutral management link instead of Stripe actions.
-			$show_resume         = false;
-			$show_renew          = false;
-			$show_upgrade        = false;
-			$show_new_sub        = false;
-			$show_change_plan    = false;
-			$show_cancel         = false;
-			$show_billing_portal = false;
+			$show_resume      = false;
+			$show_renew       = false;
+			$show_upgrade     = false;
+			$show_new_sub     = false;
+			$show_change_plan = false;
+			$show_cancel      = false;
 		}
 
 		// Present trialing as Active to the subscriber. A "trialing" state can be
@@ -166,14 +169,7 @@ final class AccountShortcode {
 		// (which creates a Stripe trial); surfacing "Trialing" would confuse the
 		// subscriber, so the badge and label mirror an active subscription.
 		$display_status   = ( Subscriber::STATUS_TRIALING === $status ) ? Subscriber::STATUS_ACTIVE : $status;
-		$status_labels    = array(
-			Subscriber::STATUS_ACTIVE         => _x( 'Active', 'account page plan status', 'paywallproject' ),
-			Subscriber::STATUS_PENDING_CANCEL => _x( 'Pending cancel', 'account page plan status', 'paywallproject' ),
-			Subscriber::STATUS_PAST_DUE       => _x( 'Past due', 'account page plan status', 'paywallproject' ),
-			Subscriber::STATUS_CANCELED       => _x( 'Canceled', 'account page plan status', 'paywallproject' ),
-			Subscriber::STATUS_EXPIRED        => _x( 'Expired', 'account page plan status', 'paywallproject' ),
-			Subscriber::STATUS_PENDING        => _x( 'Pending confirmation', 'account page plan status', 'paywallproject' ),
-		);
+		$status_labels    = self::status_labels();
 		$status_label     = $status_labels[ $display_status ] ?? ucwords( str_replace( '_', ' ', $display_status ) );
 		$expires_statuses = array( Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_CANCELED, Subscriber::STATUS_EXPIRED );
 		$expires_val      = $subscriber->expires_at();
@@ -182,10 +178,41 @@ final class AccountShortcode {
 			? __( 'Expires', 'paywallproject' )
 			: __( 'Renews', 'paywallproject' );
 		$show_management  = $is_external_managed && '' !== $management_url;
-		$has_actions      = $show_management || $show_resume || $show_renew || $show_upgrade || $show_new_sub || $show_change_plan || $show_billing_portal;
 		$inactive_note    = Subscriber::STATUS_CANCELED === $status
 			? __( 'Your subscription was canceled.', 'paywallproject' )
 			: __( 'Your subscription has expired.', 'paywallproject' );
+
+		// A reader with add-ons holds several subscriptions, so the card names
+		// the plan and says what its state means for the rest.
+		$extras_view   = $this->extras_view();
+		$addon_summary = $extras_view ? $extras_view->addon_summary( $user_id ) : array(
+			'live'     => 0,
+			'renewing' => 0,
+			'past_due' => 0,
+		);
+		$has_addons    = $addon_summary['live'] > 0;
+		$plan_name     = $level ? $level->name : '';
+		$plan_date     = $subscriber->expires_at() > 0 ? wp_date( (string) get_option( 'date_format' ), $subscriber->expires_at() ) : '';
+		$ending_note   = '';
+		$past_due_note = '';
+		if ( $has_addons ) {
+			$ending_note   = $addon_summary['renewing'] > 0
+				? __( 'Your add-ons keep renewing until you cancel them.', 'paywallproject' )
+				: __( 'Your add-ons end on their own dates.', 'paywallproject' );
+			$past_due_note = 0 === $addon_summary['past_due'] ? __( 'Your add-ons aren’t affected.', 'paywallproject' ) : '';
+			if ( '' !== $plan_name ) {
+				if ( '' !== $plan_date && $subscriber->expires_at() > time() ) {
+					/* translators: 1: plan name, 2: date its access ends. */
+					$inactive_note = sprintf( __( 'Your %1$s plan was canceled. You keep what it includes until %2$s. Your add-ons below are still active.', 'paywallproject' ), $plan_name, $plan_date );
+				} else {
+					$inactive_note = '' !== $plan_date
+					/* translators: 1: plan name, 2: date it ended. */
+					? sprintf( __( 'Your %1$s plan ended on %2$s. Your add-ons below are still active.', 'paywallproject' ), $plan_name, $plan_date )
+					/* translators: %s: plan name. */
+					: sprintf( __( 'Your %s plan has ended. Your add-ons below are still active.', 'paywallproject' ), $plan_name );
+				}
+			}
+		}
 
 		// Collect the subscription actions once so the same buttons can sit in
 		// either hero variant.
@@ -211,7 +238,7 @@ final class AccountShortcode {
 		if ( $show_new_sub ) {
 			$actions[] = array(
 				'url'   => $subscribe_page_url,
-				'label' => __( 'Start new subscription', 'paywallproject' ),
+				'label' => $has_addons ? __( 'Choose a plan', 'paywallproject' ) : __( 'Start new subscription', 'paywallproject' ),
 			);
 		}
 		if ( $show_change_plan ) {
@@ -220,12 +247,8 @@ final class AccountShortcode {
 				'label' => __( 'Change plan', 'paywallproject' ),
 			);
 		}
-		if ( $show_billing_portal ) {
-			$actions[] = array(
-				'action' => 'update-card',
-				'label'  => __( 'Update payment method', 'paywallproject' ),
-			);
-		}
+		// Update card when a payment failed, else Update payment method.
+		$show_update_card = ! $is_external_managed && $is_recurring && $has_active_sub && '' !== $subscriber->customer_id();
 		if ( $show_management ) {
 			$actions[] = array(
 				'url'   => $management_url,
@@ -233,95 +256,414 @@ final class AccountShortcode {
 			);
 		}
 
+		// The plan card keeps the 4.5.x hero: plan, price and Billing history
+		// on top, the date and the buttons along the bottom. Cancel sits in the
+		// Manage menu beside them.
+		$menu        = $show_cancel
+			? '<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-account-action="cancel">' . esc_html__( 'Cancel subscription', 'paywallproject' ) . '</button>'
+			: '';
+		$is_past_due = $has_active_sub && Subscriber::STATUS_PAST_DUE === $status;
+		$is_ending   = $has_active_sub && $is_pending_cancel;
 		ob_start();
-		try {
-			?>
-			<header class="ppaccess-account-header">
-				<h2><?php esc_html_e( 'My account', 'paywallproject' ); ?></h2>
-				<p class="ppaccess-account-sub"><?php esc_html_e( 'Manage your subscription and personal details.', 'paywallproject' ); ?></p>
-			</header>
-
-			<section class="ppaccess-account-card ppaccess-sub-card<?php echo $has_active_sub ? '' : ' ppaccess-sub-card--inactive'; ?>">
-				<div class="ppaccess-sub-card-head">
-					<span class="ppaccess-sub-card-eyebrow"><?php echo esc_html( $has_active_sub ? __( 'Your plan', 'paywallproject' ) : __( 'Subscription', 'paywallproject' ) ); ?></span>
-					<span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( $display_status ); ?>"><?php echo esc_html( $status_label ); ?></span>
-				</div>
-				<?php if ( $has_active_sub ) : ?>
-					<p class="ppaccess-sub-plan"><?php echo esc_html( $level ? $level->name : __( 'Subscription', 'paywallproject' ) ); ?></p>
-					<?php if ( $level && $level->recurring ) : ?>
-						<p class="ppaccess-sub-plan-billing">
-							<?php if ( ! $level->custom_amount_active() ) : ?>
-								<span><?php echo esc_html( $this->formatter()->format( $level->price, $level->currency ) ); ?></span>
-								<span class="ppaccess-sub-plan-billing-separator" aria-hidden="true">&middot;</span>
-							<?php endif; ?>
-							<span><?php echo esc_html( self::billing_cadence_label( $level ) ); ?></span>
-							<?php if ( $show_billing_portal ) : ?>
-								<span class="ppaccess-sub-plan-billing-history">
-									<span class="ppaccess-sub-plan-billing-separator" aria-hidden="true">&middot;</span>
-									<?php $this->print_billing_history_link(); ?>
-								</span>
-							<?php endif; ?>
-						</p>
-					<?php elseif ( $show_billing_portal ) : ?>
-						<p class="ppaccess-sub-plan-billing">
-							<?php $this->print_billing_history_link(); ?>
-						</p>
-					<?php endif; ?>
-					<?php if ( $is_pending_cancel ) : ?>
-						<p class="ppaccess-sub-note"><?php esc_html_e( 'Your subscription is set to cancel at the end of the current billing period.', 'paywallproject' ); ?></p>
-					<?php endif; ?>
-					<?php if ( Subscriber::STATUS_PAST_DUE === $status ) : ?>
-						<p class="ppaccess-sub-note ppaccess-sub-note--warn"><?php esc_html_e( 'Your last payment failed. Please update your payment method to restore access.', 'paywallproject' ); ?></p>
-					<?php endif; ?>
-					<?php if ( $show_expiry || $has_actions ) : ?>
-						<div class="ppaccess-sub-card-footer">
-							<?php if ( $show_expiry ) : ?>
-								<div class="ppaccess-sub-meta">
-									<div class="ppaccess-sub-meta-item">
-										<span class="ppaccess-sub-meta-label"><?php echo esc_html( $date_label ); ?></span>
-										<span class="ppaccess-sub-meta-value"><?php echo $expires_val ? esc_html( wp_date( get_option( 'date_format' ), $expires_val ) ) : esc_html__( 'Never', 'paywallproject' ); ?></span>
-									</div>
-								</div>
-							<?php endif; ?>
-							<?php if ( $has_actions ) : ?>
-								<div class="ppaccess-sub-card-actions"><?php $this->print_action_buttons( $actions ); ?></div>
-							<?php endif; ?>
-						</div>
-					<?php endif; ?>
-				<?php else : ?>
-					<p class="ppaccess-sub-plan"><?php esc_html_e( 'No active subscription', 'paywallproject' ); ?></p>
-					<p class="ppaccess-sub-note"><?php echo esc_html( $inactive_note ); ?></p>
-					<?php if ( $has_actions ) : ?>
-						<div class="ppaccess-sub-card-actions"><?php $this->print_action_buttons( $actions ); ?></div>
-					<?php endif; ?>
-				<?php endif; ?>
-			</section>
-			<?php
-		} finally {
-			$subscription_card = (string) ob_get_clean();
+		if ( $show_update_card && $is_past_due ) {
+			echo '<button type="button" class="ppaccess-button" data-ppaccess-fix-card>' . esc_html__( 'Update card', 'paywallproject' ) . '</button>';
 		}
-
-		$html  = '<div class="ppaccess-account">';
-		$html .= $subscription_card;
-		$html .= $this->render_profile_card( $user_id, $user );
-		$html .= $this->render_feed_card( $user_id );
-		$html .= $this->render_gifts_card( $user_id );
-		$html .= $this->render_integration_cards( $user_id );
-		$html .= $this->render_extra_content_card( $content );
-		$html .= '<div class="ppaccess-form-result" role="status" aria-live="polite"></div>';
-		$html .= $this->render_account_footer( $show_cancel );
-		if ( $show_cancel ) {
-			$html .= $this->render_cancel_modal();
+		$this->print_action_buttons( $actions );
+		if ( $show_update_card && ! $is_past_due ) {
+			echo '<button type="button" class="ppaccess-button" data-ppaccess-fix-card>' . esc_html__( 'Update payment method', 'paywallproject' ) . '</button>';
 		}
+		$buttons = (string) ob_get_clean();
+
+		$notes = array();
+		if ( $is_ending ) {
+			// The date is in the footer, so the note only says what it means.
+			$notes[] = array( __( 'Your subscription is set to cancel at the end of the current billing period.', 'paywallproject' ), false );
+			if ( '' !== $ending_note ) {
+				$notes[] = array( $ending_note, false );
+			}
+		}
+		if ( $is_past_due ) {
+			$notes[] = array(
+				'' !== $plan_date
+					/* translators: %s: date the renewal was due. */
+					? sprintf( __( 'Your renewal on %s didn’t go through. Update your card to keep reading.', 'paywallproject' ), $plan_date )
+					: __( 'Your last payment didn’t go through. Update your card to keep reading.', 'paywallproject' ),
+				true,
+			);
+			if ( '' !== $past_due_note ) {
+				$notes[] = array( $past_due_note, false );
+			}
+		}
+		if ( ! $has_active_sub ) {
+			$notes[] = array( $inactive_note, false );
+		}
+		$priced            = $has_active_sub && $level && $level->recurring;
+		$billing           = $this->render_billing_section( $user_id );
+		$history_link      = '' !== $billing ? $this->billing_history_link() : '';
+		$show_date         = $has_active_sub && $show_expiry && ! $is_past_due;
+		$subscription_card = $this->render_plan_card(
+			array(
+				'active'  => $has_active_sub,
+				'status'  => $display_status,
+				'badge'   => $status_label,
+				'title'   => $has_active_sub
+					? ( $level ? $level->name : __( 'Subscription', 'paywallproject' ) )
+					: ( $has_addons ? __( 'No active plan', 'paywallproject' ) : __( 'No active subscription', 'paywallproject' ) ),
+				'price'   => $priced && ! $level->custom_amount_active() ? $this->formatter()->format( $level->price, $level->currency ) : '',
+				'cadence' => $priced ? self::billing_cadence_label( $level ) : '',
+				'history' => $has_active_sub ? $history_link : '',
+				'include' => $has_active_sub ? IncludedLevels::line( $level, $this->levels ) : '',
+				'notes'   => $notes,
+				'label'   => $show_date ? $date_label : '',
+				'date'    => $show_date ? ( $expires_val ? wp_date( (string) get_option( 'date_format' ), $expires_val ) : __( 'Never', 'paywallproject' ) ) : '',
+				'buttons' => $buttons,
+				'menu'    => $menu,
+			)
+		);
+
+		$view    = $this->extras_view();
+		$addons  = trim( $this->render_extras_cards( $user_id ) );
+		$orders  = $view ? trim( $view->orders_section( $user_id ) ) : '';
+		$payment = $this->render_payment_section( $user_id, $subscriber, $show_update_card || '' !== $addons );
+		$gifts   = trim( $this->render_gifts_card( $user_id ) );
+		$group   = trim( $this->render_group_section( $user_id ) );
+		$more    = trim( $this->render_integration_cards( $user_id ) );
+		$profile = $this->render_profile_card( $user_id, $user, $this->render_feed_card( $user_id ) );
+
+		// One section per tab, NYT style: the side nav switches what shows.
+		// Without the script every panel shows, one after another.
+		$panels = array(
+			'subscriptions' => array(
+				__( 'Subscriptions', 'paywallproject' ),
+				'<section class="ppaccess-account-section" id="ppaccess-subscriptions"><h2 class="ppaccess-account-section-title ppaccess-visually-hidden">' . esc_html__( 'Your subscriptions', 'paywallproject' ) . '</h2>' . $subscription_card . $addons . '</section>'
+				. $payment
+				. $this->render_extra_content_card( $content ),
+			),
+		);
+		if ( '' !== $orders ) {
+			$panels['orders'] = array( __( 'Orders & delivery', 'paywallproject' ), $orders );
+		}
+		if ( '' !== $billing ) {
+			$panels['billing'] = array( __( 'Billing history', 'paywallproject' ), $billing );
+		}
+		if ( '' !== $gifts ) {
+			$panels['gifts'] = array( __( 'Gifts', 'paywallproject' ), $gifts );
+		}
+		if ( '' !== $group ) {
+			$panels['group'] = array( __( 'Group account', 'paywallproject' ), $group );
+		}
+		$panels['profile'] = array( __( 'Profile', 'paywallproject' ), $profile . $more );
+
+		$html  = '<div class="ppaccess-account ppaccess-account--sections" data-ppaccess-account-tabs>';
+		$html .= $this->render_greeting( $user );
+		$html .= $this->render_account_nav( array_map( static fn( array $p ): string => $p[0], $panels ) );
+		$html .= '<div class="ppaccess-account-main">';
+		$html .= '<div class="ppaccess-form-result" role="status" aria-live="polite" data-ppaccess-account-result></div>';
+		foreach ( $panels as $key => $panel ) {
+			$html .= '<div class="ppaccess-account-panel" id="ppaccess-' . esc_attr( $key ) . '-tab" data-ppaccess-panel="' . esc_attr( $key ) . '">' . $panel[1] . '</div>';
+		}
+		$html .= $this->render_account_footer();
 		$html .= '</div>';
+		if ( $show_cancel ) {
+			$html .= $this->render_cancel_modal( $user_id );
+		}
+		if ( $show_resume ) {
+			$html .= $this->render_resume_modal( $user_id );
+		}
+		$html .= $this->render_card_panel( $html );
+		$html .= '</div>';
+		return $html;
+	}
 
-		// Append group account section if this user has a group.
-		return $html . $this->render_group_section( $user_id );
+	/**
+	 * The plan card: plan, price and Billing history on top, then any notes,
+	 * then the date and the buttons along the bottom.
+	 *
+	 * @param array{active:bool,status:string,badge:string,title:string,price:string,cadence:string,history:string,include:string,notes:array<int,array{0:string,1:bool}>,label:string,date:string,buttons:string,menu:string} $card Card parts; history, buttons and menu are escaped HTML.
+	 * @return string HTML.
+	 */
+	private function render_plan_card( array $card ): string {
+		$html  = '<section class="ppaccess-account-card ppaccess-sub-card' . ( $card['active'] ? '' : ' ppaccess-sub-card--inactive' ) . '" data-ppaccess-plan data-plan-status="' . esc_attr( $card['status'] ) . '">';
+		$html .= '<div class="ppaccess-sub-card-head"><span class="ppaccess-sub-card-eyebrow">' . esc_html( $card['active'] ? __( 'Your plan', 'paywallproject' ) : __( 'Subscription', 'paywallproject' ) ) . '</span>';
+		$html .= '<span class="ppaccess-status-badge ppaccess-status-' . esc_attr( $card['status'] ) . '">' . esc_html( $card['badge'] ) . '</span></div>';
+		$html .= '<h3 class="ppaccess-sub-plan">' . esc_html( $card['title'] ) . '</h3>';
+		$bits  = array_filter( array( esc_html( $card['price'] ), esc_html( $card['cadence'] ), $card['history'] ), static fn( string $bit ): bool => '' !== $bit );
+		if ( $bits ) {
+			$html .= '<p class="ppaccess-sub-plan-billing"><span>' . implode( '</span><span class="ppaccess-sub-plan-billing-separator" aria-hidden="true">&middot;</span><span>', $bits ) . '</span></p>';
+		}
+		if ( '' !== $card['include'] ) {
+			$html .= '<p class="ppaccess-includes-free">' . esc_html( $card['include'] ) . '</p>';
+		}
+		foreach ( $card['notes'] as $note ) {
+			$html .= '<p class="ppaccess-sub-note' . ( $note[1] ? ' ppaccess-sub-note--warn' : '' ) . '">' . esc_html( $note[0] ) . '</p>';
+		}
+		$actions = '' !== trim( $card['buttons'] . $card['menu'] )
+			? '<div class="ppaccess-sub-card-actions">' . $card['buttons'] . ExtrasView::menu( $card['menu'] ) . '</div>'
+			: '';
+		if ( '' !== $card['date'] || '' !== $actions ) {
+			$html .= '<div class="ppaccess-sub-card-footer">';
+			if ( '' !== $card['date'] ) {
+				$html .= '<div class="ppaccess-sub-meta"><div class="ppaccess-sub-meta-item"><span class="ppaccess-sub-meta-label">' . esc_html( $card['label'] ) . '</span><span class="ppaccess-sub-meta-value">' . esc_html( $card['date'] ) . '</span></div></div>';
+			}
+			$html .= $actions . '</div>';
+		}
+		return $html . '</section>';
+	}
+
+	/**
+	 * "Billing history ↗" on the plan card, opening the Billing history tab.
+	 *
+	 * @return string HTML.
+	 */
+	private function billing_history_link(): string {
+		return '<a href="#billing" class="ppaccess-sub-billing-history-link" data-ppaccess-tab-link="billing">'
+			. esc_html__( 'Billing history', 'paywallproject' )
+			. '<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h6v6M10 2 3 9"/></svg></a>';
+	}
+
+	/**
+	 * The side nav: one link per section on the page, then Sign out. A row
+	 * of links across the top on phones.
+	 *
+	 * @param array<string,string> $sections Labels by tab key.
+	 * @return string HTML.
+	 */
+	private function render_account_nav( array $sections ): string {
+		$html  = '<nav class="ppaccess-account-nav" aria-label="' . esc_attr__( 'My account', 'paywallproject' ) . '"><ul>';
+		$first = true;
+		foreach ( $sections as $id => $label ) {
+			$html .= '<li><a href="#' . esc_attr( $id ) . '" data-ppaccess-tab="' . esc_attr( $id ) . '"' . ( $first ? ' aria-current="true"' : '' ) . '>' . esc_html( $label ) . '</a></li>';
+			$first = false;
+		}
+		$html .= '</ul></nav>';
+		return $html;
+	}
+
+	/**
+	 * The header: photo or initials, "Hi, Ana", and how long they've been a
+	 * member. Sign out is a row at the bottom of the page.
+	 *
+	 * @param \WP_User|false $user Reader.
+	 * @return string HTML.
+	 */
+	private function render_greeting( $user ): string {
+		$user_id = $user ? (int) $user->ID : 0;
+		$first   = $user ? trim( (string) $user->first_name ) : '';
+		$last    = $user ? trim( (string) $user->last_name ) : '';
+		$photo   = $user_id > 0 ? ( new ProfilePhoto() )->url( $user_id ) : '';
+		$since   = $user && ! empty( $user->user_registered ) ? strtotime( (string) $user->user_registered . ' UTC' ) : false;
+		/* translators: %s: reader's first name. */
+		$hello = '' !== $first ? sprintf( __( 'Hi, %s', 'paywallproject' ), $first ) : __( 'Hi there', 'paywallproject' );
+		$html  = '<header class="ppaccess-account-header"><div class="ppaccess-account-avatar" aria-hidden="true">';
+		$html .= '' !== $photo ? '<img src="' . esc_url( $photo ) . '" alt="">' : esc_html( ProfilePhoto::initials( $first, $last, $user ? (string) $user->user_email : '' ) );
+		$html .= '</div><div class="ppaccess-account-hello"><h2>' . esc_html( $hello ) . '</h2>';
+		if ( $since ) {
+			/* translators: %s: month and year the reader joined. */
+			$html .= '<p>' . esc_html( sprintf( __( 'Member since %s', 'paywallproject' ), wp_date( 'F Y', $since ) ) ) . '</p>';
+		}
+		$html .= '</div></header>';
+		return $html;
+	}
+
+	/**
+	 * What the payment row says under the card: where it is used, or that a
+	 * payment on it failed and when.
+	 *
+	 * @param Subscriber $subscriber Reader.
+	 * @param bool       $failed     Whether a plan or add-on payment failed.
+	 * @return string
+	 */
+	private function payment_row_note( Subscriber $subscriber, bool $failed ): string {
+		if ( ! $failed ) {
+			return __( 'Used for all your subscriptions', 'paywallproject' );
+		}
+		if ( Subscriber::STATUS_PAST_DUE === $subscriber->status() && $subscriber->expires_at() > 0 ) {
+			/* translators: %s: date the card was declined. */
+			return sprintf( __( 'Declined on %s', 'paywallproject' ), wp_date( (string) get_option( 'date_format' ), $subscriber->expires_at() ) );
+		}
+		return __( 'A payment on this card was declined', 'paywallproject' );
+	}
+
+	/**
+	 * Payment information: a note when something failed, the next payment
+	 * with the billing history link, and the one payment method everything
+	 * uses, with Update.
+	 *
+	 * @param int        $user_id    Reader.
+	 * @param Subscriber $subscriber Their plan.
+	 * @param bool       $show       Whether they have anything Stripe bills.
+	 * @return string HTML.
+	 */
+	private function render_payment_section( int $user_id, Subscriber $subscriber, bool $show ): string {
+		$view = $this->extras_view();
+		if ( ! $show || null === $view || '' === $subscriber->customer_id() ) {
+			return '';
+		}
+		$summary = $view->addon_summary( $user_id );
+		$failed  = Subscriber::STATUS_PAST_DUE === $subscriber->status() || $summary['past_due'] > 0;
+		// The soonest renewal of anything Stripe bills: the plan, an add-on
+		// or a product, so a monthly add-on on a yearly plan, or add-ons that
+		// carry on after the plan was cancelled, show the right date.
+		$plan_renews = in_array( $subscriber->status(), array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING ), true ) && '' !== $subscriber->subscription_id() && $subscriber->expires_at() > time();
+		$dates       = array_filter( array( $plan_renews ? $subscriber->expires_at() : 0, $view->next_renewal( $user_id ) ) );
+		$next        = $dates ? min( $dates ) : 0;
+		$method      = $view->payment_label( $user_id, $subscriber->subscription_id() );
+		ob_start();
+		?>
+		<section class="ppaccess-account-section ppaccess-payment-info" id="ppaccess-payment" data-ppaccess-payment-info>
+			<h2 class="ppaccess-account-section-title"><?php esc_html_e( 'Payment', 'paywallproject' ); ?></h2>
+			<div class="ppaccess-account-rows">
+				<div class="ppaccess-account-row<?php echo $failed ? ' is-declined' : ''; ?>">
+					<?php echo ExtrasView::brand_logo( $method ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?>
+					<div class="ppaccess-account-row-grow"><span class="ppaccess-account-row-label" data-ppaccess-payment-method><?php echo esc_html( '' !== $method ? $method : __( 'None on file', 'paywallproject' ) ); ?></span><span class="ppaccess-account-row-value"><?php echo esc_html( $this->payment_row_note( $subscriber, $failed ) ); ?></span></div>
+					<button type="button" class="ppaccess-pill" data-ppaccess-fix-card><?php esc_html_e( 'Change', 'paywallproject' ); ?></button>
+				</div>
+				<?php if ( $next > 0 ) : ?>
+					<a class="ppaccess-account-row ppaccess-account-row--link" href="#billing" data-ppaccess-tab-link="billing">
+						<div class="ppaccess-account-row-grow"><span class="ppaccess-account-row-label"><?php esc_html_e( 'Next payment', 'paywallproject' ); ?></span><span class="ppaccess-account-row-value"><?php echo esc_html( wp_date( (string) get_option( 'date_format' ), $next ) ); ?></span></div>
+						<span class="ppaccess-account-row-more"><?php esc_html_e( 'View billing history', 'paywallproject' ); ?> <span aria-hidden="true">›</span></span>
+					</a>
+				<?php endif; ?>
+			</div>
+		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Billing history: the reader's payments as recorded here, each with a
+	 * link to Stripe's receipt. Empty when there are none.
+	 *
+	 * @param int $user_id Reader.
+	 * @return string HTML.
+	 */
+	private function render_billing_section( int $user_id ): string {
+		$rows = array_values(
+			array_filter(
+				( new \PaywallProjectAccess\Subscriptions\TransactionRepository() )->recent_for_user( $user_id, 24 ),
+				static fn( $r ): bool => is_array( $r ) && in_array( (string) ( $r['status'] ?? '' ), array( 'succeeded', 'refunded', 'partially_refunded' ), true ) && (float) ( $r['amount'] ?? 0 ) > 0
+			)
+		);
+		if ( array() === $rows ) {
+			return '';
+		}
+		$view  = $this->extras_view();
+		$date  = (string) get_option( 'date_format' );
+		$nonce = wp_create_nonce( 'wp_rest' );
+		ob_start();
+		?>
+		<section class="ppaccess-account-section ppaccess-billing" id="ppaccess-billing" data-ppaccess-billing>
+			<h2 class="ppaccess-account-section-title"><?php esc_html_e( 'Billing history', 'paywallproject' ); ?></h2>
+			<div class="ppaccess-account-rows">
+			<?php foreach ( $rows as $row ) : ?>
+				<?php
+				$level = (int) $row['level_id'] > 0 ? $this->levels->find( (int) $row['level_id'] ) : null;
+				$meta  = json_decode( (string) ( $row['metadata'] ?? '' ), true );
+				$what  = $level ? $level->name : ( $view && is_array( $meta ) && ! empty( $meta['order_ids'] ) ? $view->order_names( array_map( 'intval', (array) $meta['order_ids'] ) ) : '' );
+				$when  = strtotime( (string) $row['created_at'] . ' UTC' );
+				$state = 'succeeded' === $row['status'] ? __( 'Paid', 'paywallproject' ) : __( 'Refunded', 'paywallproject' );
+				?>
+				<div class="ppaccess-account-row" data-ppaccess-billing-row>
+					<div>
+						<span class="ppaccess-account-row-label"><?php echo esc_html( '' !== $what ? $what : __( 'Payment', 'paywallproject' ) ); ?></span>
+						<span class="ppaccess-account-row-value"><?php echo esc_html( ( $when ? wp_date( $date, $when ) : '' ) . ' · ' . $this->formatter()->format( (float) $row['amount'], (string) $row['currency'] ) . ' · ' . $state ); ?></span>
+					</div>
+					<?php if ( '' !== (string) ( $row['gateway_txn_id'] ?? '' ) && 'stripe' === (string) ( $row['gateway'] ?? '' ) ) : ?>
+						<a href="
+						<?php
+						echo esc_url(
+							add_query_arg(
+								array(
+									'txn'      => (int) $row['id'],
+									'_wpnonce' => $nonce,
+								),
+								rest_url( 'ppaccess/v1/public/account/receipt' )
+							)
+						);
+						?>
+									" target="_blank" rel="noopener"><?php esc_html_e( 'Receipt', 'paywallproject' ); ?></a>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+			</div>
+		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Status labels readers see.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function status_labels(): array {
+		return array(
+			Subscriber::STATUS_ACTIVE         => _x( 'Active', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PENDING_CANCEL => _x( 'Ending', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PAST_DUE       => _x( 'Past due', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_CANCELED       => _x( 'Canceled', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_EXPIRED        => _x( 'Expired', 'account page plan status', 'paywallproject' ),
+			Subscriber::STATUS_PENDING        => _x( 'Pending confirmation', 'account page plan status', 'paywallproject' ),
+		);
+	}
+
+	/**
+	 * The reader's extras and orders cards.
+	 *
+	 * @param int $user_id Current user ID.
+	 * @return string HTML, or '' when there is nothing to show.
+	 */
+	private function render_extras_cards( int $user_id ): string {
+		$view = $this->extras_view();
+		if ( null === $view ) {
+			return '';
+		}
+		$subscriber = Subscriber::for_user( $user_id );
+		// Add-ons are offered while the plan is live, as the plan card shows it,
+		// not through the paid days left on a plan that was cancelled.
+		$live = $subscriber && $subscriber->is_active() && in_array( $subscriber->status(), array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_PAST_DUE ), true );
+		$html = $view->account_cards( $user_id, $subscriber ? $subscriber->level_id() : 0, $live );
+		if ( '' !== $html ) {
+			wp_enqueue_script( 'ppaccess-extras' );
+		}
+		return $html;
+	}
+
+	/**
+	 * The card field every "Update card" and "Update payment method" opens,
+	 * once per page and only when one of them is there.
+	 *
+	 * @param string $page The account page so far.
+	 * @return string HTML.
+	 */
+	private function render_card_panel( string $page ): string {
+		$view = $this->extras_view();
+		if ( null === $view || ! preg_match( '/data-ppaccess-fix-card[\s>]/', $page ) ) {
+			return '';
+		}
+		wp_enqueue_script( 'ppaccess-extras' );
+		$plan  = Subscriber::for_user( get_current_user_id() );
+		$level = $plan && $plan->level_id() ? $this->levels->find( $plan->level_id() ) : null;
+		return $view->card_panel( $level ? (string) $level->currency : 'USD', $view->payment_label( get_current_user_id(), $plan ? $plan->subscription_id() : '' ) );
+	}
+
+	/**
+	 * The add-ons and orders view, when extras are wired up.
+	 *
+	 * @return ExtrasView|null
+	 */
+	private function extras_view(): ?ExtrasView {
+		if ( null !== $this->extras_view ) {
+			return $this->extras_view;
+		}
+		$container = \PaywallProjectAccess\Plugin::instance()->container();
+		return $container->has( ExtrasView::class ) ? $container->get( ExtrasView::class ) : null;
 	}
 
 	/**
 	 * Account page for a group owner without a subscriber record, or a group
-	 * member: profile, extra content and footer, then the group section.
+	 * member: add-ons, profile, extra content and footer, then the group
+	 * section.
 	 *
 	 * @param int            $user_id Current user ID.
 	 * @param \WP_User|false $user    Current user object.
@@ -331,10 +673,12 @@ final class AccountShortcode {
 	private function render_group_only_account( int $user_id, $user, ?string $content ): string {
 		$html  = '<div class="ppaccess-account">';
 		$html .= '<header class="ppaccess-account-header"><h2>' . esc_html__( 'My account', 'paywallproject' ) . '</h2></header>';
+		$html .= $this->render_extras_cards( $user_id );
 		$html .= $this->render_profile_card( $user_id, $user );
 		$html .= $this->render_extra_content_card( $content );
 		$html .= '<div class="ppaccess-form-result" role="status" aria-live="polite"></div>';
 		$html .= $this->render_account_footer();
+		$html .= $this->render_card_panel( $html );
 		$html .= '</div>';
 
 		return $html . $this->render_group_section( $user_id );
@@ -381,17 +725,6 @@ final class AccountShortcode {
 		}
 	}
 
-	/**
-	 * Print the small "Billing history" link on the plan card. It opens the
-	 * same Stripe customer portal as "Update payment method" (via the shared
-	 * account-action handler), where past invoices and receipts are listed.
-	 */
-	private function print_billing_history_link(): void {
-		echo '<a href="#" class="ppaccess-sub-billing-history-link" data-ppaccess-account-action="update-card">'
-			. esc_html__( 'Billing history', 'paywallproject' )
-			. '<svg aria-hidden="true" focusable="false" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h6v6M10 2 3 9"/></svg>'
-			. '</a>';
-	}
 
 	/**
 	 * Build the customer-facing billing cadence for a recurring level.
@@ -695,64 +1028,84 @@ final class AccountShortcode {
 	 *
 	 * @param int            $user_id Current user ID.
 	 * @param \WP_User|false $user    Current user object.
+	 * @param string         $more_rows More rows for the card, escaped.
 	 * @return string HTML.
 	 */
-	private function render_profile_card( int $user_id, $user ): string {
+	private function render_profile_card( int $user_id, $user, string $more_rows = '' ): string {
 		$first = (string) get_user_meta( $user_id, 'first_name', true );
 		$last  = (string) get_user_meta( $user_id, 'last_name', true );
 		$email = $user ? (string) $user->user_email : '';
 		$photo = ( new ProfilePhoto() )->url( $user_id );
+		$name  = trim( $first . ' ' . $last );
 		ob_start();
 		try {
 			?>
-		<section class="ppaccess-account-card">
-			<h3 class="ppaccess-account-card-title"><?php esc_html_e( 'Profile', 'paywallproject' ); ?></h3>
-			<div class="ppaccess-profile-photo" data-ppaccess-profile-photo>
-				<div class="ppaccess-profile-photo-avatar" aria-hidden="true">
-					<img class="ppaccess-profile-photo-img" alt=""<?php echo '' !== $photo ? ' src="' . esc_url( $photo ) . '"' : ' hidden'; ?>>
-					<span class="ppaccess-profile-photo-initials"<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php echo esc_html( ProfilePhoto::initials( $first, $last, $email ) ); ?></span>
-				</div>
-				<div class="ppaccess-profile-photo-body">
-					<div class="ppaccess-profile-photo-actions">
-						<label class="ppaccess-button ppaccess-button--secondary ppaccess-profile-photo-upload">
-							<span data-ppaccess-photo-label-upload<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Upload photo', 'paywallproject' ); ?></span>
-							<span data-ppaccess-photo-label-change<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Change photo', 'paywallproject' ); ?></span>
-							<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/gif,image/webp" class="ppaccess-visually-hidden" data-ppaccess-photo-input>
-						</label>
-						<button type="button" class="ppaccess-button ppaccess-button--link" data-ppaccess-photo-remove<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Remove', 'paywallproject' ); ?></button>
+		<section class="ppaccess-account-card ppaccess-account-section ppaccess-profile" data-ppaccess-profile>
+			<h2 class="ppaccess-account-section-title"><?php esc_html_e( 'Your profile', 'paywallproject' ); ?></h2>
+			<div class="ppaccess-account-rows">
+			<div class="ppaccess-account-row ppaccess-profile-photo" data-ppaccess-profile-photo>
+				<div class="ppaccess-profile-photo-main">
+					<div class="ppaccess-profile-photo-avatar" aria-hidden="true">
+						<img class="ppaccess-profile-photo-img" alt=""<?php echo '' !== $photo ? ' src="' . esc_url( $photo ) . '"' : ' hidden'; ?>>
+						<span class="ppaccess-profile-photo-initials"<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php echo esc_html( ProfilePhoto::initials( $first, $last, $email ) ); ?></span>
 					</div>
-					<p class="ppaccess-field-hint"><?php esc_html_e( 'JPG, PNG, GIF or WebP, up to 2 MB.', 'paywallproject' ); ?></p>
-					<p class="ppaccess-profile-photo-error" role="alert" hidden></p>
-				</div>
-			</div>
-			<div class="ppaccess-profile-fields">
-				<div class="ppaccess-form-grid">
-					<div class="ppaccess-form-field">
-						<label for="ppaccess-first-name"><?php esc_html_e( 'First name', 'paywallproject' ); ?></label>
-						<input id="ppaccess-first-name" type="text" name="first_name" class="ppaccess-input" value="<?php echo esc_attr( $first ); ?>">
-					</div>
-					<div class="ppaccess-form-field">
-						<label for="ppaccess-last-name"><?php esc_html_e( 'Last name', 'paywallproject' ); ?></label>
-						<input id="ppaccess-last-name" type="text" name="last_name" class="ppaccess-input" value="<?php echo esc_attr( $last ); ?>">
-					</div>
-					<div class="ppaccess-form-field ppaccess-full">
-						<label for="ppaccess-email"><?php esc_html_e( 'Email address', 'paywallproject' ); ?></label>
-						<input id="ppaccess-email" type="email" name="email" class="ppaccess-input" value="<?php echo esc_attr( $email ); ?>">
-					</div>
-					<div class="ppaccess-form-field">
-						<label for="ppaccess-new-password"><?php esc_html_e( 'New password', 'paywallproject' ); ?></label>
-						<input id="ppaccess-new-password" type="password" name="new_password" class="ppaccess-input" autocomplete="new-password">
-					</div>
-					<div class="ppaccess-form-field">
-						<label for="ppaccess-confirm-password"><?php esc_html_e( 'Confirm new password', 'paywallproject' ); ?></label>
-						<input id="ppaccess-confirm-password" type="password" name="confirm_password" class="ppaccess-input" autocomplete="new-password">
+					<div>
+						<span class="ppaccess-account-row-label"><?php esc_html_e( 'Photo', 'paywallproject' ); ?></span>
+						<span class="ppaccess-account-row-value"><?php esc_html_e( 'JPG, PNG, GIF or WebP, up to 2 MB.', 'paywallproject' ); ?></span>
+						<p class="ppaccess-profile-photo-error" role="alert" hidden></p>
 					</div>
 				</div>
-				<p class="ppaccess-field-hint"><?php esc_html_e( 'Leave the password fields blank to keep your current password.', 'paywallproject' ); ?></p>
-				<div class="ppaccess-profile-actions">
-					<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-account-action="update-profile"><?php esc_html_e( 'Save profile', 'paywallproject' ); ?></button>
+				<div class="ppaccess-account-row-links">
+					<label class="ppaccess-link-button ppaccess-profile-photo-upload">
+						<span data-ppaccess-photo-label-upload<?php echo '' !== $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Upload photo', 'paywallproject' ); ?></span>
+						<span data-ppaccess-photo-label-change<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Change photo', 'paywallproject' ); ?></span>
+						<input type="file" name="profile_photo" accept="image/jpeg,image/png,image/gif,image/webp" class="ppaccess-visually-hidden" data-ppaccess-photo-input>
+					</label>
+					<button type="button" class="ppaccess-link-button" data-ppaccess-photo-remove<?php echo '' === $photo ? ' hidden' : ''; ?>><?php esc_html_e( 'Remove', 'paywallproject' ); ?></button>
 				</div>
 			</div>
+			<div class="ppaccess-account-row">
+				<div><span class="ppaccess-account-row-label"><?php esc_html_e( 'Name', 'paywallproject' ); ?></span><span class="ppaccess-account-row-value"><?php echo esc_html( '' !== $name ? $name : __( 'Not set', 'paywallproject' ) ); ?></span></div>
+				<button type="button" class="ppaccess-pill" data-ppaccess-open-modal="profile-name"><?php esc_html_e( 'Update', 'paywallproject' ); ?></button>
+			</div>
+			<div class="ppaccess-account-row">
+				<div><span class="ppaccess-account-row-label"><?php esc_html_e( 'Email address', 'paywallproject' ); ?></span><span class="ppaccess-account-row-value"><?php echo esc_html( $email ); ?></span></div>
+				<button type="button" class="ppaccess-pill" data-ppaccess-open-modal="profile-email"><?php esc_html_e( 'Update', 'paywallproject' ); ?></button>
+			</div>
+			<div class="ppaccess-account-row">
+				<div><span class="ppaccess-account-row-label"><?php esc_html_e( 'Password', 'paywallproject' ); ?></span><span class="ppaccess-account-row-value">••••••••••••</span></div>
+				<button type="button" class="ppaccess-pill" data-ppaccess-open-modal="profile-password"><?php esc_html_e( 'Update', 'paywallproject' ); ?></button>
+			</div>
+			<?php echo $this->render_shipping_row( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_shipping_row(). ?>
+			<?php echo $more_rows; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built and escaped by this class. ?>
+			</div>
+			<?php
+			$this->print_profile_dialog(
+				'profile-name',
+				__( 'Update your name', 'paywallproject' ),
+				'<div class="ppaccess-form-field"><label for="ppaccess-first-name">' . esc_html__( 'First name', 'paywallproject' ) . '</label><input id="ppaccess-first-name" type="text" name="first_name" class="ppaccess-input" value="' . esc_attr( $first ) . '" autocomplete="given-name"></div>'
+				. '<div class="ppaccess-form-field"><label for="ppaccess-last-name">' . esc_html__( 'Last name', 'paywallproject' ) . '</label><input id="ppaccess-last-name" type="text" name="last_name" class="ppaccess-input" value="' . esc_attr( $last ) . '" autocomplete="family-name"></div>'
+			);
+			$this->print_profile_dialog(
+				'profile-email',
+				__( 'Update your email address', 'paywallproject' ),
+				'<div class="ppaccess-form-field"><label for="ppaccess-email">' . esc_html__( 'Email address', 'paywallproject' ) . '</label><input id="ppaccess-email" type="email" name="email" class="ppaccess-input" value="' . esc_attr( $email ) . '" autocomplete="email"></div>'
+			);
+			if ( $this->reader_edits_shipping() ) {
+				$this->print_profile_dialog(
+					'profile-shipping',
+					__( 'Update your shipping address', 'paywallproject' ),
+					ExtrasView::address_fields( ExtrasView::saved_address( $user_id ) ),
+					'update-shipping'
+				);
+			}
+			$this->print_profile_dialog(
+				'profile-password',
+				__( 'Update your password', 'paywallproject' ),
+				'<div class="ppaccess-form-field"><label for="ppaccess-new-password">' . esc_html__( 'New password', 'paywallproject' ) . '</label><input id="ppaccess-new-password" type="password" name="new_password" class="ppaccess-input" autocomplete="new-password"></div>'
+				. '<div class="ppaccess-form-field"><label for="ppaccess-confirm-password">' . esc_html__( 'Confirm new password', 'paywallproject' ) . '</label><input id="ppaccess-confirm-password" type="password" name="confirm_password" class="ppaccess-input" autocomplete="new-password"></div>'
+			);
+			?>
 		</section>
 			<?php
 		} finally {
@@ -762,39 +1115,133 @@ final class AccountShortcode {
 	}
 
 	/**
-	 * Render the "your personal RSS feed" card for an active subscriber.
-	 * Returns an empty string when the feature is disabled in settings, or
-	 * for anyone without an active subscription.
+	 * Whether readers may change their own shipping address here.
+	 *
+	 * @return bool
+	 */
+	private function reader_edits_shipping(): bool {
+		return 1 === (int) $this->settings->get( 'reader_edit_shipping', 0 );
+	}
+
+	/**
+	 * The shipping address row, for a reader who has one or whose plan asks
+	 * for one. Read-only unless the publisher lets readers change it; then
+	 * Update opens a form and the admin is emailed the change.
+	 *
+	 * @param int $user_id Reader.
+	 * @return string HTML, or '' when there is nothing to show.
+	 */
+	private function render_shipping_row( int $user_id ): string {
+		$saved = get_user_meta( $user_id, SubscriberAdminService::META_SHIPPING, true );
+		$saved = is_array( $saved ) ? array_filter( array_map( 'strval', $saved ) ) : array();
+		if ( array() === $saved && ! $this->plan_asks_for_shipping( $user_id ) ) {
+			return '';
+		}
+		$text = str_replace( "\n", ', ', EmailService::format_address( $saved ) );
+		$html = '<div class="ppaccess-account-row ppaccess-shipping-row" data-ppaccess-shipping-row><div>'
+			. '<span class="ppaccess-account-row-label">' . esc_html__( 'Shipping address', 'paywallproject' ) . '</span>'
+			. '<span class="ppaccess-account-row-value">' . esc_html( '' !== $text ? $text : __( 'Not set', 'paywallproject' ) ) . '</span>';
+		if ( $this->reader_edits_shipping() ) {
+			return $html . '</div><button type="button" class="ppaccess-pill" data-ppaccess-open-modal="profile-shipping">' . esc_html__( 'Update', 'paywallproject' ) . '</button></div>';
+		}
+		$note = $this->shipping_note();
+		return $html . ( '' !== $note ? '<span class="ppaccess-account-row-value ppaccess-shipping-ask">' . $note . '</span>' : '' ) . '</div></div>';
+	}
+
+	/**
+	 * The note under a read-only address, as the publisher wrote it, with
+	 * {email} as a link to their address. '' when switched off (the default).
+	 *
+	 * @return string HTML.
+	 */
+	private function shipping_note(): string {
+		if ( 1 !== (int) $this->settings->get( 'shipping_note_enabled', 0 ) ) {
+			return '';
+		}
+		$message = trim( (string) $this->settings->get( 'shipping_note_message', '' ) );
+		$email   = sanitize_email( (string) $this->settings->get( 'shipping_note_email', '' ) );
+		if ( '' === $message ) {
+			$message = '' !== $email ? self::default_shipping_note() : __( 'To change your shipping address, contact us.', 'paywallproject' );
+		}
+		$link = '' !== $email ? '<a href="' . esc_url( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a>' : '';
+		return str_replace( esc_html( '{email}' ), $link, esc_html( $message ) );
+	}
+
+	/**
+	 * The note's wording when the publisher hasn't written one.
+	 *
+	 * @return string
+	 */
+	public static function default_shipping_note(): string {
+		return __( 'To change your shipping address, email us at {email}.', 'paywallproject' );
+	}
+
+	/**
+	 * Whether the reader's plan collects a shipping address at checkout.
+	 *
+	 * @param int $user_id Reader.
+	 * @return bool
+	 */
+	private function plan_asks_for_shipping( int $user_id ): bool {
+		$subscriber = Subscriber::for_user( $user_id );
+		$level      = $subscriber && $subscriber->level_id() > 0 ? $this->levels->find( $subscriber->level_id() ) : null;
+		return $level && FormFields::HIDDEN !== (string) ( $level->form_fields['shipping'] ?? FormFields::HIDDEN );
+	}
+
+	/**
+	 * One small dialog for a profile field, saved with the account's
+	 * update-profile action.
+	 *
+	 * @param string $name   Dialog name.
+	 * @param string $title  Title.
+	 * @param string $fields Field markup, already escaped.
+	 * @param string $action Account action the Save button runs.
+	 * @return void
+	 */
+	private function print_profile_dialog( string $name, string $title, string $fields, string $action = 'update-profile' ): void {
+		?>
+		<div class="ppaccess-modal" data-ppaccess-modal="<?php echo esc_attr( $name ); ?>" hidden>
+			<div class="ppaccess-modal__backdrop" data-ppaccess-modal-close></div>
+			<div class="ppaccess-modal__dialog ppaccess-modal__dialog--wide ppaccess-profile-dialog" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr( $title ); ?>">
+				<h3 class="ppaccess-modal__title"><?php echo esc_html( $title ); ?></h3>
+				<?php echo $fields; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the caller. ?>
+				<div class="ppaccess-modal__actions">
+					<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-modal-close><?php esc_html_e( 'Not now', 'paywallproject' ); ?></button>
+					<button type="button" class="ppaccess-button" data-ppaccess-account-action="<?php echo esc_attr( $action ); ?>"><?php esc_html_e( 'Save', 'paywallproject' ); ?></button>
+				</div>
+				<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The personal RSS feed, as one row of the profile: Copy link, and Reset
+	 * for the rare reader whose link leaked.
 	 *
 	 * @param int $user_id Current user ID.
 	 * @return string HTML or empty string.
 	 */
 	private function render_feed_card( int $user_id ): string {
-		if ( ! $this->feed->is_enabled() ) {
-			return '';
-		}
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
+		if ( ! $this->feed->access_for( $user_id )->allowed() ) {
 			return '';
 		}
 		$feed_url = $this->feed->feed_url_for_user( $user_id );
 		ob_start();
 		try {
 			?>
-		<section class="ppaccess-account-card">
-			<h3 class="ppaccess-account-card-title"><?php esc_html_e( 'RSS feed', 'paywallproject' ); ?></h3>
-			<p class="ppaccess-field-hint"><?php esc_html_e( 'Add this personal link to your feed reader to get full articles, including subscriber-only content.', 'paywallproject' ); ?></p>
-			<div class="ppaccess-form-grid">
-				<div class="ppaccess-form-field ppaccess-full">
-					<label for="ppaccess-rss-feed-url"><?php esc_html_e( 'Your feed URL', 'paywallproject' ); ?></label>
-					<input id="ppaccess-rss-feed-url" type="text" class="ppaccess-input" value="<?php echo esc_attr( $feed_url ); ?>" readonly>
-				</div>
+		<div class="ppaccess-account-row ppaccess-feed-row" data-ppaccess-feed>
+			<div>
+				<span class="ppaccess-account-row-label"><?php esc_html_e( 'Personal RSS feed', 'paywallproject' ); ?></span>
+				<span class="ppaccess-account-row-value"><?php esc_html_e( 'Full articles, including subscriber-only ones, in your feed reader.', 'paywallproject' ); ?></span>
+				<label for="ppaccess-rss-feed-url" class="ppaccess-visually-hidden"><?php esc_html_e( 'Your feed URL', 'paywallproject' ); ?></label>
+				<input id="ppaccess-rss-feed-url" type="text" class="ppaccess-visually-hidden" value="<?php echo esc_attr( $feed_url ); ?>" readonly tabindex="-1">
 			</div>
-			<div class="ppaccess-profile-actions">
-				<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-account-action="copy-rss-feed"><?php esc_html_e( 'Copy link', 'paywallproject' ); ?></button>
-				<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-account-action="regenerate-rss-feed"><?php esc_html_e( 'Regenerate link', 'paywallproject' ); ?></button>
+			<div class="ppaccess-account-row-links">
+				<button type="button" class="ppaccess-link-button" data-ppaccess-account-action="copy-rss-feed"><?php esc_html_e( 'Copy link', 'paywallproject' ); ?></button>
+				<button type="button" class="ppaccess-link-button ppaccess-link-button--quiet" data-ppaccess-account-action="regenerate-rss-feed"><?php esc_html_e( 'Reset link', 'paywallproject' ); ?></button>
 			</div>
-		</section>
+		</div>
 			<?php
 		} finally {
 			$html = (string) ob_get_clean();
@@ -937,10 +1384,15 @@ final class AccountShortcode {
 
 	/**
 	 * Render the cancel-subscription confirmation modal (hidden until triggered).
+	 * A reader with add-ons is offered to cancel them too, ticked by default:
+	 * each is its own subscription and would otherwise keep renewing.
 	 *
+	 * @param int $user_id Current user ID.
 	 * @return string HTML.
 	 */
-	private function render_cancel_modal(): string {
+	private function render_cancel_modal( int $user_id ): string {
+		$view   = $this->extras_view();
+		$addons = $view ? $view->renewing_names( $user_id ) : array();
 		ob_start();
 		try {
 			?>
@@ -952,6 +1404,17 @@ final class AccountShortcode {
 				</div>
 				<h3 class="ppaccess-modal__title" id="ppaccess-cancel-modal-title"><?php esc_html_e( 'Cancel subscription?', 'paywallproject' ); ?></h3>
 				<p class="ppaccess-modal__body" id="ppaccess-cancel-modal-desc"><?php esc_html_e( 'Your access stays active until the end of the current billing period, then your subscription won\'t renew. You can resubscribe anytime.', 'paywallproject' ); ?></p>
+				<?php if ( array() !== $addons ) : ?>
+					<label class="ppaccess-modal__option">
+						<input type="checkbox" data-ppaccess-cancel-addons checked>
+						<span>
+							<?php
+							/* translators: %s: the reader's add-ons, comma separated. */
+							echo esc_html( sprintf( __( 'Also cancel my add-ons (%s). Each one stays until the end of the period you paid for.', 'paywallproject' ), implode( ', ', $addons ) ) );
+							?>
+						</span>
+					</label>
+				<?php endif; ?>
 				<div class="ppaccess-modal__actions">
 					<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-modal-close><?php esc_html_e( 'Keep subscription', 'paywallproject' ); ?></button>
 					<button type="button" class="ppaccess-button ppaccess-button--danger" data-ppaccess-account-action="cancel" data-ppaccess-confirmed="1"><?php esc_html_e( 'Yes, cancel', 'paywallproject' ); ?></button>
@@ -963,6 +1426,47 @@ final class AccountShortcode {
 			$html = (string) ob_get_clean();
 		}
 		return $html;
+	}
+
+	/**
+	 * "Resume subscription?" with "Also keep my add-ons", ticked, when the
+	 * reader has add-ons set to end: usually because they were cancelled
+	 * along with the plan. Nothing when there are none; Resume then acts
+	 * straight away.
+	 *
+	 * @param int $user_id Current user ID.
+	 * @return string HTML.
+	 */
+	private function render_resume_modal( int $user_id ): string {
+		$view   = $this->extras_view();
+		$ending = $view ? $view->ending_names( $user_id ) : array();
+		if ( array() === $ending ) {
+			return '';
+		}
+		ob_start();
+		?>
+		<div class="ppaccess-modal" data-ppaccess-modal="resume" hidden>
+			<div class="ppaccess-modal__backdrop" data-ppaccess-modal-close></div>
+			<div class="ppaccess-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="ppaccess-resume-modal-title">
+				<h3 class="ppaccess-modal__title" id="ppaccess-resume-modal-title"><?php esc_html_e( 'Resume your subscription?', 'paywallproject' ); ?></h3>
+				<p class="ppaccess-modal__body"><?php esc_html_e( 'It will renew as usual at the end of the current period.', 'paywallproject' ); ?></p>
+				<label class="ppaccess-modal__option">
+					<input type="checkbox" data-ppaccess-resume-addons checked>
+					<span>
+						<?php
+						/* translators: %s: the reader's add-ons that are set to end, comma separated. */
+						echo esc_html( sprintf( __( 'Also keep my add-ons (%s). They renew as usual too.', 'paywallproject' ), implode( ', ', $ending ) ) );
+						?>
+					</span>
+				</label>
+				<div class="ppaccess-modal__actions">
+					<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-modal-close><?php esc_html_e( 'Not now', 'paywallproject' ); ?></button>
+					<button type="button" class="ppaccess-button" data-ppaccess-account-action="resume" data-ppaccess-confirmed="1"><?php esc_html_e( 'Resume', 'paywallproject' ); ?></button>
+				</div>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**

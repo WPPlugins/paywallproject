@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin;
 
 use PaywallProjectAccess\Admin\Pages\BasePage;
+use PaywallProjectAccess\Brand\Brand;
 
 /**
  * Renders the shared admin shell: sidebar navigation, header, and content wrapper.
@@ -58,9 +59,14 @@ final class AdminShell {
 		<div class="ppaccess-admin ppaccess-admin--<?php echo esc_attr( sanitize_html_class( $current_slug ) ); ?>">
 			<aside class="ppaccess-nav" aria-label="<?php esc_attr_e( 'PaywallProject navigation', 'paywallproject' ); ?>">
 				<div class="ppaccess-nav-brand">
+					<?php $brand_logo = Brand::asset_url( 'logo' ); ?>
+					<?php if ( '' !== $brand_logo ) : ?>
 					<img class="ppaccess-brand-logo"
-						src="<?php echo esc_url( PPACCESS_PLUGIN_URL . 'assets/admin/images/paywall-logo.png' ); ?>"
+						src="<?php echo esc_url( $brand_logo ); ?>"
 						alt="<?php esc_attr_e( 'PaywallProject', 'paywallproject' ); ?>">
+					<?php else : ?>
+					<span class="ppaccess-brand-name"><?php echo esc_html( Brand::name() ); ?></span>
+					<?php endif; ?>
 				</div>
 				<nav class="ppaccess-nav-list" role="tablist">
 					<?php foreach ( self::tabs() as $slug => $label ) : ?>

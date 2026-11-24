@@ -125,6 +125,8 @@ final class SubscribeController extends RestController {
 						'shipping_country'     => $request->get_param( 'shipping_country' ),
 						'source_post_id'       => $this->source_post_id_from_request( $request ),
 						'return_url'           => $request->get_param( 'redirect_to' ),
+						'extras'               => ExtrasController::picks( $request->get_param( 'extras' ) ),
+						'extras_ship_to'       => (array) ( $request->get_param( 'extras_ship_to' ) ?? array() ),
 					)
 				)
 			);

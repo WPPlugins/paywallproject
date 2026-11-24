@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin\Pages;
 
 use PaywallProjectAccess\ArticleGifts\ArticleGiftScope;
+use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Subscriptions\FormFields;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -75,7 +76,8 @@ final class LevelsPage extends BasePage {
 	 * @return void
 	 */
 	private function render_list( LevelRepository $repo ): void {
-		$levels = $repo->all();
+		// The level behind an extra that opens content is managed in Extras.
+		$levels = array_values( array_filter( $repo->all(), static fn( Level $level ): bool => ! $level->addon ) );
 			/** @var Settings $settings */
 			$settings = $this->container->get( Settings::class );
 			/** @var CurrencyFormatter $formatter */
@@ -147,6 +149,9 @@ final class LevelsPage extends BasePage {
 							<td class="ppaccess-levels-id-column" style="white-space:nowrap;color:#6b7280"><?php echo (int) $level->id; ?></td>
 							<td>
 								<strong><a href="<?php echo esc_url( $edit_url ); ?>" class="row-title"><?php echo esc_html( $level->name ); ?></a></strong>
+								<?php if ( $level->addon ) : ?>
+									<span class="ppaccess-badge ppaccess-badge--addon"><?php esc_html_e( 'Add-on', 'paywallproject' ); ?></span>
+								<?php endif; ?>
 								<br><span class="ppaccess-muted">/<?php echo esc_html( $level->slug ); ?></span>
 							</td>
 								<td><?php echo esc_html( $formatter->format( $level->price, $level->currency ) . ' ' . $level->currency ); ?></td>
@@ -478,6 +483,27 @@ final class LevelsPage extends BasePage {
 					</div>
 				</div>
 			</div>
+			<?php
+			$site_mode       = \PaywallProjectAccess\Subscriptions\PlanChangeBilling::mode( $settings );
+			$level_mode      = $is_edit ? $level->plan_change_billing : '';
+			$site_mode_label = \PaywallProjectAccess\Subscriptions\PlanChangeBilling::FULL_PRICE === $site_mode ? __( 'No proration', 'paywallproject' ) : __( 'Prorate', 'paywallproject' );
+			?>
+			<div class="ppaccess-form-row" data-ppaccess-recurring-only>
+				<label for="plan_change_billing"><?php esc_html_e( 'Plan changes', 'paywallproject' ); ?></label>
+				<div>
+					<select id="plan_change_billing" name="plan_change_billing">
+						<option value="" <?php selected( $level_mode, '' ); ?>>
+							<?php
+							/* translators: %s: the site-wide setting, "Prorate" or "No proration". */
+							echo esc_html( sprintf( __( 'Use site setting (%s)', 'paywallproject' ), $site_mode_label ) );
+							?>
+						</option>
+						<option value="prorate" <?php selected( $level_mode, 'prorate' ); ?>><?php esc_html_e( 'Prorate', 'paywallproject' ); ?></option>
+						<option value="full_price" <?php selected( $level_mode, 'full_price' ); ?>><?php esc_html_e( 'No proration', 'paywallproject' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'How a reader moving off this level to another plan is billed. Prorate credits their unused time and charges the difference today. No proration gives no credit, charges the new plan in full and restarts the billing period today. Use it for plans that include something already mailed, like a print edition.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
 			<?php $this->close_section(); ?>
 
 			<?php $this->open_section( __( 'Checkout', 'paywallproject' ) ); ?>
@@ -585,70 +611,7 @@ final class LevelsPage extends BasePage {
 			<?php $this->close_section(); ?>
 
 			<?php $this->open_section( __( 'Access', 'paywallproject' ) ); ?>
-			<div class="ppaccess-form-row">
-				<label><?php esc_html_e( 'Post types granted', 'paywallproject' ); ?></label>
-				<div>
-					<?php
-					$selected = $is_edit ? $level->post_types : array( 'post' );
-					foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $obj ) {
-						printf(
-							'<label style="display:block"><input type="checkbox" name="post_types[]" value="%1$s" %2$s> %3$s</label>',
-							esc_attr( $name ),
-							in_array( $name, $selected, true ) ? 'checked' : '',
-							esc_html( $obj->labels->singular_name )
-						);
-					}
-					?>
-				</div>
-			</div>
-			<div class="ppaccess-form-row">
-				<label><?php esc_html_e( 'Access options', 'paywallproject' ); ?></label>
-				<div class="ppaccess-access-rules">
-					<p class="description"><?php esc_html_e( 'Each row grants access to N posts of a given post type, optionally narrowed to a taxonomy term. Choose Unlimited for full access or Limit to… to cap the count. Rules are evaluated top to bottom.', 'paywallproject' ); ?></p>
-					<table class="ppaccess-access-rules-table" data-rules-table>
-						<thead>
-							<tr>
-								<th style="width:280px"><?php esc_html_e( 'Number allowed', 'paywallproject' ); ?></th>
-								<th style="width:160px"><?php esc_html_e( 'Post type', 'paywallproject' ); ?></th>
-								<th><?php esc_html_e( 'Taxonomy term', 'paywallproject' ); ?></th>
-								<th style="width:40px"></th>
-							</tr>
-						</thead>
-						<tbody data-rules-body>
-							<?php
-							$rules = $is_edit && ! empty( $level->access_rules ) ? $level->access_rules : array(
-								array(
-									'allowed'   => -1,
-									'post_type' => 'post',
-									'taxonomy'  => '',
-									'term'      => 0,
-								),
-							);
-							foreach ( $rules as $idx => $rule ) {
-								$this->render_rule_row( (int) $idx, (array) $rule );
-							}
-							?>
-						</tbody>
-					</table>
-					<p>
-						<button type="button" class="button" data-rules-add><?php esc_html_e( '+ Add access option', 'paywallproject' ); ?></button>
-					</p>
-					<template data-rules-template>
-						<?php
-						$this->render_rule_row(
-							0,
-							array(
-								'allowed'   => -1,
-								'post_type' => 'post',
-								'taxonomy'  => '',
-								'term'      => 0,
-							),
-							true
-						);
-						?>
-					</template>
-				</div>
-			</div>
+			<?php $this->render_access_fields( $is_edit ? $level : null, $is_edit && $level->addon ); ?>
 			<div class="ppaccess-form-row">
 				<label><?php esc_html_e( 'Hide from subscribe page', 'paywallproject' ); ?></label>
 				<div>
@@ -658,6 +621,12 @@ final class LevelsPage extends BasePage {
 					</label>
 				</div>
 			</div>
+			<?php
+			// A level made add-on-only by an earlier build keeps its flag.
+			if ( $is_edit && $level->addon ) :
+				?>
+				<input type="hidden" name="addon" value="1">
+			<?php endif; ?>
 			<div class="ppaccess-form-row">
 				<label><?php esc_html_e( 'Disable direct sign-up link', 'paywallproject' ); ?></label>
 				<div>
@@ -779,6 +748,8 @@ final class LevelsPage extends BasePage {
 			);
 			?>
 			<?php $this->close_section(); ?>
+
+			<?php $this->render_checkout_addons( $is_edit ? $level : null ); ?>
 
 			<?php $this->open_section( __( 'Group accounts', 'paywallproject' ) ); ?>
 			<div class="ppaccess-form-row">
@@ -1610,14 +1581,228 @@ final class LevelsPage extends BasePage {
 	}
 
 	/**
-	 * Renders a single restriction rule row.
+	 * "Add-ons at checkout": the other levels and the products a reader
+	 * buying this level may add, at checkout and later from My Account.
 	 *
-	 * @param int                 $index       Row index.
-	 * @param array<string,mixed> $rule        Rule data.
-	 * @param bool                $is_template Whether this is a JS template row.
+	 * @param Level|null $level Level being edited, or null for a new one.
 	 * @return void
 	 */
-	private function render_rule_row( int $index, array $rule, bool $is_template = false ): void {
+	private function render_checkout_addons( ?Level $level ): void {
+		$others = array_values(
+			array_filter(
+				$this->container->get( LevelRepository::class )->all(),
+				// A free level is neither sold nor worth including: it costs nothing.
+				static fn( Level $other ): bool => ( null === $level || $other->id !== $level->id ) && ( (float) $other->price > 0 || $other->custom_amount_enabled )
+			)
+		);
+		$products = $this->container->get( \PaywallProjectAccess\Extras\ExtraRepository::class )->all( false );
+		$extras   = add_query_arg( array( 'page' => 'ppaccess-extras' ), admin_url( 'admin.php' ) );
+		$this->open_section( __( 'Add-ons at checkout', 'paywallproject' ) );
+		?>
+		<div data-ppaccess-checkout-addons>
+		<p class="description" style="margin:0 0 8px"><?php esc_html_e( 'What readers buying this level can add, at checkout or later from My Account. Nothing is offered unless it is ticked here.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row" data-ppaccess-level-links>
+			<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Other levels', 'paywallproject' ); ?></span>
+			<div>
+				<?php if ( array() === $others ) : ?>
+					<p class="description" style="margin-top:0"><?php esc_html_e( 'No other levels yet.', 'paywallproject' ); ?></p>
+				<?php else : ?>
+					<input type="hidden" name="level_links_sent" value="1">
+					<div class="ppaccess-field-rows ppaccess-level-links">
+						<?php
+						foreach ( $others as $other ) :
+							$sellable = ! $other->addon && (float) $other->price > 0 && ! $other->custom_amount_enabled;
+							$link     = null !== $level && in_array( $other->id, $level->include_levels, true )
+								? 'include'
+								: ( null !== $level && $sellable && in_array( $other->id, $level->offer_levels, true ) ? 'offer' : 'none' );
+							$choices  = array(
+								'none'    => __( 'Not offered', 'paywallproject' ),
+								'offer'   => __( 'Sell as add-on', 'paywallproject' ),
+								'include' => __( 'Include free', 'paywallproject' ),
+							);
+							// Same markup as the form fields' Visibility switch above.
+							// A level that can't be sold keeps "Sell as add-on", greyed out.
+							$no_sale = __( 'Pay-what-you-want and add-on-only levels can’t be sold as an add-on.', 'paywallproject' );
+							?>
+							<div class="ppaccess-field-row ppaccess-level-link" data-level-id="<?php echo (int) $other->id; ?>">
+								<span class="ppaccess-level-link-name"><?php echo esc_html( $other->name ); ?> <span class="ppaccess-level-link-price"><?php echo esc_html( $this->price_summary( $other ) ); ?></span></span>
+								<div class="ppaccess-seg" role="radiogroup" aria-label="<?php echo esc_attr( $other->name ); ?>">
+									<?php
+									foreach ( $choices as $value => $label ) :
+										$off = 'offer' === $value && ! $sellable;
+										$id  = 'll_' . (int) $other->id . '_' . $value;
+										?>
+										<input type="radio" id="<?php echo esc_attr( $id ); ?>" name="level_links[<?php echo (int) $other->id; ?>]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $link, $value ); ?><?php disabled( $off ); ?>><label for="<?php echo esc_attr( $id ); ?>"<?php echo $off ? ' title="' . esc_attr( $no_sale ) . '"' : ''; ?>><?php echo esc_html( $label ); ?></label>
+									<?php endforeach; ?>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
+				<p class="description"><?php esc_html_e( 'Sell as add-on: readers on this level can buy it as its own subscription, at its own price. Include free: readers on this level get what it opens at no extra cost, and anyone paying for it as an add-on stops when they move to this level.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row" data-ppaccess-offer-extras>
+			<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Products', 'paywallproject' ); ?></span>
+			<div>
+				<?php if ( array() === $products ) : ?>
+					<p class="description" style="margin-top:0">
+						<?php
+						printf(
+							/* translators: %s: link to the Extras screen. */
+							esc_html__( 'No products yet. Add them on %s.', 'paywallproject' ),
+							'<a href="' . esc_url( $extras ) . '">' . esc_html__( 'Products', 'paywallproject' ) . '</a>'
+						);
+						?>
+					</p>
+				<?php else : ?>
+					<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;max-width:560px">
+						<?php foreach ( $products as $product ) : ?>
+							<label><input type="checkbox" name="offer_extras[]" value="<?php echo (int) $product->id; ?>" <?php checked( null !== $level && in_array( $product->id, $level->offer_extras, true ) ); ?>> <?php echo esc_html( $product->name ); ?></label>
+						<?php endforeach; ?>
+					</div>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %s: link to the Extras screen. */
+							esc_html__( 'Products are set up on %s.', 'paywallproject' ),
+							'<a href="' . esc_url( $extras ) . '">' . esc_html__( 'Products', 'paywallproject' ) . '</a>'
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+		</div>
+		</div>
+		<?php
+		$this->close_section();
+	}
+
+	/**
+	 * "$8.00 / month" for a level, for the add-on lists.
+	 *
+	 * @param Level $level Level.
+	 * @return string
+	 */
+	private function price_summary( Level $level ): string {
+		$price = $this->container->get( CurrencyFormatter::class )->format( (float) $level->price, (string) $level->currency );
+		if ( ! $level->recurring ) {
+			return $price;
+		}
+		$count = max( 1, (int) $level->interval_count );
+		return 1 === $count
+			/* translators: 1: price, 2: billing unit such as "month". */
+			? sprintf( __( '%1$s / %2$s', 'paywallproject' ), $price, \PaywallProjectAccess\Support\IntervalLabels::unit( (string) $level->interval ) )
+			/* translators: 1: price, 2: number of units, 3: billing unit such as "months". */
+			: sprintf( __( '%1$s every %2$d %3$s', 'paywallproject' ), $price, $count, \PaywallProjectAccess\Support\IntervalLabels::unit( (string) $level->interval, $count ) );
+	}
+
+	/**
+	 * The access rules the level form starts with. A plan with none starts
+	 * with one open rule on posts. An add-on starts with none, so it opens
+	 * only what the admin gives it.
+	 *
+	 * @param \PaywallProjectAccess\Domain\Level|null $level The level being edited, or null for a new one.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function default_access_rules( ?\PaywallProjectAccess\Domain\Level $level ): array {
+		if ( $level && ! empty( $level->access_rules ) ) {
+			return (array) $level->access_rules;
+		}
+		if ( $level && $level->addon ) {
+			return array();
+		}
+		return array(
+			array(
+				'allowed'   => -1,
+				'post_type' => 'post',
+				'taxonomy'  => '',
+				'term'      => 0,
+			),
+		);
+	}
+
+	/**
+	 * The "Post types granted" and "Access options" rows. Levels and extras
+	 * that open content use the same fields, posted as post_types[] and
+	 * access_rules[].
+	 *
+	 * @param Level|null $level       Level being edited, or null for a new one.
+	 * @param bool       $allow_empty Whether no access options is allowed (an extra opens only what it is given).
+	 * @return void
+	 */
+	public function render_access_fields( ?Level $level, bool $allow_empty = false ): void {
+		?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Post types granted', 'paywallproject' ); ?></label>
+				<div>
+					<?php
+					$selected = $level ? $level->post_types : array( 'post' );
+					foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $obj ) {
+						printf(
+							'<label style="display:block"><input type="checkbox" name="post_types[]" value="%1$s" %2$s> %3$s</label>',
+							esc_attr( $name ),
+							in_array( $name, $selected, true ) ? 'checked' : '',
+							esc_html( $obj->labels->singular_name )
+						);
+					}
+					?>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Access options', 'paywallproject' ); ?></label>
+				<div class="ppaccess-access-rules">
+					<p class="description"><?php esc_html_e( 'Each row grants access to N posts of a given post type, optionally narrowed to a taxonomy term. Choose Unlimited for full access or Limit to… to cap the count. Rules are evaluated top to bottom.', 'paywallproject' ); ?></p>
+					<table class="ppaccess-access-rules-table" data-rules-table <?php echo $allow_empty ? 'data-rules-allow-empty' : ''; ?>>
+						<thead>
+							<tr>
+								<th style="width:280px"><?php esc_html_e( 'Number allowed', 'paywallproject' ); ?></th>
+								<th style="width:160px"><?php esc_html_e( 'Post type', 'paywallproject' ); ?></th>
+								<th><?php esc_html_e( 'Taxonomy term', 'paywallproject' ); ?></th>
+								<th style="width:40px"></th>
+							</tr>
+						</thead>
+						<tbody data-rules-body>
+							<?php
+							$prefilled = ! $level || empty( $level->access_rules );
+							foreach ( ( $level || ! $allow_empty ) ? self::default_access_rules( $level ) : array() as $idx => $rule ) {
+								$this->render_rule_row( (int) $idx, (array) $rule, false, $prefilled );
+							}
+							?>
+						</tbody>
+					</table>
+					<p>
+						<button type="button" class="button" data-rules-add><?php esc_html_e( '+ Add access option', 'paywallproject' ); ?></button>
+					</p>
+					<template data-rules-template>
+						<?php
+						$this->render_rule_row(
+							0,
+							array(
+								'allowed'   => -1,
+								'post_type' => 'post',
+								'taxonomy'  => '',
+								'term'      => 0,
+							),
+							true
+						);
+						?>
+					</template>
+				</div>
+			</div>
+		<?php
+	}
+
+	/**
+	 * Renders a single restriction rule row.
+	 *
+	 * @param int                 $index        Row index.
+	 * @param array<string,mixed> $rule         Rule data.
+	 * @param bool                $is_template  Whether this is a JS template row.
+	 * @param bool                $is_prefilled Whether the row is a default the admin has not touched, which goes when the level becomes an add-on.
+	 * @return void
+	 */
+	private function render_rule_row( int $index, array $rule, bool $is_template = false, bool $is_prefilled = false ): void {
 		$allowed   = isset( $rule['allowed'] ) ? (int) $rule['allowed'] : -1;
 		$post_type = isset( $rule['post_type'] ) ? (string) $rule['post_type'] : 'post';
 		$taxonomy  = isset( $rule['taxonomy'] ) ? (string) $rule['taxonomy'] : '';
@@ -1628,7 +1813,7 @@ final class LevelsPage extends BasePage {
 		$mode  = -1 === $allowed ? 'unlimited' : 'limit';
 		$count = $allowed > 0 ? $allowed : ( 0 === $allowed ? 0 : 1 );
 		?>
-		<tr data-rules-row>
+		<tr data-rules-row <?php echo $is_prefilled ? 'data-rules-prefilled' : ''; ?>>
 			<td>
 				<div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap">
 					<select data-allowed-mode style="flex:0 0 130px;min-width:130px">

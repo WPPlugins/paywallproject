@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
+use PaywallProjectAccess\Setup\DonationSetup;
 use PaywallProjectAccess\Setup\PageInstaller;
 use PaywallProjectAccess\Setup\RecommendedSettings;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -48,12 +49,33 @@ final class OnboardingStepHandler extends FormHandler {
 		$post = wp_unslash( $_POST );
 		$step = max( 1, (int) ( $post['step'] ?? 1 ) );
 
+		$this->save_step( $step, $post );
+
+		$this->redirect_to_step( min( 6, $step + 1 ), 6 === $step );
+	}
+
+	/**
+	 * Save what one step submitted.
+	 *
+	 * Apart from handle() so a test can run a step without the redirect that
+	 * ends the request.
+	 *
+	 * @param int                 $step Step number.
+	 * @param array<string,mixed> $post Unslashed form values.
+	 * @return void
+	 */
+	public function save_step( int $step, array $post ): void {
 		/** @var Settings $settings */
 		$settings = $this->container->get( Settings::class );
 
 		switch ( $step ) {
 			case 2:
-				$this->create_first_level( $post );
+				// A form without the choice is the subscription form.
+				if ( 'donation' === ( $post['setup_type'] ?? '' ) ) {
+					( new DonationSetup( $this->container->get( LevelRepository::class ), $settings ) )->run( $post );
+				} else {
+					$this->create_first_level( $post );
+				}
 				break;
 
 			case 3:
@@ -61,8 +83,14 @@ final class OnboardingStepHandler extends FormHandler {
 				break;
 
 			case 4:
-				$free   = max( 0, min( 100, (int) ( $post['free_articles'] ?? 1 ) ) );
-				$values = RecommendedSettings::access_for( (array) $settings->get( 'content_restrictions', array() ), $free );
+				$free  = max( 0, min( 100, (int) ( $post['free_articles'] ?? 1 ) ) );
+				$rules = (array) $settings->get( 'content_restrictions', array() );
+
+				// A donation site keeps at least one free article. With none,
+				// readers get no link to keep reading.
+				$values = DonationSetup::applies_to( $settings )
+					? RecommendedSettings::donation_access_for( $rules, $free )
+					: RecommendedSettings::access_for( $rules, $free );
 
 				// The checkbox is absent when unticked, and a publisher who
 				// unticked it meant it.
@@ -81,8 +109,6 @@ final class OnboardingStepHandler extends FormHandler {
 				$this->save_captcha( $settings, $post );
 				break;
 		}
-
-		$this->redirect_to_step( min( 6, $step + 1 ), 6 === $step );
 	}
 
 	/**

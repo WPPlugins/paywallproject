@@ -30,6 +30,7 @@ final class Subscriber {
 	public const META_PASSWORDLESS_EXPIRES = '_ppaccess_passwordless_expires';
 	public const META_DOUBLE_OPT_IN        = '_ppaccess_double_opt_in_token';
 	public const META_RSS_TOKEN            = '_ppaccess_rss_token';
+	public const META_RSS_GRANTED          = '_ppaccess_rss_granted';
 
 	public const STATUS_ACTIVE         = 'active';
 	public const STATUS_TRIALING       = 'trialing';
@@ -111,29 +112,43 @@ final class Subscriber {
 	}
 
 	/**
+	 * Whether a status and expiry grant access at a given time.
+	 *
+	 * @param string $status     Subscriber::STATUS_* value, or '' for none.
+	 * @param int    $expires_at Unix time; 0 means no end.
+	 * @param int    $now        Unix time to decide at.
+	 * @return bool
+	 */
+	public static function grants_access( string $status, int $expires_at, int $now ): bool {
+		if ( '' === $status ) {
+			return false;
+		}
+		if ( in_array( $status, array( self::STATUS_ACTIVE, self::STATUS_TRIALING, self::STATUS_PENDING_CANCEL ), true ) ) {
+			if ( 0 === $expires_at ) {
+				return true;
+			}
+			return $expires_at > $now;
+		}
+		// Canceled accounts with a future expiration date (e.g., manual imports)
+		// retain access until the expiration date passes.
+		if ( self::STATUS_CANCELED === $status ) {
+			return $expires_at > $now;
+		}
+		return false;
+	}
+
+	/**
 	 * Check if subscriber is active.
 	 *
 	 * @return bool
 	 */
 	public function is_active(): bool {
-		$status = $this->status();
-		if ( '' === $status ) {
-			return false;
+		if ( self::grants_access( $this->status(), $this->expires_at(), time() ) ) {
+			return true;
 		}
-		if ( in_array( $status, array( self::STATUS_ACTIVE, self::STATUS_TRIALING, self::STATUS_PENDING_CANCEL ), true ) ) {
-			$expires = $this->expires_at();
-			if ( 0 === $expires ) {
-				return true;
-			}
-			return $expires > time();
-		}
-		// Canceled accounts with a future expiration date (e.g., manual imports)
-		// retain access until the expiration date passes.
-		if ( self::STATUS_CANCELED === $status ) {
-			$expires = $this->expires_at();
-			return $expires > time();
-		}
-		return false;
+		// Past due, but paid from a bank account that is still clearing.
+		return self::STATUS_PAST_DUE === $this->status()
+			&& \PaywallProjectAccess\Subscriptions\BankPaymentGrace::covers( (int) $this->user->ID, $this->subscription_id() );
 	}
 
 	/**

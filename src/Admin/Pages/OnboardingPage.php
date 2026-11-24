@@ -12,6 +12,8 @@ namespace PaywallProjectAccess\Admin\Pages;
 use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\ConnectService;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Brand\Brand;
+use PaywallProjectAccess\Setup\DonationSetup;
 use PaywallProjectAccess\Setup\PageInstaller;
 use PaywallProjectAccess\Setup\RecommendedSettings;
 use PaywallProjectAccess\Support\Settings;
@@ -199,21 +201,69 @@ final class OnboardingPage extends BasePage {
 			$this->next( 3 );
 			return;
 		}
+
+		// The brand picks which choice is selected first. The publisher can
+		// still pick the other one.
+		$donation = Brand::WORDING_DONATION === Brand::get( 'publisher_type' );
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'ppaccess_onboarding_step' ); ?>
 			<input type="hidden" name="action" value="ppaccess_onboarding_step">
 			<input type="hidden" name="step" value="2">
-			<div class="ppaccess-form-row">
-				<label for="level_name"><?php esc_html_e( 'Plan name', 'paywallproject' ); ?></label>
-				<div><input id="level_name" name="level_name" type="text" class="regular-text" value="<?php esc_attr_e( 'Digital subscription', 'paywallproject' ); ?>"></div>
+			<?php
+			// The radios are siblings of the two field groups, so the style
+			// rule below can show the group that matches with no script.
+			// Only the radio is read on save; the other group's values are
+			// sent and ignored.
+			?>
+			<p style="margin-top:0"><strong><?php esc_html_e( 'How do readers pay?', 'paywallproject' ); ?></strong></p>
+			<input type="radio" id="ppaccess_setup_subscription" name="setup_type" value="subscription" <?php checked( ! $donation ); ?>>
+			<label for="ppaccess_setup_subscription"><?php esc_html_e( 'Subscriptions', 'paywallproject' ); ?></label>
+			<br>
+			<input type="radio" id="ppaccess_setup_donation" name="setup_type" value="donation" <?php checked( $donation ); ?>>
+			<label for="ppaccess_setup_donation"><?php esc_html_e( 'Donations (readers always keep reading)', 'paywallproject' ); ?></label>
+			<div class="ppaccess-setup-fields ppaccess-setup-fields--subscription" style="margin-top:1.4em">
+				<div class="ppaccess-form-row">
+					<label for="level_name"><?php esc_html_e( 'Plan name', 'paywallproject' ); ?></label>
+					<div><input id="level_name" name="level_name" type="text" class="regular-text" value="<?php esc_attr_e( 'Digital subscription', 'paywallproject' ); ?>"></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label for="level_price"><?php esc_html_e( 'Price per month', 'paywallproject' ); ?></label>
+					<div><input id="level_price" name="level_price" type="number" step="0.01" min="0" value="8.00"></div>
+				</div>
+				<p><button class="ppaccess-button" type="submit"><?php esc_html_e( 'Create plan and continue', 'paywallproject' ); ?></button></p>
 			</div>
-			<div class="ppaccess-form-row">
-				<label for="level_price"><?php esc_html_e( 'Price per month', 'paywallproject' ); ?></label>
-				<div><input id="level_price" name="level_price" type="number" step="0.01" min="0" value="8.00"></div>
+			<div class="ppaccess-setup-fields ppaccess-setup-fields--donation" style="margin-top:1.4em">
+				<div class="ppaccess-form-row">
+					<label for="donation_free_name"><?php esc_html_e( 'Free level name', 'paywallproject' ); ?></label>
+					<div>
+						<input id="donation_free_name" name="donation_free_name" type="text" class="regular-text" value="<?php esc_attr_e( 'Free reader', 'paywallproject' ); ?>">
+						<p class="description"><?php esc_html_e( 'Readers join this level with an email address. It never expires, and they can always choose to keep reading.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label for="donation_supporter_name"><?php esc_html_e( 'Supporter level name', 'paywallproject' ); ?></label>
+					<div><input id="donation_supporter_name" name="donation_supporter_name" type="text" class="regular-text" value="<?php esc_attr_e( 'Supporter', 'paywallproject' ); ?>"></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label for="donation_suggested"><?php esc_html_e( 'Suggested monthly amount', 'paywallproject' ); ?></label>
+					<div><input id="donation_suggested" name="donation_suggested" type="number" step="0.01" min="0" value="<?php echo esc_attr( number_format( DonationSetup::DEFAULT_SUGGESTED, 2, '.', '' ) ); ?>"></div>
+				</div>
+				<div class="ppaccess-form-row">
+					<label for="donation_minimum"><?php esc_html_e( 'Minimum monthly amount', 'paywallproject' ); ?></label>
+					<div>
+						<input id="donation_minimum" name="donation_minimum" type="number" step="0.01" min="0" value="<?php echo esc_attr( number_format( DonationSetup::DEFAULT_MINIMUM, 2, '.', '' ) ); ?>">
+						<p class="description"><?php esc_html_e( 'Supporters choose their own amount each month, in the currency of your site. There is no maximum.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+				<p class="description" style="max-width:44em"><?php esc_html_e( 'This also turns on the free sign-up box for new readers, lets supporters who stop giving keep reading as free readers, and changes the words readers see to donation words.', 'paywallproject' ); ?></p>
+				<p><button class="ppaccess-button" type="submit"><?php esc_html_e( 'Set up donations and continue', 'paywallproject' ); ?></button></p>
 			</div>
-			<p><button class="ppaccess-button" type="submit"><?php esc_html_e( 'Create plan and continue', 'paywallproject' ); ?></button></p>
 		</form>
+		<style>
+			#ppaccess_setup_subscription:checked ~ .ppaccess-setup-fields--donation,
+			#ppaccess_setup_donation:checked ~ .ppaccess-setup-fields--subscription { display: none; }
+		</style>
 		<?php
 		$this->skip(
 			3,
@@ -291,10 +341,19 @@ final class OnboardingPage extends BasePage {
 	private function render_access(): void {
 		$settings = $this->container->get( Settings::class );
 		$current  = (int) $settings->get( 'meter_count', 1 );
+		$donation = DonationSetup::applies_to( $settings );
+
+		// See RecommendedSettings::donation_access_for() for why a donation
+		// site cannot go below one.
+		if ( $donation ) {
+			$current = max( 1, $current );
+		}
 
 		$this->intro(
 			__( 'Access', 'paywallproject' ),
-			__( 'How much a reader sees before being asked to subscribe.', 'paywallproject' )
+			$donation
+				? __( 'How much a reader sees before being asked to sign up or to give. Nobody is locked out: a signed-in reader can always choose to keep reading.', 'paywallproject' )
+				: __( 'How much a reader sees before being asked to subscribe.', 'paywallproject' )
 		);
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -304,9 +363,15 @@ final class OnboardingPage extends BasePage {
 			<div class="ppaccess-form-row">
 				<label for="free_articles"><?php esc_html_e( 'Free articles per month', 'paywallproject' ); ?></label>
 				<div>
-					<input id="free_articles" name="free_articles" type="number" min="0" max="100" value="<?php echo esc_attr( (string) $current ); ?>">
+					<input id="free_articles" name="free_articles" type="number" min="<?php echo $donation ? '1' : '0'; ?>" max="100" value="<?php echo esc_attr( (string) $current ); ?>">
 					<p class="description">
-						<?php esc_html_e( 'One is the recommendation: enough for a reader to see what your writing is like, and not so much that they never need to sign up. Every extra free article is one more they can take without giving you an email address, which slows list growth and delays the upgrade to paid. Set to 0 to require a subscription for everything.', 'paywallproject' ); ?>
+						<?php
+						if ( $donation ) {
+							esc_html_e( 'One is the recommendation: enough for a reader to see what your writing is like before you ask for an email address. After this many articles, a new reader is asked to sign up for free, and a signed-in reader is asked to give, with a link to keep reading. The lowest value is 1, because with 0 a reader would get no link to keep reading.', 'paywallproject' );
+						} else {
+							esc_html_e( 'One is the recommendation: enough for a reader to see what your writing is like, and not so much that they never need to sign up. Every extra free article is one more they can take without giving you an email address, which slows list growth and delays the upgrade to paid. Set to 0 to require a subscription for everything.', 'paywallproject' );
+						}
+						?>
 					</p>
 				</div>
 			</div>
@@ -380,9 +445,13 @@ final class OnboardingPage extends BasePage {
 		$settings = $this->container->get( Settings::class );
 		$provider = (string) $settings->get( 'captcha_provider', 'none' );
 
+		$donation = DonationSetup::applies_to( $settings );
+
 		$this->intro(
 			__( 'Signup protection', 'paywallproject' ),
-			__( 'Free registration is the part of a paywall that attracts bots. A captcha on the signup form is the cheapest thing that stops them.', 'paywallproject' )
+			$donation
+				? __( 'Free sign-up is the part of a reader site that attracts bots. A captcha on the sign-up form is the cheapest thing that stops them.', 'paywallproject' )
+				: __( 'Free registration is the part of a paywall that attracts bots. A captcha on the signup form is the cheapest thing that stops them.', 'paywallproject' )
 		);
 
 		if (
@@ -426,7 +495,13 @@ final class OnboardingPage extends BasePage {
 			<p><button class="ppaccess-button" type="submit"><?php esc_html_e( 'Finish setup', 'paywallproject' ); ?></button></p>
 		</form>
 		<p class="description" style="margin-top:1.6em;padding-top:1.1em;border-top:1px solid #dcdcde">
-			<?php esc_html_e( 'Leaving the provider as None finishes setup without a captcha. Free registration is the part of a paywall bots find first, so this is worth coming back to.', 'paywallproject' ); ?>
+			<?php
+			if ( $donation ) {
+				esc_html_e( 'Leaving the provider as None finishes setup without a captcha. Free sign-up is the part bots find first, so this is worth coming back to.', 'paywallproject' );
+			} else {
+				esc_html_e( 'Leaving the provider as None finishes setup without a captcha. Free registration is the part of a paywall bots find first, so this is worth coming back to.', 'paywallproject' );
+			}
+			?>
 		</p>
 		<?php
 	}

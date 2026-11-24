@@ -86,6 +86,19 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 		<?php else : ?>
 			<div class="ppaccess-paywall-actions">
 				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_cta' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></a>
+				<?php if ( ! empty( $data['addon_offer']['url'] ) ) : ?>
+					<?php
+					$ppaccess_offer       = $data['addon_offer'];
+					$ppaccess_offer_price = $format_price( (float) $ppaccess_offer['price'], (string) $ppaccess_offer['currency'] );
+					$ppaccess_offer_label = $ppaccess_offer['recurring']
+						/* translators: 1: add-on name, 2: price, 3: billing unit such as "month". */
+						? sprintf( __( 'Add %1$s · %2$s/%3$s', 'paywallproject' ), (string) $ppaccess_offer['name'], $ppaccess_offer_price, (string) $ppaccess_offer['interval_label'] )
+						/* translators: 1: add-on name, 2: price. */
+						: sprintf( __( 'Add %1$s · %2$s', 'paywallproject' ), (string) $ppaccess_offer['name'], $ppaccess_offer_price );
+					?>
+					<a class="ppaccess-button ppaccess-button--secondary ppaccess-paywall-addon-cta" href="<?php echo esc_url( (string) $ppaccess_offer['url'] ); ?>"><?php echo esc_html( $ppaccess_offer_label ); ?></a>
+					<p class="ppaccess-paywall-addon-note"><?php esc_html_e( 'Keeps your current plan.', 'paywallproject' ); ?></p>
+				<?php endif; ?>
 			</div>
 		<?php endif; ?>
 		<?php if ( ! empty( $data['meter_opt_out']['post_id'] ) ) : ?>

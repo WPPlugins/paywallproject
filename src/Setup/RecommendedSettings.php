@@ -119,6 +119,27 @@ final class RecommendedSettings {
 	}
 
 	/**
+	 * Access values for a site that asks for donations and never locks a reader out.
+	 *
+	 * The recommended count stays at one, for the reason access() gives. On
+	 * this kind of site the count decides when a new reader is asked for an
+	 * email address, and each extra free article is one more they can take
+	 * without giving it.
+	 *
+	 * The difference is the floor. A count of 0 is a hard gate, not a meter
+	 * that ran out, so the "keep reading" link is never offered for it (see
+	 * MeterOptOut::eligible_level()). On a site that promised to keep every
+	 * reader reading, 0 would break the promise, so the lowest value is 1.
+	 *
+	 * @param array<int,mixed> $current_rules Stored content_restrictions.
+	 * @param int              $free_articles How many articles to allow before the ask.
+	 * @return array<string,mixed>
+	 */
+	public static function donation_access_for( array $current_rules, int $free_articles = 1 ): array {
+		return self::access_for( $current_rules, max( 1, $free_articles ) );
+	}
+
+	/**
 	 * Everything, for the one-shot case.
 	 *
 	 * @param int $free_articles How many articles to allow before the gate.

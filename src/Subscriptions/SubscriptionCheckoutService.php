@@ -20,8 +20,6 @@ use PaywallProjectAccess\Support\OperationException;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Support\Settings;
 use RuntimeException;
-use PaywallProjectAccess\Support\ActorContext;
-use PaywallProjectAccess\Support\AuditUnavailableException;
 
 /**
  * Handles subscription checkout workflows for both redirect and inline payment flows.
@@ -41,6 +39,7 @@ final class SubscriptionCheckoutService {
 	 * @param Settings                 $settings      Plugin settings.
 	 * @param ShippingSurchargeService $surcharge    Shipping surcharge service.
 	 * @param CheckoutResume           $resume       Resume links for unfinished checkouts.
+	 * @param AddOns                   $addons       Add-on records.
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
@@ -50,7 +49,8 @@ final class SubscriptionCheckoutService {
 		private readonly AnalyticsEvents $analytics,
 		private readonly Settings $settings,
 		private readonly ShippingSurchargeService $surcharge,
-		private readonly CheckoutResume $resume
+		private readonly CheckoutResume $resume,
+		private readonly AddOns $addons
 	) {}
 
 	/**
@@ -77,10 +77,12 @@ final class SubscriptionCheckoutService {
 	 * @param array<string,mixed> $command Checkout command payload.
 	 * @return array<string,mixed> Response with redirect URL and session info.
 	 * @throws OperationException When checkout cannot be started.
-	 * @throws AuditUnavailableException When the old subscription's cancel could not be recorded.
 	 */
 	public function create_redirect_checkout( array $command ): array {
-		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		$level = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		if ( $level->addon ) {
+			return $this->addon_redirect_checkout( $level, sanitize_text_field( (string) ( $command['coupon'] ?? '' ) ) );
+		}
 		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
 		$coupon      = $this->coupon_for_level( $coupon_code, $level );
 		$this->assert_postal_code_eligible( $level, (string) ( $command['shipping_postal_code'] ?? '' ) );
@@ -112,14 +114,8 @@ final class SubscriptionCheckoutService {
 					return $this->upgrade_existing_subscription( $user_id, $subscriber->subscription_id(), $level, $command, false, $coupon );
 				}
 				// New level has a trial, current sub is trialing, is non-recurring, or past_due:
-				// cancel immediately so the new plan starts fresh with no stale expiry.
-				try {
-					$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'checkout' ) );
-				} catch ( AuditUnavailableException $e ) {
-					// Nothing was cancelled, so a new subscription would bill twice.
-					throw $e;
-				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- A Stripe cancel failure must not block checkout.
-				}
+				// the new plan starts fresh, and the old one ends once it is paid for.
+				$this->subscriptions->defer_replacement( $user_id, $subscriber->subscription_id(), $level->id );
 			}
 		}
 
@@ -164,6 +160,20 @@ final class SubscriptionCheckoutService {
 		$referer    = wp_get_referer();
 		$cancel_url = false !== $referer ? $referer : home_url( '/' );
 
+		// Extras ticked on the form: one-time products are paid on Stripe's
+		// page; monthly or yearly ones, and other levels, start when the
+		// checkout completes.
+		$extras = array(
+			'line_items' => array(),
+			'order_ids'  => array(),
+			'level_ids'  => array(),
+		);
+		$picks  = (array) ( $command['extras'] ?? array() );
+		if ( array() !== $picks && $user_id > 0 ) {
+			$extras = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Extras\ExtraService::class )
+				->prepare_hosted( $user_id, $level->id, $picks, (array) ( $command['extras_ship_to'] ?? array() ) );
+		}
+
 		$session = $this->subscriptions->start_checkout(
 			$user_id,
 			$level->id,
@@ -175,6 +185,9 @@ final class SubscriptionCheckoutService {
 				'source_post_id'      => (int) ( $command['source_post_id'] ?? 0 ),
 				'level_form_fields'   => (array) $level->form_fields,
 				'custom_amount_cents' => $custom_amount_cents,
+				'extra_prices'        => $extras['line_items'],
+				'extra_order_ids'     => $extras['order_ids'],
+				'addon_level_ids'     => $extras['level_ids'],
 			)
 		);
 
@@ -310,7 +323,7 @@ final class SubscriptionCheckoutService {
 			}
 		}
 
-		$updated = $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $stripe_coupon_id, null === $coupon );
+		$updated = $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $stripe_coupon_id, null === $coupon, billing_mode: PlanChangeBilling::for_change( $this->settings, $subscriber ? $this->levels->find( $subscriber->level_id() ) : null ) );
 		if ( empty( $updated['id'] ) ) {
 			throw new OperationException(
 				'ppaccess_upgrade_failed',
@@ -375,7 +388,6 @@ final class SubscriptionCheckoutService {
 	 * @param array<string,mixed> $command Checkout command payload.
 	 * @return array<string,mixed> Response with status and payment intent info.
 	 * @throws OperationException When payment intent cannot be created.
-	 * @throws AuditUnavailableException When the old subscription's cancel could not be recorded.
 	 */
 	public function create_inline_intent( array $command ): array {
 		$this->created_user_id = 0;
@@ -384,7 +396,10 @@ final class SubscriptionCheckoutService {
 			throw new OperationException( 'ppaccess_stripe_unconfigured', __( 'Stripe is not configured.', 'paywallproject' ), 503 );
 		}
 
-		$level       = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		$level = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		if ( $level->addon ) {
+			return $this->addon_inline_intent( $level, $command );
+		}
 		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
 		$coupon      = $this->coupon_for_level( $coupon_code, $level );
 		// Before any Stripe call, so a refused reader leaves nothing behind.
@@ -439,14 +454,9 @@ final class SubscriptionCheckoutService {
 				}
 				// Custom (pay-what-you-want) recurring uses an inline price_data
 				// item, so there is no fixed price to prorate against — start a
-				// fresh subscription instead of an in-place upgrade.
-				try {
-					$this->subscriptions->cancel( $user_id, false, ActorContext::self_service( $user_id, 'checkout' ) );
-				} catch ( AuditUnavailableException $e ) {
-					// Nothing was cancelled, so a new subscription would bill twice.
-					throw $e;
-				} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- A Stripe cancel failure must not block checkout.
-				}
+				// fresh subscription instead of an in-place upgrade. The old one
+				// ends once the new one is paid for.
+				$this->subscriptions->defer_replacement( $user_id, $subscriber->subscription_id(), $level->id );
 			}
 		}
 		$customer_id = $sync_customer();
@@ -535,6 +545,13 @@ final class SubscriptionCheckoutService {
 			return array( 'status' => '' !== $status ? $status : 'unknown' );
 		}
 
+		if ( AddOns::is_addon_object( $subscription ) ) {
+			$this->addons->apply_purchase( $subscription, $level );
+			$this->record_addon_subscription_payment( $user_id, $level, $subscription );
+			FinalizeToken::consume( $finalize_token );
+			return $this->addon_success_response( array( 'subscription_id' => $subscription_id ), $user_id );
+		}
+
 		$this->finalize_subscription( $user_id, $level, $subscription, (string) ( $subscription['customer'] ?? '' ) );
 		FinalizeToken::consume( $finalize_token );
 
@@ -545,6 +562,403 @@ final class SubscriptionCheckoutService {
 			),
 			$user_id
 		);
+	}
+
+	/**
+	 * Hosted checkout for an add-on.
+	 *
+	 * @param Level  $level       The add-on level.
+	 * @param string $coupon_code Coupon the reader entered, or empty.
+	 * @return array<string,mixed> Response with redirect URL and session info.
+	 * @throws OperationException When the reader cannot buy the add-on, the coupon does not apply, or Stripe refuses.
+	 */
+	private function addon_redirect_checkout( Level $level, string $coupon_code = '' ): array {
+		$user_id = get_current_user_id();
+		$refusal = AddOns::purchase_refusal( $user_id, $level );
+		if ( null !== $refusal ) {
+			throw $refusal;
+		}
+		$coupon = $this->coupon_for_level( $coupon_code, $level );
+
+		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( '' !== $customer_id ) {
+			$this->addons->expire_open_sessions( $user_id, $level->id, $customer_id );
+		}
+		$referer = wp_get_referer();
+		$session = $this->subscriptions->start_checkout(
+			$user_id,
+			$level->id,
+			array(
+				'addon'             => true,
+				'coupon'            => $coupon,
+				'coupon_code'       => $coupon ? $coupon_code : '',
+				'success_url'       => $this->addon_success_url(),
+				'cancel_url'        => false !== $referer ? $referer : home_url( '/' ),
+				'level_form_fields' => (array) $level->form_fields,
+			)
+		);
+		if ( ! empty( $session['error'] ) ) {
+			throw new OperationException( 'ppaccess_checkout_error', $this->stripe_error_message( $session, __( 'Could not start checkout.', 'paywallproject' ) ), 502 );
+		}
+		if ( empty( $session['url'] ) ) {
+			throw new OperationException( 'ppaccess_no_checkout_url', __( 'Stripe did not return a checkout URL. Check your Stripe keys in Settings -> Stripe.', 'paywallproject' ), 502 );
+		}
+
+		return array(
+			'redirect'   => (string) $session['url'],
+			'session_id' => (string) ( $session['id'] ?? '' ),
+			'level_id'   => $level->id,
+		);
+	}
+
+	/**
+	 * Inline checkout for an add-on.
+	 *
+	 * @param Level               $level   The add-on level.
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,mixed> Response with status and intent details.
+	 * @throws OperationException When the reader cannot buy the add-on or Stripe refuses.
+	 */
+	private function addon_inline_intent( Level $level, array $command ): array {
+		$user_id = get_current_user_id();
+		$refusal = AddOns::purchase_refusal( $user_id, $level );
+		if ( null !== $refusal ) {
+			throw $refusal;
+		}
+		$payment_method = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
+		if ( '' === $payment_method ) {
+			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Missing payment method.', 'paywallproject' ), 400 );
+		}
+
+		$coupon      = $this->coupon_for_level( sanitize_text_field( (string) ( $command['coupon'] ?? '' ) ), $level );
+		$level       = $this->ensure_stripe_price( $level );
+		$customer_id = $this->addon_customer_id( $user_id, $level, $command );
+		$this->attach_payment_method( $customer_id, $payment_method );
+
+		if ( ! $level->recurring ) {
+			return $this->create_addon_payment( $user_id, $level, $customer_id, $payment_method, sanitize_text_field( (string) ( $command['card_postal_code'] ?? '' ) ), $coupon );
+		}
+		return $this->create_addon_subscription( $user_id, $level, $customer_id, $payment_method, $coupon );
+	}
+
+	/**
+	 * Buy an add-on level for a reader who already has a plan and a card on
+	 * file. Used when an extra that opens content is bought at checkout,
+	 * from My Account, or after a hosted checkout.
+	 *
+	 * @param int    $user_id        Reader with an active plan.
+	 * @param Level  $level          The add-on level.
+	 * @param string $payment_method Card to charge.
+	 * @return array<string,mixed> Response with status, and client_secret when the bank wants approval.
+	 * @throws OperationException When the reader cannot buy it or Stripe refuses.
+	 */
+	public function buy_addon_for( int $user_id, Level $level, string $payment_method ): array {
+		$refusal = AddOns::purchase_refusal( $user_id, $level );
+		if ( null !== $refusal ) {
+			throw $refusal;
+		}
+		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( '' === $customer_id || '' === $payment_method ) {
+			throw new OperationException( 'ppaccess_addon_no_card', __( 'We could not find a payment method on your account. Update it first.', 'paywallproject' ), 409 );
+		}
+		$level = $this->ensure_stripe_price( $level );
+		return $level->recurring
+			? $this->create_addon_subscription( $user_id, $level, $customer_id, $payment_method, null, true )
+			: $this->create_addon_payment( $user_id, $level, $customer_id, $payment_method, '' );
+	}
+
+	/**
+	 * The Stripe customer an add-on is bought on: the reader's stored one, or
+	 * a new one when the reader has none yet.
+	 *
+	 * @param int                 $user_id Reader.
+	 * @param Level               $level   The add-on level.
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return string Stripe customer ID.
+	 * @throws OperationException When a Stripe customer cannot be created.
+	 */
+	private function addon_customer_id( int $user_id, Level $level, array $command ): string {
+		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( '' !== $customer_id ) {
+			return $customer_id;
+		}
+		$profile      = $this->profile_from_command( $command );
+		$address      = $this->address_from_command( $command );
+		$form_fields  = (array) $level->form_fields;
+		$has_address  = FormFields::is_visible( $form_fields, 'address' ) && '' !== trim( implode( '', $address ) );
+		$shipping     = $this->shipping_from_command( $command, $form_fields );
+		$has_shipping = FormFields::is_visible( $form_fields, 'shipping' ) && '' !== trim( implode( '', $shipping ) );
+		return $this->sync_customer(
+			$user_id,
+			$this->email_for_user( $user_id, $profile['email'] ),
+			$profile,
+			$address,
+			$has_address,
+			$shipping,
+			$has_shipping,
+			sanitize_text_field( (string) ( $command['card_postal_code'] ?? '' ) )
+		);
+	}
+
+	/**
+	 * Create the add-on's own Stripe subscription.
+	 *
+	 * @param int                      $user_id        Reader.
+	 * @param Level                    $level          The add-on level.
+	 * @param string                   $customer_id    Stripe customer ID.
+	 * @param string                   $payment_method Stripe payment method ID.
+	 * @param array<string,mixed>|null $coupon         Validated coupon, or null.
+	 * @param bool                     $saved          The payment method is already saved (My Account): charge it now
+	 *                                                 rather than leave the first payment for the browser to confirm.
+	 * @return array<string,mixed> Response with status and subscription details.
+	 * @throws OperationException When the Stripe subscription cannot be created.
+	 */
+	private function create_addon_subscription( int $user_id, Level $level, string $customer_id, string $payment_method, ?array $coupon = null, bool $saved = false ): array {
+		$body = array(
+			'customer'               => $customer_id,
+			'default_payment_method' => $payment_method,
+			'payment_behavior'       => $saved ? 'allow_incomplete' : 'default_incomplete',
+			'payment_settings[save_default_payment_method]' => 'on_subscription',
+			'expand[0]'              => 'latest_invoice.payment_intent',
+			'expand[1]'              => 'pending_setup_intent',
+			'items[0][price]'        => $level->stripe_price_id,
+		) + $this->addon_metadata_fields( $user_id, $level );
+		if ( $level->trial_days > 0 ) {
+			$body['trial_period_days'] = $level->trial_days;
+		}
+		if ( $this->level_is_taxable( $level ) ) {
+			$body['automatic_tax[enabled]'] = 'true';
+		}
+		if ( is_array( $coupon ) ) {
+			try {
+				$body['discounts[0][coupon]'] = $this->subscriptions->stripe_coupon_id_for( $coupon, $level );
+			} catch ( \RuntimeException $e ) {
+				throw new OperationException( 'ppaccess_coupon_stripe_failed', $e->getMessage(), 502, array(), $e );
+			}
+			$body['metadata[coupon_id]']   = (int) $coupon['id'];
+			$body['metadata[coupon_code]'] = (string) $coupon['code'];
+		}
+
+		$this->addons->cancel_incomplete_attempts( $user_id, $level->id, $customer_id );
+		$subscription = $this->stripe->request( 'POST', 'subscriptions', $body, $this->addon_idempotency_key( $user_id, $level, $payment_method ) );
+		if ( ! empty( $subscription['error'] ) ) {
+			$this->throw_if_tax_location_error( $subscription );
+			throw new OperationException( 'ppaccess_subscription_failed', $this->stripe_error_message( $subscription, __( 'Could not create subscription.', 'paywallproject' ) ), 502 );
+		}
+
+		$subscription_id     = (string) ( $subscription['id'] ?? '' );
+		$status              = (string) ( $subscription['status'] ?? '' );
+		$payment             = $subscription['latest_invoice']['payment_intent'] ?? null;
+		$setup_intent        = $subscription['pending_setup_intent'] ?? null;
+		$payment_status      = is_array( $payment ) ? (string) ( $payment['status'] ?? '' ) : '';
+		$setup_intent_status = is_array( $setup_intent ) ? (string) ( $setup_intent['status'] ?? '' ) : '';
+		$live                = in_array( $status, array( 'active', 'trialing' ), true );
+
+		if ( $live && ( '' === $payment_status || 'succeeded' === $payment_status || 'succeeded' === $setup_intent_status ) ) {
+			$this->addons->apply_purchase( $subscription, $level );
+			$this->record_addon_subscription_payment( $user_id, $level, $subscription );
+			return $this->addon_success_response( array( 'subscription_id' => $subscription_id ), $user_id );
+		}
+		if ( $live && 'processing' === $payment_status ) {
+			// A bank debit: Stripe makes the subscription active while it
+			// clears. The payment is recorded when invoice.paid arrives.
+			$this->addons->apply_purchase( $subscription, $level );
+			return $this->addon_success_response(
+				array(
+					'subscription_id' => $subscription_id,
+					'processing'      => true,
+				),
+				$user_id
+			);
+		}
+
+		$client_secret = '';
+		$intent_type   = 'payment_intent';
+		if ( is_array( $payment ) && ! empty( $payment['client_secret'] ) ) {
+			$client_secret = (string) $payment['client_secret'];
+		} elseif ( is_array( $setup_intent ) && ! empty( $setup_intent['client_secret'] ) ) {
+			$client_secret = (string) $setup_intent['client_secret'];
+			$intent_type   = 'setup_intent';
+		}
+		if ( '' === $client_secret ) {
+			throw new OperationException( 'ppaccess_no_client_secret', __( 'Stripe did not return a client secret.', 'paywallproject' ), 502 );
+		}
+
+		return array(
+			'status'          => 'requires_action',
+			'client_secret'   => $client_secret,
+			'intent_type'     => $intent_type,
+			'subscription_id' => $subscription_id,
+			'finalize_token'  => FinalizeToken::issue( $subscription_id, $user_id ),
+		);
+	}
+
+	/**
+	 * Charge a one-time add-on. A payment that needs 3-D Secure is finished
+	 * by the payment_intent.succeeded webhook, which grants from the marker.
+	 *
+	 * @param int                      $user_id          Reader.
+	 * @param Level                    $level            The add-on level.
+	 * @param string                   $customer_id      Stripe customer ID.
+	 * @param string                   $payment_method   Stripe payment method ID.
+	 * @param string                   $card_postal_code Card billing postal code.
+	 * @param array<string,mixed>|null $coupon           Validated coupon, or null.
+	 * @return array<string,mixed> Response with status and intent details.
+	 * @throws OperationException When payment cannot be created or processed.
+	 */
+	private function create_addon_payment( int $user_id, Level $level, string $customer_id, string $payment_method, string $card_postal_code, ?array $coupon = null ): array {
+		$amount = $level->resolve_amount_cents( null );
+		if ( is_array( $coupon ) ) {
+			try {
+				$amount = $this->subscriptions->discounted_amount_cents( $coupon, $amount, (string) $level->currency );
+			} catch ( \RuntimeException $e ) {
+				throw new OperationException( 'ppaccess_invalid_coupon', $e->getMessage(), 400, array(), $e );
+			}
+		}
+		$body = array(
+			'amount'                                     => $amount,
+			'currency'                                   => strtolower( (string) $level->currency ),
+			'customer'                                   => $customer_id,
+			'payment_method'                             => $payment_method,
+			'confirm'                                    => 'true',
+			'off_session'                                => 'false',
+			'description'                                => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+			'metadata[type]'                             => 'one_time',
+			'automatic_payment_methods[enabled]'         => 'true',
+			'automatic_payment_methods[allow_redirects]' => 'never',
+		) + $this->addon_metadata_fields( $user_id, $level );
+		if ( is_array( $coupon ) ) {
+			$body['metadata[coupon_id]']   = (int) $coupon['id'];
+			$body['metadata[coupon_code]'] = (string) $coupon['code'];
+		}
+		if ( $this->level_is_taxable( $level ) && '' !== $card_postal_code ) {
+			$body['automatic_tax[enabled]']         = 'true';
+			$body['shipping[name]']                 = 'Customer';
+			$body['shipping[address][postal_code]'] = $card_postal_code;
+			$body['shipping[address][country]']     = 'US';
+		}
+
+		$payment_intent = $this->stripe->request( 'POST', 'payment_intents', $body, $this->addon_idempotency_key( $user_id, $level, $payment_method ) );
+		if ( ! empty( $payment_intent['error'] ) ) {
+			$this->throw_if_tax_location_error( $payment_intent );
+			throw new OperationException( 'ppaccess_payment_failed', $this->stripe_error_message( $payment_intent, __( 'Could not charge card.', 'paywallproject' ) ), 502 );
+		}
+
+		$status = (string) ( $payment_intent['status'] ?? '' );
+		if ( 'succeeded' === $status ) {
+			$this->addons->apply_one_time( $payment_intent );
+			$this->addons->record_payment(
+				$user_id,
+				$level,
+				(string) ( $payment_intent['id'] ?? '' ),
+				isset( $payment_intent['amount'] ) ? (float) $payment_intent['amount'] / 100 : (float) $level->price,
+				(string) ( $payment_intent['currency'] ?? $level->currency ),
+				array(
+					'source'         => 'one_time',
+					'payment_intent' => (string) ( $payment_intent['id'] ?? '' ),
+				),
+				(int) ( $payment_intent['metadata']['coupon_id'] ?? 0 )
+			);
+			return $this->addon_success_response( array( 'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ) ), $user_id );
+		}
+		if ( in_array( $status, array( 'requires_action', 'requires_confirmation' ), true ) && ! empty( $payment_intent['client_secret'] ) ) {
+			return array(
+				'status'            => 'requires_action',
+				'client_secret'     => (string) $payment_intent['client_secret'],
+				'intent_type'       => 'payment_intent',
+				'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ),
+			);
+		}
+		if ( 'processing' === $status ) {
+			// A bank debit: access now, recorded when it clears
+			// (payment_intent.succeeded), taken back if it fails.
+			$this->addons->apply_one_time( $payment_intent );
+			return $this->addon_success_response(
+				array(
+					'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ),
+					'processing'        => true,
+				),
+				$user_id
+			);
+		}
+
+		throw new OperationException( 'ppaccess_payment_failed', __( 'Payment did not complete.', 'paywallproject' ), 502 );
+	}
+
+	/**
+	 * The metadata every add-on Stripe object carries, as request fields.
+	 *
+	 * @param int   $user_id Reader.
+	 * @param Level $level   The add-on level.
+	 * @return array<string,int>
+	 */
+	private function addon_metadata_fields( int $user_id, Level $level ): array {
+		return array(
+			'metadata[user_id]'                  => $user_id,
+			'metadata[level_id]'                 => $level->id,
+			'metadata[' . AddOns::META_KEY . ']' => $level->id,
+		);
+	}
+
+	/**
+	 * Stripe idempotency key per site, reader, add-on and card.
+	 *
+	 * @param int    $user_id        Reader.
+	 * @param Level  $level          The add-on level.
+	 * @param string $payment_method Stripe payment method ID.
+	 * @return string
+	 */
+	private function addon_idempotency_key( int $user_id, Level $level, string $payment_method ): string {
+		return 'ppaccess-addon-' . md5( home_url() . '|' . $user_id . '|' . $level->id . '|' . $payment_method );
+	}
+
+	/**
+	 * Record what the first invoice of an add-on subscription charged.
+	 *
+	 * @param int                 $user_id      Reader.
+	 * @param Level               $level        The add-on level.
+	 * @param array<string,mixed> $subscription Stripe subscription with latest_invoice expanded.
+	 * @return void
+	 */
+	private function record_addon_subscription_payment( int $user_id, Level $level, array $subscription ): void {
+		$invoice = $subscription['latest_invoice'] ?? array();
+		$this->addons->record_payment(
+			$user_id,
+			$level,
+			$this->transaction_id_from_subscription( $subscription, $invoice ),
+			is_array( $invoice ) ? (float) ( $invoice['amount_paid'] ?? 0 ) / 100 : 0.0,
+			(string) ( is_array( $invoice ) ? ( $invoice['currency'] ?? $level->currency ) : $level->currency ),
+			array(
+				'source'          => 'subscription',
+				'subscription_id' => (string) ( $subscription['id'] ?? '' ),
+			),
+			(int) ( $subscription['metadata']['coupon_id'] ?? 0 )
+		);
+	}
+
+	/**
+	 * A succeeded response that sends the reader to their account page.
+	 *
+	 * @param array<string,mixed> $response Object ids to include.
+	 * @param int                 $user_id  Reader.
+	 * @return array<string,mixed>
+	 */
+	private function addon_success_response( array $response, int $user_id ): array {
+		return $this->with_login_token(
+			array( 'status' => 'succeeded' ) + $response + array( 'redirect' => $this->addon_success_url() ),
+			$user_id
+		);
+	}
+
+	/**
+	 * Where a reader lands after buying an add-on.
+	 *
+	 * @return string
+	 */
+	private function addon_success_url(): string {
+		$account_id = (int) $this->settings->get( 'page_for_account', 0 );
+		$base       = $account_id ? (string) get_permalink( $account_id ) : '';
+		return add_query_arg( 'ppaccess_addon', 1, '' !== $base ? $base : home_url( '/' ) );
 	}
 
 	/**
@@ -1276,15 +1690,114 @@ final class SubscriptionCheckoutService {
 			);
 		}
 		if ( in_array( $status, array( 'requires_action', 'requires_confirmation' ), true ) && ! empty( $payment_intent['client_secret'] ) ) {
+			$payment_intent_id = (string) ( $payment_intent['id'] ?? '' );
 			return array(
 				'status'            => 'requires_action',
 				'client_secret'     => (string) $payment_intent['client_secret'],
 				'intent_type'       => 'payment_intent',
-				'payment_intent_id' => (string) ( $payment_intent['id'] ?? '' ),
+				'payment_intent_id' => $payment_intent_id,
+				// The browser confirms the charge with the bank, then hands this
+				// back so the reader is activated without waiting for the webhook.
+				'finalize_token'    => FinalizeToken::issue( self::one_time_subject( $payment_intent_id ), $user_id ),
 			);
 		}
 
 		throw new OperationException( 'ppaccess_payment_failed', __( 'Payment did not complete.', 'paywallproject' ), 502 );
+	}
+
+	/**
+	 * Finalize token subject for a one-time payment.
+	 *
+	 * @param string $payment_intent_id Stripe PaymentIntent ID.
+	 * @return string
+	 */
+	public static function one_time_subject( string $payment_intent_id ): string {
+		return 'pi:' . $payment_intent_id;
+	}
+
+	/**
+	 * Activate a one-time level after the browser confirmed its charge with
+	 * the bank (3-D Secure). Rereads the payment from Stripe; the token proves
+	 * the caller started it.
+	 *
+	 * @param string $payment_intent_id Stripe PaymentIntent ID.
+	 * @param string $finalize_token    Token issued with the requires_action response.
+	 * @return array<string,mixed> Succeeded response with a login token.
+	 * @throws OperationException When the token, the payment or its level does not check out.
+	 */
+	public function finalize_one_time_payment( string $payment_intent_id, string $finalize_token ): array {
+		$payment_intent_id = sanitize_text_field( $payment_intent_id );
+		if ( '' === $payment_intent_id ) {
+			throw new OperationException( 'ppaccess_missing_id', __( 'Missing payment id.', 'paywallproject' ), 400 );
+		}
+		$user_id = FinalizeToken::user_for( $finalize_token, self::one_time_subject( $payment_intent_id ) );
+		if ( $user_id <= 0 ) {
+			throw new OperationException( 'ppaccess_finalize_forbidden', __( 'This checkout session has expired. Please sign in to see your subscription.', 'paywallproject' ), 403 );
+		}
+		$intent = $this->stripe->request( 'GET', 'payment_intents/' . rawurlencode( $payment_intent_id ), array() );
+		if ( empty( $intent['id'] ) ) {
+			throw new OperationException( 'ppaccess_payment_not_found', __( 'Payment not found at Stripe.', 'paywallproject' ), 404 );
+		}
+		if ( (int) ( $intent['metadata']['user_id'] ?? 0 ) !== $user_id ) {
+			throw new OperationException( 'ppaccess_finalize_forbidden', __( 'This checkout session has expired. Please sign in to see your subscription.', 'paywallproject' ), 403 );
+		}
+		if ( 'succeeded' !== (string) ( $intent['status'] ?? '' ) ) {
+			throw new OperationException( 'ppaccess_payment_incomplete', __( 'Your payment has not gone through yet. Please try again.', 'paywallproject' ), 409 );
+		}
+		if ( ! $this->complete_one_time_payment( $intent ) ) {
+			throw new OperationException( 'ppaccess_no_level', __( 'Could not match the payment to a level.', 'paywallproject' ), 404 );
+		}
+		FinalizeToken::consume( $finalize_token );
+		return $this->with_login_token(
+			array(
+				'status'            => 'succeeded',
+				'payment_intent_id' => $payment_intent_id,
+			),
+			$user_id
+		);
+	}
+
+	/**
+	 * Activate the reader for a succeeded one-time level payment, once. Called
+	 * after 3-D Secure by the browser and by the payment_intent.succeeded
+	 * webhook, whichever comes first; the other finds the ledger row and stops.
+	 *
+	 * @param array<string,mixed> $intent Succeeded Stripe PaymentIntent.
+	 * @return bool False when the payment is not a one-time level payment this site made.
+	 */
+	public function complete_one_time_payment( array $intent ): bool {
+		$metadata  = (array) ( $intent['metadata'] ?? array() );
+		$intent_id = (string) ( $intent['id'] ?? '' );
+		if ( 'one_time' !== (string) ( $metadata['type'] ?? '' ) || isset( $metadata[ AddOns::META_KEY ] ) || 'succeeded' !== (string) ( $intent['status'] ?? '' ) || '' === $intent_id ) {
+			return false;
+		}
+		$user_id = (int) ( $metadata['user_id'] ?? 0 );
+		$level   = $this->levels->find( (int) ( $metadata['level_id'] ?? 0 ) );
+		if ( $user_id <= 0 || null === $level || ! get_userdata( $user_id ) ) {
+			return false;
+		}
+		if ( null !== $this->transactions->find_by_gateway_txn( 'stripe', $intent_id ) ) {
+			return true;
+		}
+		// The browser and the webhook can arrive together. Only one may add
+		// the level's time; a lock left by a request that died frees itself.
+		$lock = 'ppaccess_one_time_' . md5( $intent_id );
+		if ( ! add_option( $lock, time(), '', false ) ) {
+			if ( time() - (int) get_option( $lock, 0 ) < 5 * MINUTE_IN_SECONDS ) {
+				return true;
+			}
+			update_option( $lock, time(), false );
+		}
+		try {
+			if ( null === $this->transactions->find_by_gateway_txn( 'stripe', $intent_id ) ) {
+				$customer = $intent['customer'] ?? '';
+				$customer = is_array( $customer ) ? (string) ( $customer['id'] ?? '' ) : (string) $customer;
+				$this->finalize_one_time( $user_id, $level, $intent, $customer );
+			}
+		} finally {
+			delete_option( $lock );
+		}
+		return true;
 	}
 
 	/**

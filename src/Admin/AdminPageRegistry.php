@@ -14,6 +14,8 @@ use PaywallProjectAccess\Admin\Pages\GroupAccountsPage;
 use PaywallProjectAccess\Admin\Pages\CouponsPage;
 use PaywallProjectAccess\Admin\Pages\DashboardPage;
 use PaywallProjectAccess\Admin\Pages\EmailsPage;
+use PaywallProjectAccess\Admin\Pages\ExtrasPage;
+use PaywallProjectAccess\Admin\Pages\ShippingPage;
 use PaywallProjectAccess\Admin\Pages\GiftsPage;
 use PaywallProjectAccess\Admin\Pages\AnalyticsPage;
 use PaywallProjectAccess\Admin\Pages\IpProtectionPage;
@@ -62,6 +64,18 @@ final class AdminPageRegistry {
 				'label' => __( 'Levels', 'paywallproject' ),
 				'class' => LevelsPage::class,
 				'icon'  => 'awards',
+			),
+			array(
+				'slug'  => self::ROOT_SLUG . '-extras',
+				'label' => __( 'Products', 'paywallproject' ),
+				'class' => ExtrasPage::class,
+				'icon'  => 'products',
+			),
+			array(
+				'slug'  => self::ROOT_SLUG . '-shipping',
+				'label' => __( 'Shipping', 'paywallproject' ),
+				'class' => ShippingPage::class,
+				'icon'  => 'archive',
 			),
 			array(
 				'slug'  => self::ROOT_SLUG . '-checkout',

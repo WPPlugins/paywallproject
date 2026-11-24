@@ -33,6 +33,9 @@ final class TableRegistry {
 	public const ABANDONED_CHECKOUTS = 'ppaccess_abandoned_checkouts';
 	public const EMAIL_UNSUBSCRIBES  = 'ppaccess_email_unsubscribes';
 	public const CHECKOUT_LEADS      = 'ppaccess_checkout_leads';
+	public const ADDONS              = 'ppaccess_addons';
+	public const EXTRAS              = 'ppaccess_extras';
+	public const EXTRA_ORDERS        = 'ppaccess_extra_orders';
 
 	private const NAMES = array(
 		self::LEVELS,
@@ -52,6 +55,9 @@ final class TableRegistry {
 		self::ABANDONED_CHECKOUTS,
 		self::EMAIL_UNSUBSCRIBES,
 		self::CHECKOUT_LEADS,
+		self::ADDONS,
+		self::EXTRAS,
+		self::EXTRA_ORDERS,
 	);
 
 	/**

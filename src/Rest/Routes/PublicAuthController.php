@@ -10,14 +10,19 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Rest\Routes;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Frontend\PasswordlessLogin;
 use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use PaywallProjectAccess\Registration\Redirects;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Rss\SubscriberFeed;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\PaymentHistory;
+use PaywallProjectAccess\Subscriptions\ShippingSurchargeService;
+use PaywallProjectAccess\Subscriptions\SubscriberAdminService;
+use PaywallProjectAccess\Subscriptions\SubscriptionActionResult;
 use PaywallProjectAccess\Subscriptions\CheckoutResume;
 use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
@@ -172,11 +177,71 @@ final class PublicAuthController extends RestController {
 		);
 		register_rest_route(
 			$this->namespace,
+			'/public/account/addons/cancel',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'cancel_addon' ),
+				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
+				'args'                => array(
+					'addon_id' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/public/account/receipt',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'receipt' ),
+				'permission_callback' => array( $this, 'check_receipt_link' ),
+				'args'                => array(
+					'txn' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/public/account/addons/resume',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'resume_addon' ),
+				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
+				'args'                => array(
+					'addon_id' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
 			'/public/account/resume',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'resume' ),
 				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/public/account/update-shipping',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'update_shipping' ),
+				'permission_callback' => array( $this, 'check_logged_in_with_nonce' ),
+				'args'                => array(
+					'shipping' => array(
+						'required' => true,
+						'type'     => 'object',
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -822,6 +887,88 @@ final class PublicAuthController extends RestController {
 	}
 
 	/**
+	 * Change the current reader's shipping address, when the publisher lets
+	 * readers do that (Settings → Stripe). The Stripe customer is updated
+	 * first, then the address here, and the admin is emailed the old and new
+	 * address, with a note when the plan's shipping surcharge now applies
+	 * differently. The subscription itself is never changed.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function update_shipping( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		/** @var \PaywallProjectAccess\Support\Settings $settings */
+		$settings = $this->container->get( \PaywallProjectAccess\Support\Settings::class );
+		if ( 1 !== (int) $settings->get( 'reader_edit_shipping', 0 ) ) {
+			return new WP_Error( 'ppaccess_shipping_locked', __( 'To change your shipping address, contact us.', 'paywallproject' ), array( 'status' => 403 ) );
+		}
+		$raw     = (array) $request->get_param( 'shipping' );
+		$address = array();
+		foreach ( SubscriberAdminService::SHIPPING_KEYS as $key ) {
+			$address[ $key ] = sanitize_text_field( (string) ( $raw[ $key ] ?? '' ) );
+		}
+		$address['country'] = strtoupper( $address['country'] );
+		if ( '' === $address['line1'] || '' === $address['city'] || '' === $address['postal_code'] ) {
+			return new WP_Error( 'ppaccess_shipping_incomplete', __( 'Enter the address, city and postal code.', 'paywallproject' ), array( 'status' => 400 ) );
+		}
+		if ( '' !== $address['country'] && 1 !== preg_match( '/^[A-Z]{2}$/', $address['country'] ) ) {
+			return new WP_Error( 'ppaccess_shipping_country', __( 'Enter the country as a two-letter code, such as US.', 'paywallproject' ), array( 'status' => 400 ) );
+		}
+
+		$old = get_user_meta( $user_id, SubscriberAdminService::META_SHIPPING, true );
+		$old = is_array( $old ) ? $old : array();
+		try {
+			/** @var SubscriberAdminService $service */
+			$service = $this->container->get( SubscriberAdminService::class );
+			$result  = $service->update_profile( $user_id, array( 'shipping' => $address ), ActorContext::self_service( $user_id, 'update-shipping-address' ) );
+		} catch ( OperationException $e ) {
+			return new WP_Error( $e->operation_code(), __( 'We couldn’t save your address. Please try again, or contact us.', 'paywallproject' ), array( 'status' => $e->status() ) );
+		}
+		if ( SubscriptionActionResult::UNCHANGED !== $result->outcome ) {
+			$this->notify_shipping_changed( $user_id, $old, $address );
+		}
+		return new WP_REST_Response( array( 'updated' => true ) );
+	}
+
+	/**
+	 * Email the admins a reader's new shipping address.
+	 *
+	 * @param int                  $user_id Reader.
+	 * @param array<string,mixed>  $old     Address before.
+	 * @param array<string,string> $address Address now.
+	 * @return void
+	 */
+	private function notify_shipping_changed( int $user_id, array $old, array $address ): void {
+		/** @var EmailService $emails */
+		$emails     = $this->container->get( EmailService::class );
+		$subscriber = Subscriber::for_user( $user_id );
+		$level      = $subscriber && $subscriber->level_id() > 0 ? $this->container->get( LevelRepository::class )->find( $subscriber->level_id() ) : null;
+		$note       = '';
+		if ( $level ) {
+			/** @var ShippingSurchargeService $surcharge */
+			$surcharge = $this->container->get( ShippingSurchargeService::class );
+			$before    = $surcharge->applies( $level, (string) ( $old['postal_code'] ?? '' ) );
+			$after     = $surcharge->applies( $level, $address['postal_code'] );
+			if ( $before !== $after ) {
+				$note = $after
+					/* translators: %s: plan name. */
+					? sprintf( __( 'The %s shipping surcharge now applies to this address. Their subscription was not changed; add the surcharge in Stripe if it should.', 'paywallproject' ), $level->name )
+					/* translators: %s: plan name. */
+					: sprintf( __( 'The %s shipping surcharge no longer applies to this address. Their subscription was not changed; remove the surcharge in Stripe if it should.', 'paywallproject' ), $level->name );
+			}
+		}
+		$vars = array(
+			'old_address'    => '' !== EmailService::format_address( $old ) ? EmailService::format_address( $old ) : __( 'None', 'paywallproject' ),
+			'surcharge_note' => $note,
+			'subscriber_url' => admin_url( 'admin.php?page=ppaccess-subscriber-detail&user=' . $user_id ),
+		);
+		foreach ( $emails->admin_recipients() as $to ) {
+			$emails->send( 'admin_shipping_changed', $to, $vars, $user_id );
+		}
+	}
+
+	/**
 	 * Upload (or replace) the current user's profile photo. Expects a
 	 * multipart request with the image in the "photo" field.
 	 *
@@ -908,6 +1055,11 @@ final class PublicAuthController extends RestController {
 		$level  = $levels->find_by_slug( $slug );
 		if ( ! $level ) {
 			return new WP_Error( 'ppaccess_invalid_level', __( 'Level not found.', 'paywallproject' ), array( 'status' => 404 ) );
+		}
+		try {
+			AddOns::refuse_as_plan( $level );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
 		}
 		$postal_refusal = $this->postal_code_refusal( $level, $user_id, $request );
 		if ( null !== $postal_refusal ) {
@@ -1059,11 +1211,30 @@ final class PublicAuthController extends RestController {
 		}
 
 		try {
-			return new WP_REST_Response(
-				$this->subscription_service()->preview_plan_change( $user_id, $level, $preview_coupon_code, ActorContext::self_service( $user_id, 'preview_plan_change' ), $current_stripe )
-			);
+			$quote = $this->subscription_service()->preview_plan_change( $user_id, $level, $preview_coupon_code, ActorContext::self_service( $user_id, 'preview_plan_change' ), $current_stripe, '' !== $shipping_postal_code ? $shipping_postal_code : null );
 		} catch ( OperationException $e ) {
 			return $e->to_wp_error();
+		}
+		$quote['other_subscriptions'] = $this->other_subscriptions( $user_id, $level->id, (string) ( $quote['billing_mode'] ?? '' ) );
+		return new WP_REST_Response( $quote );
+	}
+
+	/**
+	 * What a plan change does to the reader's add-ons, for the confirm step.
+	 *
+	 * @param int    $user_id      Reader.
+	 * @param int    $level_id     Plan they are moving to.
+	 * @param string $billing_mode How the change is billed.
+	 * @return list<array<string,string>>
+	 */
+	private function other_subscriptions( int $user_id, int $level_id, string $billing_mode ): array {
+		if ( ! $this->container->has( \PaywallProjectAccess\Frontend\ExtrasView::class ) ) {
+			return array();
+		}
+		try {
+			return $this->container->get( \PaywallProjectAccess\Frontend\ExtrasView::class )->plan_change_effects( $user_id, $level_id, $billing_mode );
+		} catch ( Throwable $e ) {
+			return array();
 		}
 	}
 
@@ -1088,6 +1259,11 @@ final class PublicAuthController extends RestController {
 		$level   = $service->levels()->find_by_slug( $slug );
 		if ( ! $level ) {
 			return new WP_Error( 'ppaccess_invalid_level', __( 'Level not found.', 'paywallproject' ), array( 'status' => 404 ) );
+		}
+		try {
+			AddOns::refuse_as_plan( $level );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
 		}
 		$postal_refusal = $this->postal_code_refusal( $level, $user_id, $request );
 		if ( null !== $postal_refusal ) {
@@ -1121,7 +1297,7 @@ final class PublicAuthController extends RestController {
 			return new WP_Error( 'ppaccess_quote_required', __( 'Please reload the page and preview the plan change again.', 'paywallproject' ), array( 'status' => 400 ) );
 		}
 		try {
-			$result = $service->change_plan( $user_id, $quote_id, ActorContext::self_service( $user_id, 'change_plan' ) );
+			$result = $service->change_plan( $user_id, $quote_id, ActorContext::self_service( $user_id, 'change_plan' ), null !== $request->get_param( 'shipping_postal_code' ) ? sanitize_text_field( (string) $request->get_param( 'shipping_postal_code' ) ) : null );
 		} catch ( OperationException $e ) {
 			return $e->to_wp_error();
 		} catch ( \Throwable $e ) {
@@ -1210,12 +1386,158 @@ final class PublicAuthController extends RestController {
 		try {
 			do_action( 'ppaccess_subscription_request_cancel', $user_id );
 			$status = $this->subscription_service()->cancel( $user_id, true, ActorContext::self_service( $user_id, 'cancel_subscription' ) );
+			if ( filter_var( $request->get_param( 'also_addons' ), FILTER_VALIDATE_BOOLEAN ) ) {
+				$this->cancel_addons_too( $user_id );
+			}
 			return new WP_REST_Response( array( 'status' => $status ) );
 		} catch ( AuditUnavailableException $e ) {
 			return new WP_Error( $e->operation_code(), $e->getMessage(), array( 'status' => $e->status() ) );
 		} catch ( Throwable $e ) {
 			return $this->subscription_action_error( 'ppaccess_cancel_failed', $e, $user_id );
 		}
+	}
+
+	/**
+	 * Stop renewing everything the reader has besides their plan, when they
+	 * ticked "Also cancel my add-ons". The plan is already cancelled, so a
+	 * failure here is logged rather than reported.
+	 *
+	 * @param int $user_id Reader.
+	 * @return void
+	 */
+	private function cancel_addons_too( int $user_id ): void {
+		try {
+			if ( $this->container->has( AddOns::class ) ) {
+				$this->container->get( AddOns::class )->cancel_all( $user_id, ActorContext::self_service( $user_id, 'cancel_addons_with_plan' ) );
+			}
+			if ( $this->container->has( \PaywallProjectAccess\Extras\ExtraService::class ) ) {
+				$this->container->get( \PaywallProjectAccess\Extras\ExtraService::class )->cancel_all( $user_id );
+			}
+		} catch ( Throwable $e ) {
+			if ( $this->container->has( \PaywallProjectAccess\Support\Logger::class ) ) {
+				$this->container->get( \PaywallProjectAccess\Support\Logger::class )->error( 'addon.cancel_with_plan_failed', array( 'error' => $e->getMessage() ), $user_id );
+			}
+		}
+	}
+
+	/**
+	 * Start renewing again every add-on that was set to end, when the reader
+	 * resumed their plan and kept "Also keep my add-ons" ticked. The plan is
+	 * already resumed, so a failure here is logged rather than reported.
+	 *
+	 * @param int $user_id Reader.
+	 * @return void
+	 */
+	private function resume_addons_too( int $user_id ): void {
+		try {
+			if ( $this->container->has( AddOns::class ) ) {
+				$this->container->get( AddOns::class )->resume_all( $user_id, ActorContext::self_service( $user_id, 'resume_addons_with_plan' ) );
+			}
+			if ( $this->container->has( \PaywallProjectAccess\Extras\ExtraService::class ) ) {
+				$this->container->get( \PaywallProjectAccess\Extras\ExtraService::class )->resume_all( $user_id );
+			}
+		} catch ( Throwable $e ) {
+			if ( $this->container->has( \PaywallProjectAccess\Support\Logger::class ) ) {
+				$this->container->get( \PaywallProjectAccess\Support\Logger::class )->error( 'addon.resume_with_plan_failed', array( 'error' => $e->getMessage() ), $user_id );
+			}
+		}
+	}
+
+	/**
+	 * Stop one of the current user's add-ons at the end of its paid period.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error The add-on's new state, or error.
+	 */
+	public function cancel_addon( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		try {
+			$addon = $this->container->get( AddOns::class )->cancel( $user_id, (int) $request->get_param( 'addon_id' ), ActorContext::self_service( $user_id, 'cancel_addon' ) );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
+		} catch ( Throwable $e ) {
+			return $this->subscription_action_error( 'ppaccess_addon_cancel_failed', $e, $user_id );
+		}
+		return new WP_REST_Response(
+			array(
+				'addon_id'   => $addon->id,
+				'status'     => $addon->status,
+				'expires_at' => $addon->expires_at,
+				'message'    => $addon->expires_at > 0
+					/* translators: %s: date the add-on ends. */
+					? sprintf( __( 'Your add-on ends on %s.', 'paywallproject' ), wp_date( (string) get_option( 'date_format' ), $addon->expires_at ) )
+					: __( 'Your add-on will not renew.', 'paywallproject' ),
+			)
+		);
+	}
+
+	/**
+	 * The receipt link is a plain link (it opens in a new tab), so its nonce
+	 * travels in the URL rather than a header.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public function check_receipt_link( WP_REST_Request $request ) {
+		$nonce = sanitize_text_field( (string) ( $request->get_param( '_wpnonce' ) ?? '' ) );
+		if ( is_user_logged_in() && '' !== $nonce && false !== wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return true;
+		}
+		return new WP_Error( 'ppaccess_not_logged_in', __( 'You must be logged in.', 'paywallproject' ), array( 'status' => 401 ) );
+	}
+
+	/**
+	 * Send the reader to Stripe's receipt for one of their payments in
+	 * Billing history.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error A redirect, or error.
+	 */
+	public function receipt( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		$row     = ( new \PaywallProjectAccess\Subscriptions\TransactionRepository() )->find( (int) $request->get_param( 'txn' ) );
+		if ( null === $row || (int) $row['user_id'] !== $user_id || 'stripe' !== (string) $row['gateway'] || '' === (string) $row['gateway_txn_id'] ) {
+			return new WP_Error( 'ppaccess_receipt_not_found', __( 'Receipt not found.', 'paywallproject' ), array( 'status' => 404 ) );
+		}
+		$stripe = $this->stripe_gateway();
+		$id     = (string) $row['gateway_txn_id'];
+		$url    = '';
+		if ( str_starts_with( $id, 'in_' ) ) {
+			$invoice = $stripe->request( 'GET', 'invoices/' . rawurlencode( $id ), array() );
+			$url     = (string) ( $invoice['hosted_invoice_url'] ?? '' );
+		} elseif ( str_starts_with( $id, 'pi_' ) ) {
+			$intent = $stripe->request( 'GET', 'payment_intents/' . rawurlencode( $id ), array( 'expand[0]' => 'latest_charge' ) );
+			$url    = (string) ( $intent['latest_charge']['receipt_url'] ?? '' );
+		}
+		if ( '' === $url ) {
+			return new WP_Error( 'ppaccess_receipt_not_found', __( 'Stripe has no receipt for this payment.', 'paywallproject' ), array( 'status' => 404 ) );
+		}
+		$response = new WP_REST_Response( null, 302 );
+		$response->header( 'Location', esc_url_raw( $url ) );
+		return $response;
+	}
+
+	/**
+	 * Start renewing one of the current user's add-ons again.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return WP_REST_Response|WP_Error The add-on's new state, or error.
+	 */
+	public function resume_addon( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		try {
+			$addon = $this->container->get( AddOns::class )->resume( $user_id, (int) $request->get_param( 'addon_id' ), ActorContext::self_service( $user_id, 'resume_addon' ) );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
+		} catch ( Throwable $e ) {
+			return $this->subscription_action_error( 'ppaccess_addon_resume_failed', $e, $user_id );
+		}
+		return new WP_REST_Response(
+			array(
+				'addon_id' => $addon->id,
+				'status'   => $addon->status,
+			)
+		);
 	}
 
 	/**
@@ -1236,6 +1558,9 @@ final class PublicAuthController extends RestController {
 		try {
 			do_action( 'ppaccess_subscription_request_resume', $user_id );
 			$status = $this->subscription_service()->resume( $user_id, ActorContext::self_service( $user_id, 'resume_subscription' ) );
+			if ( filter_var( $request->get_param( 'also_addons' ), FILTER_VALIDATE_BOOLEAN ) ) {
+				$this->resume_addons_too( $user_id );
+			}
 			return new WP_REST_Response( array( 'status' => $status ) );
 		} catch ( AuditUnavailableException $e ) {
 			return new WP_Error( $e->operation_code(), $e->getMessage(), array( 'status' => $e->status() ) );
@@ -1252,13 +1577,10 @@ final class PublicAuthController extends RestController {
 	 * @return WP_REST_Response|WP_Error New feed URL, or error.
 	 */
 	public function regenerate_rss_feed( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- $request required by REST callback signature.
-		if ( ! $this->feed()->is_enabled() ) {
-			return new WP_Error( 'ppaccess_rss_feed_disabled', __( 'The subscriber RSS feed is disabled.', 'paywallproject' ), array( 'status' => 403 ) );
-		}
-		$user_id    = get_current_user_id();
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return new WP_Error( 'ppaccess_no_active_subscription', __( 'An active subscription is required.', 'paywallproject' ), array( 'status' => 403 ) );
+		$user_id = get_current_user_id();
+		$access  = $this->feed()->access_for( $user_id );
+		if ( ! $access->allowed() ) {
+			return new WP_Error( $access->error_code(), $access->message(), array( 'status' => 403 ) );
 		}
 		$this->feed()->regenerate_for_user( $user_id );
 		return new WP_REST_Response( array( 'feed_url' => $this->feed()->feed_url_for_user( $user_id ) ) );

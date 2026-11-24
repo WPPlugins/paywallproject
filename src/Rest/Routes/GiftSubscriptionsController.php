@@ -91,7 +91,9 @@ final class GiftSubscriptionsController extends RestController {
 	 */
 	public function create_intent( WP_REST_Request $request ) {
 		try {
-			return new WP_REST_Response( $this->checkout()->create_gift_intent( $this->request_payload( $request ) ) );
+			$payload           = $this->request_payload( $request );
+			$payload['extras'] = ExtrasController::picks( $request->get_param( 'extras' ) );
+			return new WP_REST_Response( $this->checkout()->create_gift_intent( $payload ) );
 		} catch ( OperationException $e ) {
 			return $this->operation_error( $e );
 		}

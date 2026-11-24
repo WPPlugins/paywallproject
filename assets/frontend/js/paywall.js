@@ -25,21 +25,51 @@
 	// for logged-in users) and refreshed by each /public/nonce response.
 	var accountToken = cfg.account_token || null;
 
-	var nonceReady = fetch(
-		(cfg.rest || '').replace(/\/$/, '') + '/public/nonce',
-		{ method: 'GET', credentials: 'same-origin' }
-	).then(function (r) {
-		return r.ok ? r.json() : null;
-	}).then(function (data) {
-		if (data && data.nonce) { cfg.nonce = data.nonce; }
-		if (data && data.account_token) { accountToken = data.account_token; }
-	}).catch(function () { /* keep the page-load nonce as fallback */ });
+	var nonceReady = Promise.race([
+		fetch(
+			(cfg.rest || '').replace(/\/$/, '') + '/public/nonce',
+			{ method: 'GET', credentials: 'same-origin' }
+		).then(function (r) {
+			return r.ok ? r.json() : null;
+		}).then(function (data) {
+			if (data && data.nonce) { cfg.nonce = data.nonce; }
+			if (data && data.account_token) { accountToken = data.account_token; }
+		}).catch(function () { /* keep the page-load nonce as fallback */ }),
+		// A refresh that never answers must not hold every checkout request:
+		// after a few seconds go on with the page-load nonce.
+		new Promise(function (resolve) { setTimeout(resolve, 6000); })
+	]);
 
 	function postJSON(path, body, opts) {
 		// Wait for the nonce refresh before sending any authenticated request.
 		return nonceReady.then(function () {
 			return core.api.postJSON(cfg, path, body, opts);
 		});
+	}
+
+	// The confirm step's "Your other subscriptions": what a plan change does
+	// to each add-on the reader has. Empty when they have none.
+	function otherSubscriptionsHtml(b) {
+		var items = (b && b.other_subscriptions) || [];
+		if (!items.length) { return ''; }
+		var rows = items.map(function (it) {
+			var line = '<strong>' + escHtml(it.name) + '</strong>, ' + escHtml(it.price) + ': ';
+			if (it.effect === 'ends_now') {
+				/* translators: %s: amount credited */
+				line += escHtml(sprintf(__('ends now, as your new plan includes it. About %s of unused time is credited to your account and comes off your next payment.', 'paywallproject'), it.credit));
+			} else if (it.effect === 'ends_at') {
+				/* translators: %s: date */
+				line += escHtml(sprintf(__('your new plan includes it, so it won’t renew after %s.', 'paywallproject'), it.date));
+			} else if (it.effect === 'ending') {
+				/* translators: %s: date */
+				line += escHtml(sprintf(__('already set to end on %s.', 'paywallproject'), it.date));
+			} else {
+				line += escHtml(__('continues as it is.', 'paywallproject'));
+			}
+			return '<li style="margin:4px 0">' + line + '</li>';
+		}).join('');
+		return '<p style="margin:12px 0 4px"><strong>' + escHtml(__('Your other subscriptions', 'paywallproject')) + '</strong></p>'
+			+ '<ul class="ppaccess-other-subscriptions" style="margin:0;padding-left:18px">' + rows + '</ul>';
 	}
 
 	function postJSONWithAccountToken(path, body) {
@@ -131,6 +161,9 @@
 		amountTargets(form).forEach(function (target) {
 			target.textContent = formatMoney(amountCents, currency);
 		});
+		// The plan's charge today, for the add-ons total (extras.js).
+		form.setAttribute('data-ppaccess-amount-cents', String(amountCents));
+		if (window.ppaccessExtrasTotals) { window.ppaccessExtrasTotals(form); }
 
 		if (form.getAttribute('data-mode') === 'inline' && form.getAttribute('data-recurring') !== '1') {
 			var button = form.querySelector('.ppaccess-subscribe-button');
@@ -953,7 +986,8 @@
 		var levelSlug = subscribeForm.getAttribute('data-level') || '';
 		var levelIsRecurring = subscribeForm.getAttribute('data-recurring') === '1';
 		var levelHasTrial = subscribeForm.getAttribute('data-has-trial') === '1';
-		if (levelSlug && levelIsRecurring && !levelHasTrial && cfg.nonce && document.body.classList.contains('logged-in')) {
+		var levelIsAddon = subscribeForm.getAttribute('data-addon') === '1';
+		if (levelSlug && levelIsRecurring && !levelHasTrial && !levelIsAddon && cfg.nonce && document.body.classList.contains('logged-in')) {
 			initPlanChangePreview(subscribeForm, levelSlug, mode);
 		}
 
@@ -982,6 +1016,10 @@
 					if (v) { body[k] = v; }
 				});
 				body.redirect_to = window.location.href;
+				if (window.ppaccessExtrasPicks) {
+					body.extras = window.ppaccessExtrasPicks(subscribeForm);
+					body.extras_ship_to = window.ppaccessExtrasShipTo(subscribeForm);
+				}
 				if (!core.captcha.hasAnswer(cfg, subscribeForm)) {
 					if (box) { box.classList.remove('success'); box.classList.add('error'); box.textContent = tickBoxMessage(); }
 					return;
@@ -1467,7 +1505,19 @@
 					/* translators: %s: plan name */
 					headingText = escHtml(sprintf(__('Switching to %s', 'paywallproject'), b.level_name));
 					var prorationTotal = typeof b.proration_total === 'number' ? b.proration_total : b.amount_due;
-					if (prorationTotal < 0) {
+					if (b.billing_mode === 'full_price') {
+						/* translators: %s: amount charged today */
+						amountText = sprintf(escHtml(__('You pay %s today for the new plan. No credit is given for unused time on your old plan. Your billing period restarts today.', 'paywallproject')), '<strong>' + escHtml(formatMoneyCents(b.amount_due, b.currency)) + '</strong>');
+						if (b.starting_balance < 0 && prorationTotal > 0) {
+							amountText += ' ' + escHtml(__('Your existing account credit is applied to this charge.', 'paywallproject'));
+						}
+						if (b.renewal_date) {
+							/* translators: %s: next renewal date */
+							amountText += ' ' + sprintf(escHtml(__('Your next renewal is %s.', 'paywallproject')), escHtml(b.renewal_date));
+						}
+						amountTargets(form).forEach(function (el) { el.textContent = formatMoneyCents(b.amount_due, b.currency); });
+						form.setAttribute('data-ppaccess-amount-locked', '1');
+					} else if (prorationTotal < 0) {
 						// Downgrade: the unused time on the old plan exceeds the new plan
 						// cost — Stripe will add the difference as credit to the account.
 						var creditBack = -prorationTotal;
@@ -1506,7 +1556,8 @@
 
 				banner.style.display = 'block';
 				banner.innerHTML = '<p style="margin:0 0 8px"><strong>' + headingText + '</strong></p>'
-					+ '<p style="margin:0">' + amountText + '</p>';
+					+ '<p style="margin:0">' + amountText + '</p>'
+					+ otherSubscriptionsHtml(b);
 
 				// Append a tax estimate line when Stripe Tax is enabled and there is a
 				// charge today (prorated amount > 0).
@@ -1540,9 +1591,7 @@
 						.catch(function () {});
 				}
 
-				// For redirect mode, replace the submit button with a confirmation button
-				// that calls the change-plan endpoint directly.
-				if (mode !== 'inline') {
+				if (mode !== 'inline' || b.billing_mode === 'full_price') {
 					// Mark the form so the normal submit handler skips Stripe redirect.
 					form._ppPlanChange = true;
 
@@ -1568,6 +1617,7 @@
 							confirmBtn.disabled = true;
 							if (box) { box.classList.remove('success', 'error'); box.textContent = __('Switching plan…', 'paywallproject'); }
 							var payload = { level: levelSlug, quote_id: b.quote_id };
+							if (postalEl && postalEl.value.trim()) { payload.shipping_postal_code = postalEl.value.trim(); }
 							if (sourcePid) { payload.source_post_id = sourcePid; }
 							postJSON('/public/account/change-plan', payload)
 								.then(function (res2) {
@@ -1594,8 +1644,6 @@
 						});
 					}
 				}
-				// For inline mode, just show the banner - the normal inline checkout flow
-				// will handle the upgrade automatically when the form is submitted.
 			}).catch(function (err) {
 				if (retryIfTransient()) { return; }
 				console.error('Plan change preview error:', err);
@@ -1992,7 +2040,7 @@
 								if (res.body.checkout_token) { cfg.checkoutToken = res.body.checkout_token; }
 								lockAccount(res.body.email || val('email'));
 								setStatus('', false);
-								if (res.body.has_recurring_sub && levelIsRecurring && !levelHasTrial) {
+								if (res.body.has_recurring_sub && levelIsRecurring && !levelHasTrial && form.getAttribute('data-addon') !== '1') {
 									initPlanChangePreview(form, levelSlug, mode);
 								}
 							}).catch(function () {
@@ -2127,8 +2175,18 @@
 					coupon: val('coupon'),
 					custom_amount: val('custom_amount'),
 					source_post_id: val('source_post_id'),
-					redirect_to: window.location.href
+					redirect_to: window.location.href,
+					// Extras ticked on this form; charged once the plan is paid.
+					extras: window.ppaccessExtras && window.ppaccessExtrasPicks ? window.ppaccessExtrasPicks(form) : [],
+					extras_ship_to: window.ppaccessExtrasShipTo ? window.ppaccessExtrasShipTo(form) : {}
 				};
+			}
+
+			// Extras charged after the plan: confirm any card check, report a
+			// failure, then let the redirect go ahead. Never blocks the plan.
+			function finishExtras(extras) {
+				if (!extras || !window.ppaccessExtrasFinish) { return Promise.resolve(); }
+				return window.ppaccessExtrasFinish(stripe, extras, setStatus);
 			}
 
 			// Shared: send the body to the server, handle 3DS / finalize redirect.
@@ -2156,8 +2214,9 @@
 					if (res.body.status === 'succeeded') {
 						setStatus(__('Subscribed.', 'paywallproject'), false);
 						var dest = res.body.redirect || cfg.return_url || window.location.href;
-						window.location = addLoginToken(dest, res.body.login_token);
-						return;
+						return finishExtras(res.body.extras).then(function () {
+							window.location = addLoginToken(dest, res.body.login_token);
+						});
 					}
 					if (res.body.client_secret) {
 						var fn = res.body.intent_type === 'setup_intent' ? 'confirmCardSetup' : 'confirmCardPayment';
@@ -2169,13 +2228,20 @@
 									setLoading(false);
 									return;
 								}
+								var finalizeBody = buildSubscribeBody(paymentMethodId);
 								return postJSON('/public/finalize-subscription', {
 									subscription_id: res.body.subscription_id,
-									finalize_token: res.body.finalize_token
+									payment_intent_id: res.body.subscription_id ? undefined : res.body.payment_intent_id,
+									finalize_token: res.body.finalize_token,
+									payment_method: paymentMethodId,
+									extras: finalizeBody.extras,
+									extras_ship_to: finalizeBody.extras_ship_to
 								})
 									.then(function (fin) {
 										setStatus(__('Subscribed.', 'paywallproject'), false);
-										window.location = addLoginToken(cfg.return_url || window.location.href, fin && fin.body && fin.body.login_token);
+										return finishExtras(fin && fin.body && fin.body.extras).then(function () {
+											window.location = addLoginToken(cfg.return_url || window.location.href, fin && fin.body && fin.body.login_token);
+										});
 									});
 							});
 					}
@@ -2684,10 +2750,20 @@
 		}
 	}
 
-	function openCancelModal(triggerBtn) {
+	function openCancelModal(triggerBtn, name) {
 		var accountEl = triggerBtn.closest('.ppaccess-account');
-		var modal = accountEl ? accountEl.querySelector('[data-ppaccess-modal="cancel"]') : null;
+		var modal = accountEl ? accountEl.querySelector('[data-ppaccess-modal="' + (name || 'cancel') + '"]') : null;
 		if (!modal) { return; }
+		// One dialog confirms every add-on: a level (data-addon-id) or a
+		// product (data-extra-order-id). Carry over whichever this one is.
+		var addonId = triggerBtn.getAttribute('data-addon-id');
+		var orderId = triggerBtn.getAttribute('data-extra-order-id');
+		modal.querySelectorAll('[data-ppaccess-account-action]').forEach(function (confirm) {
+			confirm.removeAttribute('data-addon-id');
+			confirm.removeAttribute('data-extra-order-id');
+			if (addonId) { confirm.setAttribute('data-addon-id', addonId); }
+			if (orderId) { confirm.setAttribute('data-extra-order-id', orderId); }
+		});
 		modal.hidden = false;
 		document.body.style.overflow = 'hidden';
 		var focusBtn = modal.querySelector('.ppaccess-button--danger') || modal.querySelector('[data-ppaccess-modal-close]');
@@ -2721,18 +2797,35 @@
 
 			var paths = {
 				cancel: '/public/account/cancel',
+				'cancel-addon': '/public/account/addons/cancel',
+				'resume-addon': '/public/account/addons/resume',
 				resume: '/public/account/resume',
 				renew: '/public/account/resume',
-				'update-card': '/public/account/update-payment-method',
+				'billing-history': '/public/account/update-payment-method',
 				'update-profile': '/public/account/update-profile',
+				'update-shipping': '/public/account/update-shipping',
 				'regenerate-rss-feed': '/public/account/rss-feed/regenerate'
 			};
 			if (!paths[action]) { return; }
+			var path = paths[action];
+			if (action === 'cancel-addon' && btn.getAttribute('data-extra-order-id')) {
+				path = '/public/extras/cancel';
+			}
+
+			// Resume asks about add-ons set to end, when there are any.
+			if (action === 'resume' && btn.getAttribute('data-ppaccess-confirmed') !== '1') {
+				var resumeModal = btn.closest('.ppaccess-account');
+				resumeModal = resumeModal ? resumeModal.querySelector('[data-ppaccess-modal="resume"]') : null;
+				if (resumeModal) {
+					openCancelModal(btn, 'resume');
+					return;
+				}
+			}
 
 			// Cancel requires explicit confirmation through the modal dialog.
-			if (action === 'cancel') {
+			if (action === 'cancel' || action === 'cancel-addon') {
 				if (btn.getAttribute('data-ppaccess-confirmed') !== '1') {
-					openCancelModal(btn);
+					openCancelModal(btn, action);
 					return;
 				}
 				setBtnLoading(btn, true, __('Cancelling…', 'paywallproject'));
@@ -2740,7 +2833,19 @@
 
 			// Update-profile: collect fields from the account form.
 			var payload = {};
-			if (action === 'update-card') {
+			if (action === 'cancel-addon' && btn.getAttribute('data-extra-order-id')) {
+				payload = { order_id: parseInt(btn.getAttribute('data-extra-order-id') || '0', 10) };
+			} else if (action === 'cancel-addon' || action === 'resume-addon') {
+				payload = { addon_id: parseInt(btn.getAttribute('data-addon-id') || '0', 10) };
+			} else if (action === 'cancel') {
+				var addonsBox = btn.closest('[data-ppaccess-modal]');
+				addonsBox = addonsBox ? addonsBox.querySelector('[data-ppaccess-cancel-addons]') : null;
+				if (addonsBox) { payload = { also_addons: !!addonsBox.checked }; }
+			} else if (action === 'resume') {
+				var keepBox = btn.closest('[data-ppaccess-modal]');
+				keepBox = keepBox ? keepBox.querySelector('[data-ppaccess-resume-addons]') : null;
+				if (keepBox) { payload = { also_addons: !!keepBox.checked }; }
+			} else if (action === 'billing-history') {
 				payload = { return_url: window.location.href };
 			} else if (action === 'update-profile') {
 				var accountEl = btn.closest('.ppaccess-account');
@@ -2748,10 +2853,17 @@
 					var input = accountEl ? accountEl.querySelector('[name="' + field + '"]') : null;
 					if (input) { payload[field] = input.value; }
 				});
+			} else if (action === 'update-shipping') {
+				var shipBox = btn.closest('[data-ppaccess-modal]');
+				payload = { shipping: {} };
+				['name', 'line1', 'line2', 'city', 'state', 'postal_code', 'country'].forEach(function (key) {
+					var input = shipBox ? shipBox.querySelector('[name="ppaccess_ship_' + key + '"]') : null;
+					if (input) { payload.shipping[key] = input.value; }
+				});
 			}
 
 			// Profile saves show their progress on the button itself.
-			if (action === 'update-profile') {
+			if (action === 'update-profile' || action === 'update-shipping') {
 				setBtnLoading(btn, true, __('Saving…', 'paywallproject'));
 			}
 			if (action === 'regenerate-rss-feed') {
@@ -2761,10 +2873,13 @@
 			// Always fetch a fresh token before firing the account action so that
 			// stale page-load nonces (e.g. from a CDN cache) don't cause a 403.
 			refreshNonceForAccountAction().then(function () {
-				return postJSONWithAccountToken(paths[action], payload);
+				return postJSONWithAccountToken(path, payload);
 			}).then(function (res) {
 				var accountEl = btn.closest('.ppaccess-account');
-				var box = accountEl ? accountEl.querySelector('.ppaccess-form-result') : null;
+				var inDialog = btn.closest('[data-ppaccess-modal]');
+				// Messages go in the dialog the button is in, or at the top of the page.
+				var box = (inDialog && (action === 'update-profile' || action === 'update-shipping') && inDialog.querySelector('.ppaccess-form-result'))
+					|| ( accountEl && ( accountEl.querySelector('[data-ppaccess-account-result]') || accountEl.querySelector('.ppaccess-form-result') ) );
 
 				if (res.ok && res.body && res.body.url) {
 					if (box) {
@@ -2776,7 +2891,12 @@
 					return;
 				}
 				if (res.ok) {
-					if (action === 'resume' || action === 'renew' || action === 'cancel') {
+					if (action === 'resume' || action === 'renew' || action === 'cancel' || action === 'cancel-addon' || action === 'resume-addon') {
+						window.location.reload();
+						return;
+					}
+					if ((action === 'update-profile' || action === 'update-shipping') && inDialog) {
+						// A profile dialog: the rows show the new values after a reload.
 						window.location.reload();
 						return;
 					}
@@ -2817,8 +2937,9 @@
 					return;
 				}
 
-				// Failure: close any open modal, restore the button, surface the message.
-				closeAccountModals();
+				// Failure: close any open modal (a profile dialog stays open to fix
+				// the field), restore the button, surface the message.
+				if (!(inDialog && (action === 'update-profile' || action === 'update-shipping'))) { closeAccountModals(); }
 				setBtnLoading(btn, false);
 				if (box) {
 					box.textContent = (res.body && res.body.message) || __('Failed.', 'paywallproject');
@@ -2829,7 +2950,7 @@
 				closeAccountModals();
 				setBtnLoading(btn, false);
 				var accountEl = btn.closest('.ppaccess-account');
-				var box = accountEl ? accountEl.querySelector('.ppaccess-form-result') : null;
+				var box = accountEl ? ( accountEl.querySelector('[data-ppaccess-account-result]') || accountEl.querySelector('.ppaccess-form-result') ) : null;
 				if (box) {
 					box.textContent = __('Network error. Please try again.', 'paywallproject');
 					box.classList.remove('success');
@@ -2944,7 +3065,173 @@
 		el.addEventListener('click', function () { closeAccountModals(); });
 	});
 
+	// "Update" on a profile row opens its dialog.
+	document.querySelectorAll('[data-ppaccess-open-modal]').forEach(function (el) {
+		el.addEventListener('click', function () {
+			var modal = document.querySelector('[data-ppaccess-modal="' + el.getAttribute('data-ppaccess-open-modal') + '"]');
+			if (!modal) { return; }
+			modal.hidden = false;
+			document.body.style.overflow = 'hidden';
+			var first = modal.querySelector('input');
+			if (first) { first.focus(); }
+		});
+	});
+
+	// Manage on a subscription opens its menu; a click anywhere else, a
+	// choice in it, or Escape closes it.
+	function closeMenus(except) {
+		document.querySelectorAll('[data-ppaccess-menu]').forEach(function (menu) {
+			if (menu === except) { return; }
+			var list = menu.querySelector('.ppaccess-menu-list');
+			var toggle = menu.querySelector('[data-ppaccess-menu-toggle]');
+			if (list) { list.hidden = true; }
+			if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
+		});
+	}
+	document.querySelectorAll('[data-ppaccess-menu]').forEach(function (menu) {
+		var toggle = menu.querySelector('[data-ppaccess-menu-toggle]');
+		var list = menu.querySelector('.ppaccess-menu-list');
+		if (!toggle || !list) { return; }
+		toggle.addEventListener('click', function (e) {
+			e.stopPropagation();
+			var open = list.hidden;
+			closeMenus(menu);
+			list.hidden = !open;
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+			if (open) {
+				var first = list.querySelector('a, button');
+				if (first) { first.focus(); }
+			}
+		});
+		list.addEventListener('click', function () { closeMenus(); });
+	});
+	document.addEventListener('click', function (e) {
+		if (!e.target.closest || !e.target.closest('[data-ppaccess-menu]')) { closeMenus(); }
+	});
+	document.addEventListener('keydown', function (e) {
+		if ('Escape' === e.key) { closeMenus(); }
+	});
+
+	// My Account tabs: the tab row shows one section at a time.
+	// The section is in the address (#billing), so links and reloads land on it.
+	document.querySelectorAll('[data-ppaccess-account-tabs]').forEach(function (root) {
+		var panels = Array.prototype.slice.call(root.querySelectorAll('[data-ppaccess-panel]'));
+		if (panels.length < 2) { return; }
+		var keys = panels.map(function (p) { return p.getAttribute('data-ppaccess-panel'); });
+		// Older links (#ppaccess-add-ons, #ppaccess-billing) still land in the right place.
+		var legacy = { 'ppaccess-add-ons': 'subscriptions', 'ppaccess-subscriptions': 'subscriptions', 'ppaccess-payment': 'subscriptions', 'ppaccess-billing': 'billing', 'ppaccess-orders': 'orders', 'ppaccess-gifts': 'gifts', 'ppaccess-profile': 'profile' };
+		var main = root.querySelector('.ppaccess-account-main');
+		// The page never gets shorter while switching tabs: a short tab after
+		// a long one would make the browser pull the page up to fit. The extra
+		// room sits below Sign out. A resize starts over.
+		function holdHeight() {
+			if (!main) { return; }
+			var h = main.offsetHeight;
+			if (h > (parseFloat(main.style.minHeight) || 0)) { main.style.minHeight = h + 'px'; }
+		}
+		var heldWidth = window.innerWidth;
+		window.addEventListener('resize', function () {
+			// Phones fire resize as the address bar hides; only a new width resets.
+			if (main && window.innerWidth !== heldWidth) { heldWidth = window.innerWidth; main.style.minHeight = ''; }
+		});
+		function show(key, scroll, initial) {
+			if (keys.indexOf(key) === -1) { key = keys[0]; }
+			if (!initial) { holdHeight(); }
+			panels.forEach(function (p) { p.hidden = p.getAttribute('data-ppaccess-panel') !== key; });
+			root.querySelectorAll('[data-ppaccess-tab]').forEach(function (a) {
+				if (a.getAttribute('data-ppaccess-tab') === key) { a.setAttribute('aria-current', 'true'); } else { a.removeAttribute('aria-current'); }
+			});
+			// Switching tabs keeps the page where it is. A link further down
+			// (Billing history on the plan card) brings the tab row back into
+			// view only when it has scrolled off the top.
+			if (scroll) {
+				var nav = root.querySelector('.ppaccess-account-nav') || root;
+				if (nav.getBoundingClientRect().top < 0) {
+					nav.scrollIntoView({ block: 'start', behavior: 'smooth' });
+				}
+			}
+		}
+		function fromHash() {
+			var hash = window.location.hash.replace(/^#/, '');
+			return legacy[hash] || hash;
+		}
+		root.querySelectorAll('[data-ppaccess-tab], [data-ppaccess-tab-link]').forEach(function (a) {
+			a.addEventListener('click', function (e) {
+				e.preventDefault();
+				var key = a.getAttribute('data-ppaccess-tab') || a.getAttribute('data-ppaccess-tab-link');
+				if (window.history && window.history.pushState) { window.history.pushState(null, '', '#' + key); }
+				show(key, a.hasAttribute('data-ppaccess-tab-link'));
+			});
+		});
+		window.addEventListener('hashchange', function () { show(fromHash(), false); });
+		window.addEventListener('popstate', function () { show(fromHash(), false); });
+		show(fromHash(), false, true);
+	});
+
 	document.addEventListener('keydown', function (e) {
 		if (e.key === 'Escape') { closeAccountModals(); }
 	});
+
+})();
+
+// The failed-payment strip, on its own so nothing else on the page can stop it.
+(function () {
+	var KEY = 'ppaccess_pastdue_later';
+	var DAY = 24 * 60 * 60 * 1000;
+	function later() {
+		try { return Date.now() - Number(window.localStorage.getItem(KEY) || 0) < DAY; } catch (e) { return false; }
+	}
+	function bind() {
+		var strip = document.querySelector('[data-ppaccess-pastdue]');
+		if (!strip) { return; }
+		// "Not now" in the last day.
+		if (later()) {
+			strip.hidden = true;
+			return;
+		}
+		// Printed from the footer by a theme without wp_body_open: to the top.
+		if (strip.parentNode === document.body && document.body.firstElementChild !== strip) {
+			document.body.insertBefore(strip, document.body.firstElementChild);
+		}
+		// Stays in view as the reader scrolls: once its place scrolls past
+		// the top, it is pinned there and a spacer of its height holds the
+		// place. Done here rather than with position: sticky, which themes
+		// break by setting overflow on the body.
+		var spacer = document.createElement('div');
+		spacer.className = 'ppaccess-pastdue-spacer';
+		spacer.hidden = true;
+		strip.parentNode.insertBefore(spacer, strip);
+		function offset() {
+			var bar = document.getElementById('wpadminbar');
+			return bar && 'fixed' === window.getComputedStyle(bar).position ? bar.offsetHeight : 0;
+		}
+		function pin() {
+			var top = offset();
+			var anchor = strip.classList.contains('is-pinned') ? spacer : strip;
+			var pinned = anchor.getBoundingClientRect().top < top;
+			if (pinned !== strip.classList.contains('is-pinned')) {
+				spacer.style.height = strip.offsetHeight + 'px';
+				spacer.hidden = !pinned;
+				strip.classList.toggle('is-pinned', pinned);
+			}
+			strip.style.top = pinned ? top + 'px' : '';
+		}
+		window.addEventListener('scroll', pin, { passive: true });
+		window.addEventListener('resize', pin);
+		pin();
+		var button = strip.querySelector('[data-ppaccess-pastdue-later]');
+		if (button) {
+			button.addEventListener('click', function () {
+				strip.hidden = true;
+				spacer.hidden = true;
+				window.removeEventListener('scroll', pin);
+				try { window.localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* storage blocked */ }
+			});
+		}
+	}
+	if ('loading' === document.readyState) {
+		document.addEventListener('DOMContentLoaded', bind);
+	} else {
+		bind();
+	}
 })();

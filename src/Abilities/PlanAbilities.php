@@ -39,7 +39,7 @@ final class PlanAbilities {
 			),
 			'proration_total'  => array(
 				'type'        => 'integer',
-				'description' => __( 'Signed proration; negative is a credit for the next invoice.', 'paywallproject' ),
+				'description' => __( 'Invoice total before account balance. Negative is a credit for the next invoice.', 'paywallproject' ),
 			),
 			'starting_balance' => array( 'type' => 'integer' ),
 			'currency'         => array( 'type' => 'string' ),
@@ -57,7 +57,7 @@ final class PlanAbilities {
 			new AbilityDefinition(
 				name: 'preview-plan-change',
 				label: __( 'Preview plan change', 'paywallproject' ),
-				description: __( 'Quote what moving a subscriber to another level charges or credits today, prorated by Stripe, and return the quote_id that change-plan needs. The quote expires after 10 minutes and works once. A one-time level quotes zero: committing it cancels the Stripe subscription immediately and charges nothing. Nothing changes until change-plan runs.', 'paywallproject' ),
+				description: __( 'Quote what moving a subscriber to another level charges or credits today, using the site billing setting, and return the quote_id that change-plan needs. The quote expires after 10 minutes and works once. A one-time level quotes zero: committing it cancels the Stripe subscription immediately and charges nothing. Nothing changes until change-plan runs.', 'paywallproject' ),
 				capability: Capabilities::MANAGE_SUBSCRIPTIONS,
 				input_schema: array(
 					'type'                 => 'object',
@@ -90,6 +90,12 @@ final class PlanAbilities {
 						'coupon_code'    => array( 'type' => 'string' ),
 						'stripe_mode'    => array( 'type' => 'string' ),
 						'proration_date' => array( 'type' => 'integer' ),
+						'billing_mode'   => array(
+							'type' => 'string',
+							'enum' => array( 'prorate', 'full_price' ),
+						),
+						'renewal_at'     => array( 'type' => 'integer' ),
+						'renewal_date'   => array( 'type' => 'string' ),
 						'expires_at'     => array( 'type' => 'integer' ),
 					),
 				),
@@ -116,7 +122,7 @@ final class PlanAbilities {
 			new AbilityDefinition(
 				name: 'change-plan',
 				label: __( 'Change plan', 'paywallproject' ),
-				description: __( 'Commit a plan change quoted by preview-plan-change. Stripe charges or credits the quoted amount at the quoted proration date, then the local level and expiry update. Refuses an expired, used, or stale quote, or one made for another subscriber.', 'paywallproject' ),
+				description: __( 'Commit a plan change quoted by preview-plan-change. Stripe uses the quoted billing mode and amount, then the local level and expiry update. Refuses an expired, used, or stale quote, or one made for another subscriber.', 'paywallproject' ),
 				capability: Capabilities::MANAGE_SUBSCRIPTIONS,
 				input_schema: array(
 					'type'                 => 'object',

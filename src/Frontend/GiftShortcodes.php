@@ -34,13 +34,15 @@ final class GiftShortcodes {
 	 * @param Settings          $settings           The settings service.
 	 * @param StripeGateway     $stripe             The Stripe gateway.
 	 * @param CurrencyFormatter $currency_formatter The currency formatter.
+	 * @param ExtrasView|null   $extras_view        Products a gift can carry.
 	 */
 	public function __construct(
 		private readonly Gifts $gifts,
 		private readonly LevelRepository $levels,
 		private readonly Settings $settings,
 		private readonly StripeGateway $stripe,
-		private readonly CurrencyFormatter $currency_formatter
+		private readonly CurrencyFormatter $currency_formatter,
+		private readonly ?ExtrasView $extras_view = null
 	) {}
 
 	/**
@@ -329,6 +331,13 @@ final class GiftShortcodes {
 				<p class="ppaccess-gift-coupon-message" role="status" aria-live="polite" data-ppaccess-gift-coupon-message></p>
 			</div>
 		</div>
+		<?php
+		$products = null !== $this->extras_view ? $this->extras_view->gift_section() : '';
+		if ( '' !== $products ) {
+			wp_enqueue_script( 'ppaccess-extras' );
+			echo $products; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in ExtrasView.
+		}
+		?>
 
 			<h3 class="ppaccess-form-section"><?php esc_html_e( 'Payment info', 'paywallproject' ); ?></h3>
 			<div class="ppaccess-form-field ppaccess-full ppaccess-gift-payment">

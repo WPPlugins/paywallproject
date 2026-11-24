@@ -15,6 +15,7 @@ use Closure;
 use PaywallProjectAccess\Abilities\SubscriberAbilities;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\QuoteStore;
 use PaywallProjectAccess\Subscriptions\SubscriberAdminService;
@@ -504,6 +505,11 @@ final class SubscriberImportService {
 				$skip( 'stripe_unavailable', self::stripe_unavailable( $subscription ) );
 				return;
 			}
+			if ( AddOns::is_addon_object( $subscription ) ) {
+				/* translators: %s: subscription ID. */
+				$skip( 'stripe_subscription_is_addon', sprintf( __( 'Stripe subscription %s bills an add-on, not a plan. Pass the reader\'s plan subscription instead.', 'paywallproject' ), (string) $row['subscription_id'] ) );
+				return;
+			}
 			$owner = self::customer_of( $subscription );
 			if ( isset( $row['customer_id'] ) && '' !== $owner && $owner !== $row['customer_id'] ) {
 				/* translators: 1: subscription ID, 2: its customer, 3: the row's customer. */
@@ -523,25 +529,31 @@ final class SubscriberImportService {
 			return;
 		}
 
-		$customer = (string) $row['customer_id'];
-		$list     = $this->stripe_get(
-			'subscriptions',
-			array(
-				'customer' => $customer,
-				'status'   => 'all',
-				'limit'    => 10,
-			)
+		$customer      = (string) $row['customer_id'];
+		$query         = array(
+			'customer' => $customer,
+			'status'   => 'all',
+			'limit'    => 10,
 		);
-		if ( self::missing( $list ) ) {
-			/* translators: 1: customer ID, 2: test or live. */
-			$skip( 'stripe_customer_not_found', sprintf( __( 'Stripe in %2$s mode has no customer %1$s.', 'paywallproject' ), $customer, $mode ) );
-			return;
-		}
-		if ( self::failed( $list ) ) {
-			$skip( 'stripe_unavailable', self::stripe_unavailable( $list ) );
-			return;
-		}
-		$subscriptions = array_values( array_filter( (array) ( $list['data'] ?? array() ), 'is_array' ) );
+		$subscriptions = array();
+		do {
+			$list = $this->stripe_get( 'subscriptions', $query );
+			if ( self::missing( $list ) ) {
+				/* translators: 1: customer ID, 2: test or live. */
+				$skip( 'stripe_customer_not_found', sprintf( __( 'Stripe in %2$s mode has no customer %1$s.', 'paywallproject' ), $customer, $mode ) );
+				return;
+			}
+			if ( self::failed( $list ) ) {
+				$skip( 'stripe_unavailable', self::stripe_unavailable( $list ) );
+				return;
+			}
+			$page          = array_values( array_filter( (array) ( $list['data'] ?? array() ), 'is_array' ) );
+			$subscriptions = array_values( array_filter( $page, static fn( array $sub ): bool => ! AddOns::is_addon_object( $sub ) ) );
+			// The cursor comes from the raw page: newer add-ons can fill a
+			// whole page and hide the plan behind it.
+			$last                    = array() !== $page ? (string) ( end( $page )['id'] ?? '' ) : '';
+			$query['starting_after'] = $last;
+		} while ( array() === $subscriptions && ! empty( $list['has_more'] ) && '' !== $last );
 		if ( array() === $subscriptions ) {
 			$record = $this->stripe_get( 'customers/' . rawurlencode( $customer ), array() );
 			if ( self::missing( $record ) || ! empty( $record['deleted'] ) ) {

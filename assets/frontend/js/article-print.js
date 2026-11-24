@@ -22,6 +22,8 @@
 	'use strict';
 
 	var cfg = window.ppaccessPrint || {};
+	var printBar;
+	var printHome;
 	var HIDDEN = 'ppaccess-print-hidden';
 	var CONTENT = cfg.container || 'article .entry-content';
 	var FALLBACK_CONTENT = '.entry-content, .wp-block-post-content, .post-content, .article-content, .entry-body';
@@ -237,13 +239,20 @@
 		});
 	}
 
-	// The Print button is printed at the top of the story. The paywall
-	// resolver can replace the story's HTML, so sit just above it instead.
+	// Keep the bar in the story's layout so the theme aligns it with the
+	// text column. Reattach it after the access resolver replaces the story.
+	// The server puts the bar in the story, so a bar that is on the page is
+	// left where it is; only one the resolver detached is put back.
 	function placeButton() {
-		var bar = document.querySelector('[data-ppaccess-print-bar]');
-		var content = contentElement();
-		if (bar && content && content.contains(bar) && content.parentNode) {
-			content.parentNode.insertBefore(bar, content);
+		var live = document.querySelector('[data-ppaccess-print-bar]');
+		if (live) {
+			printBar = live;
+			printHome = live.parentNode;
+			return;
+		}
+		var home = printHome && printHome.isConnected ? printHome : contentElement();
+		if (home && printBar) {
+			home.insertBefore(printBar, home.firstChild);
 		}
 	}
 

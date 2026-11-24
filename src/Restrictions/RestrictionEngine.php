@@ -13,6 +13,7 @@ use PaywallProjectAccess\ArticleGifts\ArticleGiftRedeemer;
 use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Domain\SubscriberAccess;
 use PaywallProjectAccess\Insights\PaywallDisplay;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\HookArgs;
@@ -813,6 +814,15 @@ final class RestrictionEngine {
 					'required_level' => null,
 				);
 			}
+			foreach ( SubscriberAccess::addon_level_ids( $user_id ) as $addon_level_id ) {
+				if ( 'unlimited' === $this->level_grants_access( $addon_level_id, $post )['grants'] ) {
+					return array(
+						'action'         => 'allow',
+						'reason'         => 'addon',
+						'required_level' => $addon_level_id,
+					);
+				}
+			}
 			// Group member access: inherit the owner's level if the member has no personal subscription.
 			// This runs before the lapsed-access and past-due branches so that an
 			// active group member always wins the group owner's access, even when
@@ -984,6 +994,16 @@ final class RestrictionEngine {
 					'allowed_levels' => $allowed_level_ids,
 				);
 			}
+		}
+
+		$addon_match = array_values( array_intersect( SubscriberAccess::addon_level_ids( $user_id ), $allowed ) );
+		if ( array() !== $addon_match ) {
+			return array(
+				'action'         => 'allow',
+				'reason'         => 'addon',
+				'required_level' => $addon_match[0],
+				'allowed_levels' => $allowed_level_ids,
+			);
 		}
 
 		// Group inheritance: an active group member's effective level is the
@@ -1537,7 +1557,8 @@ final class RestrictionEngine {
 		if ( empty( $rules ) ) {
 			// Back-compat: a paid level with `post_types` and no rules = unlimited for those types.
 			// Free levels with no rules get no special grant — the global meter handles them.
-			if ( ! ( $level->price <= 0 ) && in_array( $post->post_type, (array) $level->post_types, true ) ) {
+			// An add-on opens only what it is given, so with no rules it opens nothing.
+			if ( ! $level->addon && ! ( $level->price <= 0 ) && in_array( $post->post_type, (array) $level->post_types, true ) ) {
 				return array(
 					'grants'  => 'unlimited',
 					'allowed' => -1,

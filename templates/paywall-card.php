@@ -33,7 +33,10 @@ $email_input_id      = function_exists( 'wp_unique_id' )
 	? wp_unique_id( 'ppaccess-paywall-register-email-' )
 	: 'ppaccess-paywall-register-email-' . wp_rand( 1000, 9999 );
 
-$currency_formatter = new \PaywallProjectAccess\Support\CurrencyFormatter( new \PaywallProjectAccess\Support\Settings() );
+$ppaccess_settings  = new \PaywallProjectAccess\Support\Settings();
+$currency_formatter = new \PaywallProjectAccess\Support\CurrencyFormatter( $ppaccess_settings );
+// A padlock tells the reader the door is shut. On a donation site it never is.
+$is_donation_wording = \PaywallProjectAccess\Brand\Wording::is_donation( $ppaccess_settings );
 $format_price       = static function ( float $amount, string $currency ) use ( $currency_formatter ): string {
 	return $currency_formatter->format( $amount, $currency );
 };
@@ -50,7 +53,11 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 <aside class="ppaccess-paywall ppaccess-paywall--<?php echo esc_attr( $variant ); ?><?php echo $is_register_variant ? ' ppaccess-paywall--slideup' : ''; ?> ppaccess-paywall--preset-<?php echo esc_attr( $preset ); ?>"<?php echo $color_style ? ' style="' . esc_attr( $color_style ) . '"' : ''; ?><?php echo $has_colors ? ' data-custom-colors' : ''; ?> data-reason="<?php echo esc_attr( $data['reason'] ); ?>" data-preset="<?php echo esc_attr( $preset ); ?>" data-ppaccess-wall="<?php echo $is_register_variant ? 'free' : 'paid'; ?>" role="region" aria-label="<?php echo esc_attr( $data['heading'] ); ?>">
 	<div class="ppaccess-paywall-card">
 		<div class="ppaccess-paywall-icon" aria-hidden="true">
+			<?php if ( $is_donation_wording ) : ?>
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+			<?php else : ?>
 			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+			<?php endif; ?>
 		</div>
 		<h2 class="ppaccess-paywall-heading"><?php echo esc_html( $data['heading'] ); ?></h2>
 		<?php if ( '' !== $data['subhead'] ) : ?>
@@ -140,6 +147,19 @@ if ( ! empty( $custom_colors['terms_text'] ) )   { $color_style .= '--ppaccess-b
 		<?php if ( ! $is_register_variant ) : ?>
 			<div class="ppaccess-paywall-actions">
 				<a class="ppaccess-button ppaccess-paywall-cta" href="<?php echo esc_url( $data['cta_url'] ); ?>"<?php echo \PaywallProjectAccess\Integrations\Minilytics\Tracker::goal_attributes( 'paywall_cta' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo esc_html( $data['cta_label'] ); ?></a>
+				<?php if ( ! empty( $data['addon_offer']['url'] ) ) : ?>
+					<?php
+					$ppaccess_offer       = $data['addon_offer'];
+					$ppaccess_offer_price = $format_price( (float) $ppaccess_offer['price'], (string) $ppaccess_offer['currency'] );
+					$ppaccess_offer_label = $ppaccess_offer['recurring']
+						/* translators: 1: add-on name, 2: price, 3: billing unit such as "month". */
+						? sprintf( __( 'Add %1$s · %2$s/%3$s', 'paywallproject' ), (string) $ppaccess_offer['name'], $ppaccess_offer_price, (string) $ppaccess_offer['interval_label'] )
+						/* translators: 1: add-on name, 2: price. */
+						: sprintf( __( 'Add %1$s · %2$s', 'paywallproject' ), (string) $ppaccess_offer['name'], $ppaccess_offer_price );
+					?>
+					<a class="ppaccess-button ppaccess-button--secondary ppaccess-paywall-addon-cta" href="<?php echo esc_url( (string) $ppaccess_offer['url'] ); ?>"><?php echo esc_html( $ppaccess_offer_label ); ?></a>
+					<p class="ppaccess-paywall-addon-note"><?php esc_html_e( 'Keeps your current plan.', 'paywallproject' ); ?></p>
+				<?php endif; ?>
 				<?php if ( ! empty( $data['show_login_link'] ) ) : ?>
 					<p class="ppaccess-paywall-secondary">
 						<?php

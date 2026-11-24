@@ -14,7 +14,10 @@ namespace PaywallProjectAccess\Gateways\Stripe;
 use PaywallProjectAccess\Container;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\Gifts;
+use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
 use PaywallProjectAccess\Support\Logger;
@@ -57,6 +60,9 @@ final class WebhookHandler {
 		private readonly Container $container,
 		private readonly ?StripeGateway $event_gateway = null
 	) {}
+
+	/** @var AddOns|null */
+	private ?AddOns $addons = null;
 
 	/**
 	 * Handle webhook.
@@ -164,29 +170,54 @@ final class WebhookHandler {
 		};
 		add_filter( 'query', $latch );
 
-		switch ( $type ) {
-			case 'checkout.session.completed':
-				$this->on_checkout_completed( $data );
-				break;
-			case 'customer.subscription.created':
-			case 'customer.subscription.updated':
-				$this->on_subscription_updated( $data );
-				break;
-			case 'customer.subscription.deleted':
-				$this->on_subscription_deleted( $data );
-				break;
-			case 'invoice.payment_succeeded':
-				$this->on_invoice_paid( $data );
-				break;
-			case 'invoice.payment_failed':
-				$this->on_invoice_failed( $data );
-				break;
-			case 'payment_intent.succeeded':
-				$this->on_payment_intent_succeeded( $data );
-				break;
-			case 'charge.refunded':
-				$this->on_charge_refunded( $data );
-				break;
+		$stripe_unreadable = false;
+		$claimed           = AddOns::may_claim( $type, $data ) ? $this->addons()->claims_event( $type, $data ) : false;
+		// Extras bill on their own Stripe objects, marked ppaccess_extra. They
+		// are settled here and never reach the plan's handlers, which would
+		// otherwise read a second subscription on the customer as the plan.
+		if ( false === $claimed && 'charge.refunded' !== $type && \PaywallProjectAccess\Extras\ExtraService::is_extra_object( $data ) ) {
+			$stripe_unreadable = ! $this->container->get( \PaywallProjectAccess\Extras\ExtraService::class )->handle_event( $type, $data );
+			$claimed           = 'extra';
+		}
+		if ( 'extra' === $claimed ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedIf -- Handled above.
+			// Nothing else to do.
+		} elseif ( null === $claimed ) {
+			$stripe_unreadable = true;
+		} elseif ( $claimed ) {
+			if ( 'customer.subscription.deleted' === $type ) {
+				$this->void_payable_invoices( (string) ( $data['id'] ?? '' ) );
+			}
+			$stripe_unreadable = ! $this->addons()->handle_event( $type, $data );
+		} else {
+			switch ( $type ) {
+				case 'checkout.session.completed':
+					$this->on_checkout_completed( $data );
+					break;
+				case 'customer.subscription.created':
+				case 'customer.subscription.updated':
+					$this->on_subscription_updated( $data );
+					break;
+				case 'customer.subscription.deleted':
+					$this->on_subscription_deleted( $data );
+					break;
+				case 'invoice.payment_succeeded':
+					$this->on_invoice_paid( $data );
+					break;
+				case 'invoice.payment_failed':
+					$this->on_invoice_failed( $data );
+					break;
+				case 'payment_intent.succeeded':
+					$this->on_payment_intent_succeeded( $data );
+					break;
+				case 'charge.refunded':
+					$this->on_charge_refunded( $data );
+					// One payment can carry extras: alone, beside a hosted
+					// plan checkout, or with a gift.
+					if ( $this->container->has( \PaywallProjectAccess\Extras\ExtraService::class ) ) {
+						$this->container->get( \PaywallProjectAccess\Extras\ExtraService::class )->apply_refund( $data );
+					}
+					break;
+			}
 		}
 
 		remove_filter( 'query', $latch );
@@ -217,6 +248,21 @@ final class WebhookHandler {
 			return array(
 				'status' => 500,
 				'error'  => 'db_unavailable',
+			);
+		}
+
+		if ( $stripe_unreadable ) {
+			// Not marked processed: Stripe redelivers once it can be read.
+			$logger->warning(
+				'stripe.webhook.addon_stripe_unreadable',
+				array(
+					'event_id'   => (string) $event['id'],
+					'event_type' => $type,
+				)
+			);
+			return array(
+				'status' => 503,
+				'error'  => 'stripe_unavailable',
 			);
 		}
 
@@ -370,6 +416,20 @@ final class WebhookHandler {
 			)
 		);
 		return false !== $inserted;
+	}
+
+	/**
+	 * Add-on records, on the gateway for the event's mode.
+	 *
+	 * @return AddOns
+	 */
+	private function addons(): AddOns {
+		if ( null === $this->addons ) {
+			$this->addons = $this->event_gateway instanceof StripeGateway
+				? new AddOns( $this->event_gateway, $this->container->get( LevelRepository::class ), $this->transactions(), $this->container->get( Logger::class ) )
+				: $this->container->get( AddOns::class );
+		}
+		return $this->addons;
 	}
 
 	/**
@@ -583,6 +643,10 @@ final class WebhookHandler {
 			)
 		);
 		$this->service()->increment_coupon_redemption_from_metadata( (array) ( $data['metadata'] ?? array() ) );
+
+		if ( ! empty( $session_meta['ppaccess_extra_orders'] ) || ! empty( $session_meta['ppaccess_addon_levels'] ) ) {
+			$this->container->get( \PaywallProjectAccess\Extras\ExtraService::class )->complete_hosted( $data, $user_id );
+		}
 	}
 
 	/**
@@ -607,7 +671,14 @@ final class WebhookHandler {
 		// subscription (e.g. they switched to a non-recurring plan and the
 		// old sub is now being cancelled by Stripe), skip the update so we
 		// don't overwrite the new active status.
-		$event_sub_id   = (string) ( $data['id'] ?? '' );
+		$event_sub_id = (string) ( $data['id'] ?? '' );
+		if ( '' !== $event_sub_id && in_array( $status, array( 'active', 'trialing' ), true ) ) {
+			// A checkout that replaces the reader's plan ends the old plan only
+			// now that the new one is live. This event can come before
+			// checkout.session.completed, and would otherwise be skipped below
+			// as belonging to someone else's subscription.
+			$this->service()->finish_replacement( $user_id, $this->level_id_from( $data ), $event_sub_id );
+		}
 		$subscriber_now = Subscriber::for_user( $user_id );
 		$current_sub_id = $subscriber_now ? $subscriber_now->subscription_id() : '';
 		if ( '' !== $event_sub_id && '' !== $current_sub_id && $event_sub_id !== $current_sub_id ) {
@@ -1001,6 +1072,14 @@ final class WebhookHandler {
 	 */
 	private function on_payment_intent_succeeded( array $data ): void {
 		$metadata = (array) ( $data['metadata'] ?? array() );
+		if ( 'one_time' === (string) ( $metadata['type'] ?? '' ) ) {
+			// A one-time level paid after 3-D Secure, when the reader closed
+			// the page before the browser could finish it.
+			if ( $this->container->has( SubscriptionCheckoutService::class ) ) {
+				$this->container->get( SubscriptionCheckoutService::class )->complete_one_time_payment( $data );
+			}
+			return;
+		}
 		if ( 'gift_subscription' !== (string) ( $metadata['type'] ?? '' ) && empty( $metadata['gift_id'] ) ) {
 			return;
 		}

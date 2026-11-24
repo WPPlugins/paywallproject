@@ -13,6 +13,7 @@ namespace PaywallProjectAccess\Migration\Sources;
 
 use Closure;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Support\OperationException;
 
 /**
@@ -76,7 +77,8 @@ final class StripeSource implements ImportSource {
 	}
 
 	/**
-	 * One page of subscriptions, oldest-to-newest order as Stripe lists them.
+	 * One page of plan subscriptions, oldest-to-newest order as Stripe lists
+	 * them. Add-on subscriptions are left out: they bill an add-on, not a plan.
 	 *
 	 * @param string $cursor The last subscription of the previous page; '' for the first.
 	 * @param int    $limit  Most subscriptions to return, up to 100.
@@ -92,7 +94,9 @@ final class StripeSource implements ImportSource {
 			$query['starting_after'] = $cursor;
 		}
 		$list = $this->get( 'subscriptions', $query );
-		$subs = array_values( array_filter( (array) ( $list['data'] ?? array() ), 'is_array' ) );
+		$page = array_values( array_filter( (array) ( $list['data'] ?? array() ), 'is_array' ) );
+		$last = end( $page );
+		$subs = array_values( array_filter( $page, static fn( array $sub ): bool => ! AddOns::is_addon_object( $sub ) ) );
 
 		$products = array();
 		foreach ( $subs as $sub ) {
@@ -128,7 +132,6 @@ final class StripeSource implements ImportSource {
 				$records[] = $record;
 			}
 		}
-		$last = end( $subs );
 		return array(
 			'records'     => $records,
 			'next_cursor' => ! empty( $list['has_more'] ) && is_array( $last ) ? (string) ( $last['id'] ?? '' ) : null,

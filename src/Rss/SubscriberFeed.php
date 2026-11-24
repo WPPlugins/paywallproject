@@ -19,7 +19,7 @@ use WP_Query;
 
 /**
  * Registers a custom "ppaccess-subscriber" feed. When requested with a valid
- * `user`/`key` pair belonging to an active subscriber, it renders full
+ * `user`/`key` pair belonging to a user access_for() allows, it renders full
  * paywalled content (by authenticating as that user before WordPress's own
  * feed template runs, so RestrictionEngine's feed filters see an active
  * subscriber and allow the content through); otherwise it renders the same
@@ -50,12 +50,73 @@ final class SubscriberFeed {
 	) {}
 
 	/**
-	 * Whether the feature is turned on in settings.
+	 * Whether this user may have the feed.
+	 *
+	 * @param int $user_id User ID.
+	 * @return FeedAccess
+	 */
+	public function access_for( int $user_id ): FeedAccess {
+		$subscriber = Subscriber::for_user( $user_id );
+		return FeedAccess::decide(
+			(bool) $this->settings->get( 'rss_feed_enabled', 0 ),
+			$this->selected_only(),
+			$this->is_granted( $user_id ),
+			null !== $subscriber && $subscriber->is_active()
+		);
+	}
+
+	/**
+	 * Whether only subscribers an admin granted get the feed.
 	 *
 	 * @return bool
 	 */
-	public function is_enabled(): bool {
-		return (bool) $this->settings->get( 'rss_feed_enabled', 0 );
+	public function selected_only(): bool {
+		return 'selected' === $this->settings->get( 'rss_feed_audience', 'subscribers' );
+	}
+
+	/**
+	 * Whether an admin granted this user the feed.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	public function is_granted( int $user_id ): bool {
+		return '1' === (string) get_user_meta( $user_id, Subscriber::META_RSS_GRANTED, true );
+	}
+
+	/**
+	 * Grant a user the feed.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public function grant( int $user_id ): void {
+		update_user_meta( $user_id, Subscriber::META_RSS_GRANTED, '1' );
+	}
+
+	/**
+	 * Take the feed away from a user.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public function revoke( int $user_id ): void {
+		delete_user_meta( $user_id, Subscriber::META_RSS_GRANTED );
+		delete_user_meta( $user_id, Subscriber::META_RSS_TOKEN );
+	}
+
+	/**
+	 * Users an admin granted the feed.
+	 *
+	 * @return list<int>
+	 */
+	public function granted_user_ids(): array {
+		$ids = get_users(
+			array(
+				'meta_key'   => Subscriber::META_RSS_GRANTED, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Admin-only list of a handful of users.
+				'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Admin-only list of a handful of users.
+				'fields'     => 'ID',
+			)
+		);
+		return array_values( array_map( 'intval', $ids ) );
 	}
 
 	/**
@@ -184,16 +245,11 @@ final class SubscriberFeed {
 	}
 
 	/**
-	 * Resolve the `user`/`key` query-string pair to an authenticated,
-	 * active-subscriber user ID, or 0 if the pair is missing, malformed,
-	 * doesn't match the stored token, or belongs to an inactive subscriber.
+	 * Resolve the `user`/`key` query-string pair to an allowed user ID, or 0.
 	 *
 	 * @return int Authenticated user ID, or 0.
 	 */
 	public function authenticate_from_request(): int {
-		if ( ! $this->is_enabled() ) {
-			return 0;
-		}
 		$user_id = isset( $_GET['user'] ) ? absint( wp_unslash( $_GET['user'] ) ) : 0;
 		$key     = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['key'] ) ) : '';
 		if ( $user_id <= 0 || '' === $key ) {
@@ -203,10 +259,6 @@ final class SubscriberFeed {
 		if ( '' === $stored || ! hash_equals( $stored, $key ) ) {
 			return 0;
 		}
-		$subscriber = Subscriber::for_user( $user_id );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return 0;
-		}
-		return $user_id;
+		return $this->access_for( $user_id )->allowed() ? $user_id : 0;
 	}
 }

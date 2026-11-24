@@ -17,6 +17,7 @@ use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Support\Settings;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
 use RuntimeException;
 
@@ -31,6 +32,15 @@ final class SubscriptionService {
 	public const LOCAL_ONLY_STRIPE_NOT_CONFIGURED = 'stripe_not_configured';
 	public const LOCAL_ONLY_NOT_IN_STRIPE         = 'not_in_stripe';
 	public const ALREADY_CANCELED                 = 'already_canceled';
+
+	/**
+	 * User meta: the plan a checkout in progress will replace, kept until the
+	 * new plan is paid for. Holds subscription_id, level_id and at.
+	 */
+	public const META_REPLACING = '_ppaccess_replacing_subscription';
+
+	/** How long an unfinished replacement is honoured; a bank debit can take days. */
+	private const REPLACING_TTL = 14 * DAY_IN_SECONDS;
 
 	/**
 	 * Plan-change quotes.
@@ -48,6 +58,7 @@ final class SubscriptionService {
 	 * @param CouponRepository      $coupons      Coupon repository.
 	 * @param AuditLog              $audit        Audit log.
 	 * @param QuoteStore|null       $quotes       Plan-change quotes.
+	 * @param Settings              $settings     Site settings.
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
@@ -55,7 +66,8 @@ final class SubscriptionService {
 		private readonly TransactionRepository $transactions,
 		private readonly CouponRepository $coupons,
 		private readonly AuditLog $audit,
-		?QuoteStore $quotes = null
+		?QuoteStore $quotes = null,
+		private readonly Settings $settings = new Settings()
 	) {
 		$this->quotes = $quotes ?? new QuoteStore();
 	}
@@ -105,7 +117,7 @@ final class SubscriptionService {
 			return array( 'error' => array( 'message' => $e->getMessage() ) );
 		}
 		$session = $this->stripe->create_checkout_session( $user_id, $level, $args );
-		if ( $user_id > 0 && $this->customer_is_missing( $session ) ) {
+		if ( $user_id > 0 && empty( $args['addon'] ) && $this->customer_is_missing( $session ) ) {
 			// Hosted Checkout reads the stored customer directly inside the gateway,
 			// so it needs the same deleted-customer recovery as inline checkout.
 			// Retry once after clearing both Stripe objects; the gateway then builds
@@ -147,6 +159,7 @@ final class SubscriptionService {
 	 * @return void
 	 */
 	public function activate( int $user_id, int $level_id, ?int $expires_at, ?string $subscription_id, ?string $customer_id, string $gateway = 'stripe' ): void {
+		$this->finish_replacement( $user_id, $level_id, (string) $subscription_id );
 		$normalized_gateway = '' !== $gateway ? sanitize_key( $gateway ) : 'stripe';
 		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level_id );
 		if ( null !== $subscription_id ) {
@@ -168,6 +181,117 @@ final class SubscriptionService {
 		if ( $subscriber ) {
 			$subscriber->set_status( Subscriber::STATUS_ACTIVE, 'gateway' );
 		}
+
+		/**
+		 * A plan went live from a checkout, a renewal of a one-time plan, a
+		 * free sign-up or another gateway. Not fired by a plan switch made in
+		 * place, which has ppaccess_subscriber_level_changed.
+		 *
+		 * @param int $user_id  Reader.
+		 * @param int $level_id Their plan.
+		 */
+		do_action( 'ppaccess_plan_activated', $user_id, $level_id );
+	}
+
+	/**
+	 * Remember that the checkout a reader is starting replaces their plan.
+	 *
+	 * The old plan used to be cancelled here, before the reader paid. A
+	 * declined card or a closed Stripe page then left them with no plan at
+	 * all. Now it ends in finish_replacement(), once the new plan is live.
+	 *
+	 * @param int    $user_id         Reader.
+	 * @param string $subscription_id The plan's Stripe subscription, which keeps running for now.
+	 * @param int    $level_id        The plan they are checking out for.
+	 * @return void
+	 */
+	public function defer_replacement( int $user_id, string $subscription_id, int $level_id ): void {
+		if ( '' === $subscription_id || $level_id <= 0 ) {
+			return;
+		}
+		update_user_meta(
+			$user_id,
+			self::META_REPLACING,
+			array(
+				'subscription_id' => $subscription_id,
+				'level_id'        => $level_id,
+				'at'              => time(),
+			)
+		);
+	}
+
+	/**
+	 * End the plan a finished checkout replaces.
+	 *
+	 * Called as the new plan goes live, from activate() and from the webhook
+	 * for the new subscription, whichever comes first; the second finds
+	 * nothing to do. Only the checkout that asked for it counts: the level
+	 * must match, and the old subscription must still be the reader's plan.
+	 *
+	 * @param int    $user_id         Reader.
+	 * @param int    $level_id        The plan that just went live.
+	 * @param string $subscription_id Its Stripe subscription ('' for a one-time plan).
+	 * @return bool True when the old plan was ended.
+	 */
+	public function finish_replacement( int $user_id, int $level_id, string $subscription_id ): bool {
+		$pending = get_user_meta( $user_id, self::META_REPLACING, true );
+		if ( ! is_array( $pending ) ) {
+			return false;
+		}
+		$old = (string) ( $pending['subscription_id'] ?? '' );
+		if ( (int) ( $pending['at'] ?? 0 ) < time() - self::REPLACING_TTL ) {
+			delete_user_meta( $user_id, self::META_REPLACING );
+			return false;
+		}
+		if ( (int) ( $pending['level_id'] ?? 0 ) !== $level_id || '' === $old || $old === $subscription_id ) {
+			return false;
+		}
+		delete_user_meta( $user_id, self::META_REPLACING );
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( ! $subscriber || $this->is_external_subscription( $subscriber ) ) {
+			return false;
+		}
+		// The inline checkout records the new subscription on the reader
+		// before it gets here; a webhook may arrive while the old one is
+		// still recorded. Only then is there local state to close.
+		$still_current = $subscriber->subscription_id() === $old;
+		try {
+			$key      = $this->audit->begin(
+				ActorContext::self_service( $user_id, 'checkout_replaced_plan' ),
+				'subscriber',
+				(string) $user_id,
+				array(
+					'at_period_end' => false,
+					'replaced'      => $old,
+				),
+				$this->stripe->mode()
+			);
+			$response = $this->stripe->cancel_subscription( $old, false, $key );
+			if ( ! $this->is_missing_subscription( $response ) ) {
+				$this->assert_stripe_success_or_fail( $key, $response, 'Could not cancel the replaced subscription.' );
+			}
+			$this->record_local(
+				$key,
+				function () use ( $subscriber, $user_id, $still_current ): void {
+					if ( ! $still_current ) {
+						return;
+					}
+					// As an immediate cancel would, so the new subscription's
+					// events are not skipped as belonging to the old one.
+					$subscriber->set_status( Subscriber::STATUS_CANCELED, 'checkout' );
+					delete_user_meta( $user_id, Subscriber::META_SUBSCRIPTION );
+					delete_user_meta( $user_id, Subscriber::META_EXPIRES );
+				},
+				array( $old ),
+				'Replaced by a new plan at checkout.'
+			);
+		} catch ( \Throwable $e ) {
+			// The new plan is paid for and must go live regardless. The old one
+			// is left for staff, and logged so they can find it.
+			error_log( 'PaywallProject: could not end replaced subscription ' . $old . ' for user ' . $user_id . ': ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- No logger is injected here; this must not be lost.
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -389,7 +513,7 @@ final class SubscriptionService {
 			throw new RuntimeException( __( 'Stripe customer not found for this account.', 'paywallproject' ) );
 		}
 
-		$response = $this->stripe->create_billing_portal_session_data( $customer_id, $return_url );
+		$response = $this->stripe->create_invoice_history_session( $customer_id, $return_url );
 		$this->assert_stripe_success( $response, 'Could not create billing portal session.' );
 
 		$url = (string) ( $response['url'] ?? '' );
@@ -411,7 +535,8 @@ final class SubscriptionService {
 	 */
 	public function change_level( int $user_id, int $new_level_id, ActorContext $actor ): void {
 		$new_level = $this->levels->find( $new_level_id );
-		$current   = Subscriber::for_user( $user_id );
+		AddOns::refuse_as_plan( $new_level );
+		$current = Subscriber::for_user( $user_id );
 		if ( $current && $this->is_external_subscription( $current ) ) {
 			throw new RuntimeException( __( 'This subscription is managed by WooCommerce. Manage it from your WooCommerce account.', 'paywallproject' ) );
 		}
@@ -421,42 +546,43 @@ final class SubscriptionService {
 	}
 
 	/**
-	 * Quote a plan change. A recurring target is prorated by Stripe at one
-	 * timestamp, with the discounts the commit will set, so the quote is the
-	 * invoice the commit creates. A one-time target quotes zero, because the
+	 * Quote a plan change using the site billing mode and the discounts the
+	 * commit will set. Prorated changes share a timestamp with the commit. A one-time target quotes zero, because the
 	 * commit cancels the Stripe subscription and charges nothing.
-	 *
-	 * Creates no Stripe product or price: a level with no cached price is
-	 * previewed with inline price data, and the commit creates the price.
 	 *
 	 * @param int                 $user_id              Subscriber.
 	 * @param Level               $level                Target level.
 	 * @param string              $coupon               Coupon code, or empty.
 	 * @param ActorContext        $actor                Who is asking.
 	 * @param array<string,mixed> $current_subscription The Stripe subscription, when the caller already fetched it.
+	 * @param string|null         $shipping_postal_code Delivery postal code.
 	 * @return array<string,mixed> The quote: quote_id, amounts, currency, stripe_mode, proration_date, expires_at.
 	 * @throws OperationException When nothing can be quoted.
 	 */
-	public function preview_plan_change( int $user_id, Level $level, string $coupon, ActorContext $actor, array $current_subscription = array() ): array {
+	public function preview_plan_change( int $user_id, Level $level, string $coupon, ActorContext $actor, array $current_subscription = array(), ?string $shipping_postal_code = null ): array {
+		AddOns::refuse_as_plan( $level );
 		$subscriber = $this->managed_subscriber( $user_id );
 		$sub_id     = $subscriber->subscription_id();
 		$mode       = $this->stripe->mode();
 		$now        = time();
 		$inputs     = array(
-			'level_id'          => $level->id,
-			'price_cents'       => (int) round( $level->price * 100 ),
-			'currency'          => strtoupper( $level->currency ),
-			'interval'          => $level->interval,
-			'interval_count'    => $level->interval_count,
-			'recurring'         => $level->recurring,
-			'subscription_id'   => $sub_id,
-			'same_plan'         => false,
-			'item_price_ids'    => array(),
-			'period_start'      => 0,
-			'coupon_code'       => '',
-			'coupon_terms'      => array(),
-			'stripe_coupon_id'  => '',
-			'existing_discount' => array(),
+			'level_id'             => $level->id,
+			'price_cents'          => (int) round( $level->price * 100 ),
+			'currency'             => strtoupper( $level->currency ),
+			'interval'             => $level->interval,
+			'interval_count'       => $level->interval_count,
+			'recurring'            => $level->recurring,
+			'subscription_id'      => $sub_id,
+			'same_plan'            => false,
+			'billing_mode'         => PlanChangeBilling::PRORATE,
+			'item_price_ids'       => array(),
+			'period_start'         => 0,
+			'coupon_code'          => '',
+			'coupon_terms'         => array(),
+			'stripe_coupon_id'     => '',
+			'existing_discount'    => array(),
+			'shipping_postal_code' => '',
+			'surcharge_price_id'   => '',
 		);
 		$amounts    = array(
 			'amount_due'       => 0,
@@ -504,6 +630,15 @@ final class SubscriptionService {
 				return $this->stored_quote( $user_id, $level, $inputs, $amounts, $mode, $now );
 			}
 
+			$inputs['billing_mode']         = PlanChangeBilling::for_change( $this->settings, $this->levels->find( $subscriber->level_id() ) );
+			$stored                         = get_user_meta( $user_id, SubscriberAdminService::META_SHIPPING, true );
+			$inputs['shipping_postal_code'] = sanitize_text_field( $shipping_postal_code ?? ( is_array( $stored ) ? (string) ( $stored['postal_code'] ?? '' ) : '' ) );
+			$surcharge                      = new ShippingSurchargeService( $this->stripe );
+			if ( $surcharge->applies( $level, $inputs['shipping_postal_code'] ) ) {
+				$inputs['surcharge_price_id'] = $surcharge->surcharge_stripe_price_id( $level );
+			} elseif ( '' === $inputs['shipping_postal_code'] && $level->surcharge_enabled && $level->surcharge_amount_cents > 0 && ! empty( $current['items']['data'][1]['price']['id'] ) ) {
+				$inputs['surcharge_price_id'] = $surcharge->surcharge_stripe_price_id( $level );
+			}
 			$price_id = (string) $level->stripe_price_id;
 			if ( '' === $price_id ) {
 				if ( '' === (string) $level->stripe_product_id ) {
@@ -513,10 +648,11 @@ final class SubscriptionService {
 			} else {
 				$price = $price_id;
 			}
-			$preview = $this->stripe->preview_proration( $sub_id, $price, '', $inputs['stripe_coupon_id'], $now, $current );
+			$preview = $this->stripe->preview_proration( $sub_id, $price, $inputs['surcharge_price_id'], $inputs['stripe_coupon_id'], $now, $current, $inputs['billing_mode'] );
 			if ( empty( $preview ) || ! empty( $preview['error'] ) || ! isset( $preview['amount_due'] ) ) {
 				throw new OperationException( 'ppaccess_preview_failed', $this->stripe_error_message( $preview, __( 'Could not preview proration. Please try again.', 'paywallproject' ) ), 502 );
 			}
+			$renewal_at = max( array_merge( array( 0 ), array_column( array_column( (array) ( $preview['lines']['data'] ?? array() ), 'period' ), 'end' ) ) );
 			$amount_due = (int) $preview['amount_due'];
 			$amounts    = array(
 				'amount_due'       => max( 0, $amount_due ),
@@ -524,6 +660,8 @@ final class SubscriptionService {
 				'starting_balance' => (int) ( $preview['starting_balance'] ?? 0 ),
 				'currency'         => strtoupper( (string) ( $preview['currency'] ?? $level->currency ) ),
 				'new_price'        => $inputs['price_cents'],
+				'renewal_at'       => (int) $renewal_at,
+				'renewal_date'     => $renewal_at > 0 ? wp_date( (string) get_option( 'date_format', 'F j, Y' ), (int) $renewal_at ) : '',
 			);
 		}
 
@@ -550,6 +688,7 @@ final class SubscriptionService {
 			'level_name'     => $level->name,
 			'recurring'      => $level->recurring,
 			'same_plan'      => (bool) $inputs['same_plan'],
+			'billing_mode'   => $inputs['billing_mode'],
 			'interval'       => $level->interval,
 			'interval_count' => $level->interval_count,
 			'coupon_code'    => $inputs['coupon_code'],
@@ -565,10 +704,11 @@ final class SubscriptionService {
 	 * @param int          $user_id  Subscriber.
 	 * @param string       $quote_id Quote from preview_plan_change().
 	 * @param ActorContext $actor    Who is committing.
+	 * @param string|null  $shipping_postal_code Delivery postal code.
 	 * @return array<string,mixed> What changed: level, status, expiry, Stripe subscription and invoice.
 	 * @throws OperationException When the quote is expired, used, for someone else, or stale. A Stripe refusal throws RuntimeException with the row closed failed, and a listener exception propagates with the row closed partial.
 	 */
-	public function change_plan( int $user_id, string $quote_id, ActorContext $actor ): array {
+	public function change_plan( int $user_id, string $quote_id, ActorContext $actor, ?string $shipping_postal_code = null ): array {
 		$subscriber = $this->managed_subscriber( $user_id );
 		$sub_id     = $subscriber->subscription_id();
 		$mode       = $this->stripe->mode();
@@ -587,8 +727,16 @@ final class SubscriptionService {
 		if ( ! $level || ! $this->level_matches_quote( $level, $inputs ) ) {
 			throw new OperationException( 'ppaccess_quote_stale', __( 'The level changed since this quote. Preview the plan change again.', 'paywallproject' ), 409 );
 		}
+		AddOns::refuse_as_plan( $level );
 		if ( $sub_id !== (string) $inputs['subscription_id'] ) {
 			throw new OperationException( 'ppaccess_quote_stale', __( 'The subscription changed since this quote. Preview the plan change again.', 'paywallproject' ), 409 );
+		}
+		$billing_mode = (string) ( $inputs['billing_mode'] ?? PlanChangeBilling::PRORATE );
+		if ( $level->recurring && empty( $inputs['same_plan'] ) && PlanChangeBilling::for_change( $this->settings, $this->levels->find( $subscriber->level_id() ) ) !== $billing_mode ) {
+			throw new OperationException( 'ppaccess_quote_stale', __( 'Plan change billing changed since this quote. Preview the plan change again.', 'paywallproject' ), 409 );
+		}
+		if ( $level->recurring && empty( $inputs['same_plan'] ) && null !== $shipping_postal_code && sanitize_text_field( $shipping_postal_code ) !== (string) ( $inputs['shipping_postal_code'] ?? '' ) ) {
+			throw new OperationException( 'ppaccess_quote_stale', __( 'The delivery postal code changed since this quote. Preview the plan change again.', 'paywallproject' ), 409 );
 		}
 		$current = array();
 		if ( $level->recurring ) {
@@ -620,6 +768,7 @@ final class SubscriptionService {
 				'coupon_code'    => (string) $inputs['coupon_code'],
 				'proration_date' => (int) $quote['proration_date'],
 				'amount_due'     => (int) $quote['amounts']['amount_due'],
+				'billing_mode'   => $billing_mode,
 			),
 			$mode
 		);
@@ -652,8 +801,11 @@ final class SubscriptionService {
 			$level->stripe_price_id = $ids['price'];
 		}
 
-		$form_coupon_id = '' !== (string) $inputs['coupon_code'] ? (string) $inputs['stripe_coupon_id'] : '';
-		$updated        = $this->stripe->update_subscription_price( $sub_id, (string) $level->stripe_price_id, $level->id, $form_coupon_id, false, $key, (int) $quote['proration_date'], $current );
+		$form_coupon_id     = '' !== (string) $inputs['coupon_code'] ? (string) $inputs['stripe_coupon_id'] : '';
+		$surcharge_price_id = (string) ( $inputs['surcharge_price_id'] ?? '' );
+		$updated            = '' !== $surcharge_price_id
+			? $this->stripe->update_subscription_items( $sub_id, (string) $level->stripe_price_id, $surcharge_price_id, $level->id, $form_coupon_id, false, $key, (int) $quote['proration_date'], $current, $billing_mode )
+			: $this->stripe->update_subscription_price( $sub_id, (string) $level->stripe_price_id, $level->id, $form_coupon_id, false, $key, (int) $quote['proration_date'], $current, $billing_mode );
 		$this->assert_stripe_success_or_fail( $key, $updated, 'Could not update subscription.' );
 		if ( empty( $updated['id'] ) ) {
 			$this->audit->fail( $key, 'Stripe returned no subscription.' );
@@ -666,14 +818,20 @@ final class SubscriptionService {
 
 		$this->record_local(
 			$key,
-			function () use ( $subscriber, $level, $updated, $user_id, $actor ): void {
+			function () use ( $subscriber, $level, $updated, $user_id, $actor, $inputs ): void {
 				$new_expires = SubscriptionPeriod::end( $updated );
 				if ( $new_expires > 0 ) {
 					update_user_meta( $user_id, Subscriber::META_EXPIRES, $new_expires );
 				}
 				$subscriber->set_status( Subscriber::STATUS_ACTIVE, $actor->channel );
 				$subscriber->switch_level( $level->id, $actor->channel );
-				do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id );
+				if ( '' !== (string) ( $inputs['shipping_postal_code'] ?? '' ) ) {
+					$stored_shipping         = get_user_meta( $user_id, SubscriberAdminService::META_SHIPPING, true );
+					$shipping                = is_array( $stored_shipping ) ? $stored_shipping : array();
+					$shipping['postal_code'] = $inputs['shipping_postal_code'];
+					update_user_meta( $user_id, SubscriberAdminService::META_SHIPPING, $shipping );
+				}
+				do_action( 'ppaccess_subscriber_level_changed', $user_id, $level->id, $inputs['billing_mode'] ?? '' );
 			},
 			array_filter( array( $sub_id, (string) ( $invoice['id'] ?? '' ) ) )
 		);

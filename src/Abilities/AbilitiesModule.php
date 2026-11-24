@@ -33,6 +33,7 @@ final class AbilitiesModule {
 		LevelAbilities::class,
 		CouponAbilities::class,
 		GiftAbilities::class,
+		ExtraAbilities::class,
 		GroupAbilities::class,
 		ContentAbilities::class,
 		SettingsAbilities::class,

@@ -789,14 +789,15 @@ final class StripeStatusReconciler {
 				return array( 'error' => $response['error'] );
 			}
 			$items = is_array( $response['data'] ?? null ) ? array_values( $response['data'] ) : array();
+			$last  = end( $items );
+			$after = is_array( $last ) ? (string) ( $last['id'] ?? '' ) : '';
+			$items = array_values( array_filter( $items, static fn( $item ): bool => ! is_array( $item ) || ! AddOns::is_addon_object( $item ) ) );
 			$data  = array_merge( $data, $items );
 			foreach ( $items as $item ) {
 				if ( in_array( (string) ( $item['status'] ?? '' ), self::STRIPE_LIVE, true ) ) {
 					return array( 'data' => $data );
 				}
 			}
-			$last  = end( $items );
-			$after = is_array( $last ) ? (string) ( $last['id'] ?? '' ) : '';
 			if ( empty( $response['has_more'] ) ) {
 				return array( 'data' => $data );
 			}

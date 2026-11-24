@@ -7,7 +7,12 @@
 		var body = table.querySelector('[data-rules-body]');
 		var template = scope.querySelector('[data-rules-template]');
 		var addBtn = scope.querySelector('[data-rules-add]');
-		var allowEmpty = table.hasAttribute('data-rules-allow-empty');
+		var form = table.closest('form');
+		var addon = form ? form.querySelector('input[name="addon"]') : null;
+
+		function allowEmpty() {
+			return table.hasAttribute('data-rules-allow-empty') || !!(addon && addon.checked);
+		}
 
 		function nextIndex() {
 			var i = 0;
@@ -66,7 +71,7 @@
 
 		function bindRow(row) {
 			row.querySelector('[data-rules-remove]')?.addEventListener('click', function () {
-				if (allowEmpty || body.querySelectorAll('[data-rules-row]').length > 1) {
+				if (allowEmpty() || body.querySelectorAll('[data-rules-row]').length > 1) {
 					row.remove();
 				} else {
 					var inputs = row.querySelectorAll('select, input');
@@ -102,6 +107,22 @@
 		}
 
 		body.querySelectorAll('[data-rules-row]').forEach(bindRow);
+
+		if (addon) {
+			// An add-on starts with no rules, so the prefilled open-posts row goes
+			// when the box is ticked. A row the admin changed is theirs and stays.
+			body.addEventListener('change', function (event) {
+				var row = event.target.closest('[data-rules-row]');
+				if (row) { row.removeAttribute('data-rules-prefilled'); }
+			});
+			addon.addEventListener('change', function () {
+				if (addon.checked) {
+					body.querySelectorAll('[data-rules-prefilled]').forEach(function (row) { row.remove(); });
+				} else if (!body.querySelector('[data-rules-row]') && addBtn) {
+					addBtn.click();
+				}
+			});
+		}
 
 		if (addBtn && template) {
 			addBtn.addEventListener('click', function () {

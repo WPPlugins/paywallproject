@@ -432,7 +432,7 @@ final class CheckoutRenderer {
 		$postal_attrs = $this->postal_code_attributes( $level );
 		$this->render_postal_code_notice( $level, 'ppaccess-subscribe-form' );
 		?>
-		<form id="ppaccess-subscribe-form" data-level="<?php echo esc_attr( $level->slug ); ?>"<?php echo $domain_offer ? ' data-domain-offer="1"' : ''; ?><?php echo $postal_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PostalCodePolicy::form_attributes(). ?>
+		<form id="ppaccess-subscribe-form" data-level="<?php echo esc_attr( $level->slug ); ?>" data-ppaccess-amount-cents="<?php echo (int) round( (float) ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ? $level->trial_amount : $level->price ) * 100 ); ?>"<?php echo $level->addon ? ' data-addon="1"' : ''; ?><?php echo $domain_offer ? ' data-domain-offer="1"' : ''; ?><?php echo $postal_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in PostalCodePolicy::form_attributes(). ?>
 		<?php
 		if ( '' !== $prefill_coupon ) :
 			?>
@@ -444,6 +444,8 @@ final class CheckoutRenderer {
 		<?php if ( $source_post_id > 0 ) : ?>
 				<input type="hidden" name="source_post_id" value="<?php echo esc_attr( (string) $source_post_id ); ?>">
 			<?php endif; ?>
+
+		<?php $this->render_switch_notice( $level, $logged_in ); ?>
 
 		<?php
 		// Show a renewal notice when a logged-in non-recurring subscriber is
@@ -519,6 +521,7 @@ final class CheckoutRenderer {
 						<input type="text" id="ppaccess-shipping-postal" name="shipping_postal_code" autocomplete="shipping postal-code" required>
 					</div>
 				<?php endif; ?>
+				<?php $this->render_extras( $level, $logged_in ); ?>
 				<?php if ( $show_coupon ) : ?>
 					<div class="ppaccess-form-row">
 						<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
@@ -537,6 +540,85 @@ final class CheckoutRenderer {
 			<?php endif; ?>
 			<div class="ppaccess-form-result" role="status" aria-live="polite"></div>
 		</form>
+		<?php
+	}
+
+	/**
+	 * Tell a reader who already has a plan that this checkout replaces it, and
+	 * what happens to their add-ons. Prints nothing for a first plan, an
+	 * add-on, or the plan they already hold.
+	 *
+	 * @param \PaywallProjectAccess\Domain\Level|mixed $level     Level being bought.
+	 * @param bool                                     $logged_in Whether the reader is signed in.
+	 * @return void
+	 */
+	private function render_switch_notice( $level, bool $logged_in ): void {
+		if ( ! $logged_in || ! $level instanceof \PaywallProjectAccess\Domain\Level || $level->addon ) {
+			return;
+		}
+		$user_id    = get_current_user_id();
+		$subscriber = \PaywallProjectAccess\Domain\Subscriber::for_user( $user_id );
+		$live       = array( \PaywallProjectAccess\Domain\Subscriber::STATUS_ACTIVE, \PaywallProjectAccess\Domain\Subscriber::STATUS_TRIALING, \PaywallProjectAccess\Domain\Subscriber::STATUS_PENDING_CANCEL, \PaywallProjectAccess\Domain\Subscriber::STATUS_PAST_DUE );
+		if ( ! $subscriber || ! in_array( $subscriber->status(), $live, true ) || $subscriber->level_id() <= 0 || $subscriber->level_id() === $level->id ) {
+			return;
+		}
+		$levels  = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class );
+		$current = $levels->find( $subscriber->level_id() );
+		if ( ! $current ) {
+			return;
+		}
+		$keeps = array();
+		$ends  = array();
+		$moves = false;
+		foreach ( \PaywallProjectAccess\Subscriptions\AddOns::for_user( $user_id ) as $row ) {
+			$addon = $row->is_active() ? $levels->find( $row->level_id ) : null;
+			if ( ! $addon ) {
+				continue;
+			}
+			if ( $row->level_id === $level->id ) {
+				$moves = true;
+			} elseif ( in_array( $row->level_id, (array) $level->include_levels, true ) ) {
+				$ends[] = $addon->name;
+			} else {
+				$keeps[] = $addon->name;
+			}
+		}
+		?>
+		<div class="ppaccess-switch-notice" data-ppaccess-switch-notice>
+			<strong><?php esc_html_e( 'Switching plans', 'paywallproject' ); ?></strong>
+			<p>
+				<?php
+				printf(
+					/* translators: 1: the reader's current plan, 2: the plan they are buying. */
+					esc_html__( 'You\'re switching from %1$s to %2$s.', 'paywallproject' ),
+					'<b>' . esc_html( $current->name ) . '</b>',
+					'<b>' . esc_html( $level->name ) . '</b>'
+				);
+				if ( array() !== $keeps ) {
+					echo ' ' . esc_html( _n( 'Your add-on stays as it is.', 'Your add-ons stay as they are.', count( $keeps ), 'paywallproject' ) );
+				}
+				if ( $moves ) {
+					echo ' ' . esc_html(
+						sprintf(
+							/* translators: %s: the plan they are buying, which they now have as an add-on. */
+							__( 'You have %s as an add-on now; it becomes your plan instead.', 'paywallproject' ),
+							$level->name
+						)
+					);
+				}
+				foreach ( $ends as $name ) {
+					echo ' ' . esc_html(
+						sprintf(
+							/* translators: 1: an add-on the reader has, 2: the plan they are buying. */
+							__( '%1$s ends, because %2$s includes it.', 'paywallproject' ),
+							$name,
+							$level->name
+						)
+					);
+				}
+				?>
+			</p>
+		</div>
 		<?php
 	}
 
@@ -788,6 +870,8 @@ final class CheckoutRenderer {
 		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Payment info', 'paywallproject' ); ?></h3>
 		<?php $this->render_card_element(); ?>
 
+		<?php $this->render_extras( $level, $logged_in ); ?>
+
 		<?php if ( $show_coupon ) : ?>
 			<div class="ppaccess-form-field">
 				<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
@@ -924,10 +1008,11 @@ final class CheckoutRenderer {
 							</div>
 						<?php else : ?>
 							<div>
-								<span><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
+								<span data-ppaccess-amount-label><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
 								<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
 							</div>
 						<?php endif; ?>
+						<?php $this->render_addon_totals( 'div' ); ?>
 					</div>
 					<?php $this->render_tos_banner( $level ); ?>
 					<?php do_action( 'ppaccess_captcha_fields', 'subscribe' ); ?>
@@ -1024,6 +1109,8 @@ final class CheckoutRenderer {
 			<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
 		<?php endif; ?>
 
+		<?php $this->render_extras( $level, true ); ?>
+
 		<?php if ( $show_coupon ) : ?>
 			<div class="ppaccess-form-field">
 				<label for="ppaccess-coupon"><?php esc_html_e( 'Coupon code', 'paywallproject' ); ?></label>
@@ -1035,6 +1122,29 @@ final class CheckoutRenderer {
 			<p class="ppaccess-muted"><?php esc_html_e( 'No extra billing details are required for this plan.', 'paywallproject' ); ?></p>
 		<?php endif; ?>
 		<?php
+	}
+
+	/**
+	 * The optional "Add to your order" list: the levels and products this
+	 * level offers (never for an add-on or a free level). Prints nothing
+	 * when the level offers nothing.
+	 *
+	 * @param mixed $level     Level being bought.
+	 * @param bool  $logged_in Whether the buyer is signed in.
+	 * @return void
+	 */
+	private function render_extras( $level, bool $logged_in ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Kept for callers that know the state.
+		static $printed = false;
+		if ( $printed || ! $level instanceof \PaywallProjectAccess\Domain\Level || $level->addon || $level->is_free() || ( array() === $level->offer_levels && ( array() === $level->offer_extras || ! \PaywallProjectAccess\Extras\ExtraRepository::any_on_sale() ) ) ) {
+			return;
+		}
+		$html = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Frontend\ExtrasView::class )->checkout_section( get_current_user_id(), $level->id );
+		if ( '' === $html ) {
+			return;
+		}
+		$printed = true;
+		wp_enqueue_script( 'ppaccess-extras' );
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in ExtrasView.
 	}
 
 	/**
@@ -1086,10 +1196,32 @@ final class CheckoutRenderer {
 		</div>
 		<?php else : ?>
 		<div class="ppaccess-order-total">
-			<span><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
+			<span data-ppaccess-amount-label><?php esc_html_e( 'Amount due', 'paywallproject' ); ?></span>
 			<strong data-ppaccess-amount-due><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
 		</div>
 		<?php endif; ?>
+		<?php $this->render_addon_totals( 'order' ); ?>
+		<?php
+	}
+
+	/**
+	 * Rows for add-ons ticked in "Add to your order", and the total charged
+	 * today. Hidden until something is ticked; extras.js fills them in.
+	 *
+	 * @param string $style "div" for the review panel, "order" for the order summary.
+	 * @return void
+	 */
+	private function render_addon_totals( string $style ): void {
+		$class = 'order' === $style ? ' class="ppaccess-order-total"' : '';
+		?>
+		<div<?php echo $class; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?> data-ppaccess-addons-row hidden>
+			<span><?php esc_html_e( 'Add-ons today', 'paywallproject' ); ?></span>
+			<strong data-ppaccess-addons-due></strong>
+		</div>
+		<div<?php echo $class; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?> data-ppaccess-total-row hidden>
+			<span><?php esc_html_e( 'Total today', 'paywallproject' ); ?></span>
+			<strong data-ppaccess-total-today></strong>
+		</div>
 		<?php
 	}
 
@@ -1126,6 +1258,10 @@ final class CheckoutRenderer {
 		<div class="ppaccess-order-summary-panel">
 			<p class="ppaccess-order-summary-kicker"><?php esc_html_e( 'Your subscription', 'paywallproject' ); ?></p>
 			<h2><?php echo esc_html( $level->name ); ?></h2>
+			<?php $included = $level instanceof \PaywallProjectAccess\Domain\Level ? IncludedLevels::line( $level ) : ''; ?>
+			<?php if ( '' !== $included ) : ?>
+				<p class="ppaccess-includes-free"><?php echo esc_html( $included ); ?></p>
+			<?php endif; ?>
 			<div class="ppaccess-order-summary-line">
 				<span><?php esc_html_e( 'Due today:', 'paywallproject' ); ?></span>
 				<strong data-ppaccess-amount-due>

@@ -263,6 +263,7 @@ final class AccessExplainer {
 			'lapsed_free_access'       => __( 'Their subscription lapsed, and the lapsed free access level grants this post.', 'paywallproject' ),
 			'subscribed'               => __( 'Their active subscription level grants this post.', 'paywallproject' ),
 			'specific_level_matched'   => __( 'Their level is one of the levels this post requires.', 'paywallproject' ),
+			'addon'                    => __( 'An add-on they hold grants this post.', 'paywallproject' ),
 			'pending_checkout'         => __( 'Their checkout is not complete, so restricted posts are blocked.', 'paywallproject' ),
 			'past_due'                 => __( 'Their subscription is past due after a failed payment.', 'paywallproject' ),
 			'meter_opt_out'            => __( 'They chose to keep reading without upgrading or renewing, which their level allows.', 'paywallproject' ),

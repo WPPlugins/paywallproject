@@ -42,6 +42,9 @@ final class Schema {
 		$abandoned        = $prefix . TableRegistry::ABANDONED_CHECKOUTS;
 		$leads            = $prefix . TableRegistry::CHECKOUT_LEADS;
 		$unsubscribes     = $prefix . TableRegistry::EMAIL_UNSUBSCRIBES;
+		$addons           = $prefix . TableRegistry::ADDONS;
+		$extras           = $prefix . TableRegistry::EXTRAS;
+		$extra_orders     = $prefix . TableRegistry::EXTRA_ORDERS;
 
 		return array(
 			"CREATE TABLE {$levels} (
@@ -90,6 +93,12 @@ final class Schema {
 				tos_text LONGTEXT NULL,
 				hidden_from_subscribe TINYINT(1) NOT NULL DEFAULT 0,
 				disable_direct_signup TINYINT(1) NOT NULL DEFAULT 0,
+				addon TINYINT(1) NOT NULL DEFAULT 0,
+				plan_change_billing VARCHAR(16) NOT NULL DEFAULT '',
+				addon_included_in LONGTEXT NULL,
+				offer_levels LONGTEXT NULL,
+				offer_extras LONGTEXT NULL,
+				include_levels LONGTEXT NULL,
 				free_email_domains LONGTEXT NULL,
 				domain_notice LONGTEXT NULL,
 				subscribe_button_label VARCHAR(190) NOT NULL DEFAULT '',
@@ -426,6 +435,75 @@ final class Schema {
 				UNIQUE KEY email_level (email_hash, level_id),
 				KEY status_updated (status, updated_at),
 				KEY created_at (created_at)
+			) {$charset_collate};",
+
+			// subscription_id is NULL for a one-time add-on: a unique key allows many NULLs.
+			"CREATE TABLE {$addons} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				user_id BIGINT UNSIGNED NOT NULL,
+				level_id BIGINT UNSIGNED NOT NULL,
+				status VARCHAR(20) NOT NULL,
+				expires_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				subscription_id VARCHAR(190) NULL,
+				customer_id VARCHAR(190) NOT NULL DEFAULT '',
+				created_at DATETIME NOT NULL,
+				updated_at DATETIME NOT NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY user_level (user_id, level_id),
+				UNIQUE KEY subscription_id (subscription_id),
+				KEY level_id (level_id)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$extras} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				name VARCHAR(190) NOT NULL DEFAULT '',
+				description TEXT NULL,
+				image_ids TEXT NULL,
+				price DECIMAL(12,2) NOT NULL DEFAULT 0,
+				currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+				billing VARCHAR(8) NOT NULL DEFAULT 'once',
+				physical TINYINT(1) NOT NULL DEFAULT 0,
+				sizes TEXT NULL,
+				stock INT NULL,
+				included_in TEXT NULL,
+				status VARCHAR(12) NOT NULL DEFAULT 'active',
+				position INT NOT NULL DEFAULT 0,
+				stripe_product_id VARCHAR(190) NOT NULL DEFAULT '',
+				stripe_price_id VARCHAR(190) NOT NULL DEFAULT '',
+				level_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				created_at DATETIME NOT NULL,
+				updated_at DATETIME NOT NULL,
+				PRIMARY KEY (id),
+				KEY status (status)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$extra_orders} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				user_id BIGINT UNSIGNED NOT NULL,
+				extra_id BIGINT UNSIGNED NOT NULL,
+				status VARCHAR(20) NOT NULL,
+				size VARCHAR(100) NOT NULL DEFAULT '',
+				quantity INT NOT NULL DEFAULT 1,
+				amount_cents BIGINT NOT NULL DEFAULT 0,
+				currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+				subscription_id VARCHAR(190) NOT NULL DEFAULT '',
+				payment_intent_id VARCHAR(190) NOT NULL DEFAULT '',
+				ship_to TEXT NULL,
+				carrier VARCHAR(40) NOT NULL DEFAULT '',
+				tracking_number VARCHAR(190) NOT NULL DEFAULT '',
+				shipped_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				expires_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				approve_url VARCHAR(500) NOT NULL DEFAULT '',
+				gift_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				created_at DATETIME NOT NULL,
+				updated_at DATETIME NOT NULL,
+				PRIMARY KEY (id),
+				KEY user_id (user_id),
+				KEY gift_id (gift_id),
+				KEY extra_status (extra_id, status),
+				KEY status (status),
+				KEY subscription_id (subscription_id),
+				KEY payment_intent_id (payment_intent_id)
 			) {$charset_collate};",
 		);
 	}

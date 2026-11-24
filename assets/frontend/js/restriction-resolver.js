@@ -133,6 +133,8 @@
 	function leadInHtml(container, n) {
 		if (!n || n <= 0) { return ''; }
 		var clone = container.cloneNode(true);
+		var printBar = clone.querySelector('[data-ppaccess-print-bar]');
+		if (printBar) { printBar.remove(); }
 		truncateNodeToWords(clone, [n]);
 		return clone.innerHTML;
 	}

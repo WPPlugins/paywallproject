@@ -168,6 +168,9 @@ final class ReconcileService {
 			),
 		);
 		foreach ( $response['data'] as $subscription ) {
+			if ( AddOns::is_addon_object( (array) $subscription ) ) {
+				continue;
+			}
 			$row        = $this->build_row( $subscription, $user_map );
 			$period_end = $this->current_period_end( $subscription );
 			$outcome    = null;
@@ -195,11 +198,12 @@ final class ReconcileService {
 	}
 
 	/**
-	 * Pull live subscriptions from Stripe.
+	 * Pull live plan subscriptions from Stripe.
 	 *
 	 * Stripe's default for this endpoint excludes canceled subscriptions, which
 	 * is what we want: a canceled subscription's period end is history and has
-	 * no local expiry to keep in step.
+	 * no local expiry to keep in step. Add-on subscriptions bill an add-on row,
+	 * not the plan, so they are left out.
 	 *
 	 * @return array<int,array<string,mixed>> Subscription objects.
 	 */
@@ -217,8 +221,10 @@ final class ReconcileService {
 				break;
 			}
 			foreach ( $response['data'] as $subscription ) {
-				$subscriptions[] = $subscription;
-				$starting_after  = (string) ( $subscription['id'] ?? $starting_after );
+				$starting_after = (string) ( $subscription['id'] ?? $starting_after );
+				if ( ! AddOns::is_addon_object( (array) $subscription ) ) {
+					$subscriptions[] = $subscription;
+				}
 			}
 			if ( empty( $response['has_more'] ) ) {
 				break;

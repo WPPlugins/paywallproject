@@ -10,7 +10,9 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Admin\FormHandlers;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\CancelWhen;
+use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\PaymentHistory;
 use PaywallProjectAccess\Subscriptions\SubscriberAdminService;
 use PaywallProjectAccess\Subscriptions\SubscriptionActionResult;
@@ -87,6 +89,14 @@ final class SaveSubscriberHandler extends FormHandler {
 			$expires_at = SubscriberAdminService::parse_expiry( $expires );
 		} catch ( OperationException $e ) {
 			$this->redirect_with_notice( 'ppaccess-subscriber-detail', $e->getMessage() . ' ' . __( 'No changes were saved.', 'paywallproject' ), 'error', array( 'user' => $user_id ) );
+		}
+
+		if ( $level_id > 0 ) {
+			try {
+				AddOns::refuse_as_plan( $this->container->get( LevelRepository::class )->find( $level_id ) );
+			} catch ( OperationException $e ) {
+				$this->redirect_with_notice( 'ppaccess-subscriber-detail', $e->getMessage() . ' ' . __( 'No changes were saved.', 'paywallproject' ), 'error', array( 'user' => $user_id ) );
+			}
 		}
 
 		$cancel_now = Subscriber::STATUS_CANCELED === $status && Subscriber::STATUS_CANCELED !== $subscriber->status();

@@ -63,4 +63,7 @@ if ( $drop_tables ) {
 	delete_option( 'ppaccess_export_templates' );
 	delete_option( 'ppaccess_mailing_list_templates' );
 	delete_option( 'ppaccess_legacy_print_cleanup' );
+	delete_option( 'ppaccess_addon_level_ids' );
+	delete_option( 'ppaccess_extras_on_sale' );
+	delete_option( 'ppaccess_mailing_list_picks' );
 }

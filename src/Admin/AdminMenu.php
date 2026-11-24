@@ -14,6 +14,7 @@ use PaywallProjectAccess\Admin\Pages\McpSettingsPanel;
 use PaywallProjectAccess\Admin\Pages\OnboardingPage;
 use PaywallProjectAccess\Admin\Pages\SubscriberDetailPage;
 use PaywallProjectAccess\Admin\Pages\TransactionDetailPage;
+use PaywallProjectAccess\Brand\Brand;
 use PaywallProjectAccess\Container;
 use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\HookArgs;
@@ -132,6 +133,29 @@ final class AdminMenu {
 	}
 
 	/**
+	 * Show how many orders wait to be mailed beside Shipping in the menu.
+	 * Sites that never sold an extra skip the query.
+	 *
+	 * @return void
+	 */
+	private function badge_shipping(): void {
+		global $submenu;
+		if ( ! isset( $submenu[ self::SLUG ] ) || ( ! \PaywallProjectAccess\Extras\ExtraRepository::any_on_sale() && '' === (string) get_option( \PaywallProjectAccess\Extras\ExtraRepository::ANY_OPTION, '' ) ) ) {
+			return;
+		}
+		$count = $this->container->get( \PaywallProjectAccess\Extras\ExtraOrders::class )->to_ship_count();
+		if ( $count <= 0 ) {
+			return;
+		}
+		foreach ( $submenu[ self::SLUG ] as $index => $item ) {
+			if ( self::SLUG . '-shipping' === ( $item[2] ?? '' ) ) {
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Adding a count badge, as core does for comments and updates.
+				$submenu[ self::SLUG ][ $index ][0] .= ' <span class="awaiting-mod">' . (int) $count . '</span>';
+			}
+		}
+	}
+
+	/**
 	 * Registers the top-level menu page and all submenu pages with WordPress.
 	 *
 	 * @return void
@@ -139,7 +163,7 @@ final class AdminMenu {
 	public function register_menu(): void {
 		$cap = Capabilities::MANAGE;
 
-		$menu_icon = PPACCESS_PLUGIN_URL . 'assets/admin/images/paywall-icon.png?v=' . PPACCESS_VERSION;
+		$menu_icon = Brand::menu_icon();
 
 		add_menu_page(
 			__( 'PaywallProject', 'paywallproject' ),
@@ -166,6 +190,8 @@ final class AdminMenu {
 			);
 			$this->page_map[ $hook ] = $page;
 		}
+
+		$this->badge_shipping();
 
 		// Hidden admin pages.
 		$detail = $this->page( SubscriberDetailPage::class );
@@ -317,6 +343,10 @@ final class AdminMenu {
 			array(),
 			PPACCESS_VERSION
 		);
+		$brand_colors = Brand::admin_colors_css();
+		if ( '' !== $brand_colors ) {
+			wp_add_inline_style( 'ppaccess-admin-shell', $brand_colors );
+		}
 		wp_enqueue_style(
 			'ppaccess-admin-tables',
 			PPACCESS_PLUGIN_URL . 'assets/admin/css/admin-tables.css',
@@ -339,7 +369,7 @@ final class AdminMenu {
 		);
 
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page routing, no state change.
-		if ( in_array( $page, array( self::SLUG . '-levels', self::SLUG . '-settings', self::SLUG . '-restrictions' ), true ) ) {
+		if ( in_array( $page, array( self::SLUG . '-levels', self::SLUG . '-extras', self::SLUG . '-settings', self::SLUG . '-restrictions' ), true ) ) {
 			wp_enqueue_script(
 				'ppaccess-admin-access-rules',
 				PPACCESS_PLUGIN_URL . 'assets/admin/js/admin-access-rules.js',

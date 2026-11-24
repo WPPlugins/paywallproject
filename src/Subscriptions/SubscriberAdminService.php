@@ -111,9 +111,11 @@ final class SubscriberAdminService {
 
 		self::assert_email_valid( $email );
 		$expires_at = self::parse_expiry( $expires );
-		if ( null === $this->subscriptions->levels()->find( $level_id ) ) {
+		$level      = $this->subscriptions->levels()->find( $level_id );
+		if ( null === $level ) {
 			throw new OperationException( 'ppaccess_invalid_level', __( 'Please select a valid subscription level.', 'paywallproject' ), 400 );
 		}
+		AddOns::refuse_as_plan( $level );
 
 		$existing = get_user_by( 'email', $email );
 		$attached = $existing instanceof WP_User;
@@ -840,6 +842,9 @@ final class SubscriberAdminService {
 	 * @return array{action:string,subscription_id:string,customer_id:string,level_id:int,price_id:string,access_until:int,deferred:bool,drift:bool,stripe_status:string,period_end:int,note:string}
 	 */
 	private function plan( Subscriber $subscriber, int $level_id, int $access_until ): array {
+		if ( $level_id > 0 ) {
+			AddOns::refuse_as_plan( $this->subscriptions->levels()->find( $level_id ) );
+		}
 		return array(
 			'action'          => self::REACTIVATE_LOCAL,
 			'subscription_id' => '',
@@ -894,7 +899,7 @@ final class SubscriberAdminService {
 				throw self::unavailable( $list );
 			}
 			foreach ( $list['data'] as $subscription ) {
-				if ( in_array( $subscription['status'] ?? '', self::ENDED_STRIPE_STATUSES, true ) ) {
+				if ( in_array( $subscription['status'] ?? '', self::ENDED_STRIPE_STATUSES, true ) || AddOns::is_addon_object( (array) $subscription ) ) {
 					continue;
 				}
 				if ( '' !== $subscription_id && ( $subscription['id'] ?? '' ) === $subscription_id ) {
@@ -1710,6 +1715,14 @@ final class SubscriberAdminService {
 				/* translators: 1: subscription ID, 2: Stripe error message. */
 				sprintf( __( 'Stripe did not return subscription %1$s (%2$s), so its customer could not be checked and the Stripe IDs were not changed.', 'paywallproject' ), $subscription_id, self::stripe_error( $subscription ) ),
 				502
+			);
+		}
+		if ( AddOns::is_addon_object( $subscription ) ) {
+			throw new OperationException(
+				'ppaccess_addon_subscription',
+				/* translators: %s: subscription ID. */
+				sprintf( __( 'Stripe subscription %s bills an add-on, not a plan, so it cannot be the subscriber\'s subscription. The Stripe IDs were not changed.', 'paywallproject' ), $subscription_id ),
+				409
 			);
 		}
 		$owner = (string) ( is_array( $subscription['customer'] ?? null ) ? ( $subscription['customer']['id'] ?? '' ) : ( $subscription['customer'] ?? '' ) );

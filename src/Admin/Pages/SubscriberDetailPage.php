@@ -14,6 +14,9 @@ use PaywallProjectAccess\ArticleGifts\ArticleGiftService;
 use PaywallProjectAccess\Database\DatabasePruner;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Insights\ReadingHistoryRepository;
+use PaywallProjectAccess\Rss\FeedAccess;
+use PaywallProjectAccess\Rss\SubscriberFeed;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
@@ -187,6 +190,9 @@ final class SubscriberDetailPage extends BasePage {
 						<select name="level_id">
 							<option value="0">—</option>
 							<?php foreach ( $levels->all() as $l ) : ?>
+								<?php if ( $l->addon ) : ?>
+									<?php continue; ?>
+								<?php endif; ?>
 								<option value="<?php echo (int) $l->id; ?>" <?php selected( $subscriber->level_id(), $l->id ); ?>><?php echo esc_html( $l->name ); ?></option>
 							<?php endforeach; ?>
 						</select>
@@ -370,7 +376,10 @@ final class SubscriberDetailPage extends BasePage {
 			<?php endif; ?>
 		</div>
 
+		<?php $this->render_addons( $user_id, $levels, $stripe_root ); ?>
+		<?php $this->render_extras( $user_id, $stripe_root ); ?>
 		<?php $this->render_article_gifts( $user_id ); ?>
+		<?php $this->render_rss_feed( $user_id ); ?>
 		<?php $this->render_reading_history( $user_id ); ?>
 
 		<?php
@@ -382,6 +391,138 @@ final class SubscriberDetailPage extends BasePage {
 			<p style="font-size:13px;color:#1f2937;margin:0"><?php echo esc_html( $phone ); ?></p>
 		</div>
 		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * The subscriber's extras and orders, read-only.
+	 *
+	 * @param int    $user_id     Subscriber.
+	 * @param string $stripe_root Stripe dashboard root for the site's mode.
+	 * @return void
+	 */
+	private function render_extras( int $user_id, string $stripe_root ): void {
+		if ( ! $this->container->has( \PaywallProjectAccess\Extras\ExtraOrders::class ) ) {
+			return;
+		}
+		$orders = $this->container->get( \PaywallProjectAccess\Extras\ExtraOrders::class )->for_user( $user_id );
+		$orders = array_values( array_filter( $orders, static fn( $o ) => \PaywallProjectAccess\Domain\ExtraOrder::INCOMPLETE !== $o->status ) );
+		if ( array() === $orders ) {
+			return;
+		}
+		$extras = $this->container->get( \PaywallProjectAccess\Extras\ExtraRepository::class );
+		$labels = array(
+			'paid'           => __( 'To ship', 'paywallproject' ),
+			'shipped'        => __( 'Shipped', 'paywallproject' ),
+			'refunded'       => __( 'Refunded', 'paywallproject' ),
+			'active'         => __( 'Active', 'paywallproject' ),
+			'pending_cancel' => __( 'Ends at period end', 'paywallproject' ),
+			'past_due'       => __( 'Past due', 'paywallproject' ),
+			'canceled'       => __( 'Canceled', 'paywallproject' ),
+		);
+		?>
+		<div class="ppaccess-card ppaccess-subscriber-extras" style="margin-top:16px">
+			<h3 style="margin-top:0"><?php esc_html_e( 'Products and orders', 'paywallproject' ); ?></h3>
+			<table class="wp-list-table widefat striped">
+				<thead><tr>
+					<th><?php esc_html_e( 'Product', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Renews / shipped', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Stripe', 'paywallproject' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( $orders as $order ) : ?>
+					<?php
+					$extra = $extras->find( $order->extra_id );
+					$when  = $order->is_recurring() ? $order->expires_at : $order->shipped_at;
+					?>
+					<tr>
+						<td><?php echo esc_html( ( $extra ? $extra->name : '#' . $order->extra_id ) . ( '' !== $order->size ? ' · ' . $order->size : '' ) ); ?></td>
+						<td><?php echo esc_html( $labels[ $order->status ] ?? $order->status ); ?></td>
+						<td><?php echo $when > 0 ? esc_html( wp_date( 'Y-m-d', $when ) ) : '—'; ?><?php echo '' !== $order->tracking_number ? ' · ' . esc_html( trim( $order->carrier . ' ' . $order->tracking_number ) ) : ''; ?></td>
+						<td>
+							<?php if ( '' !== $order->subscription_id ) : ?>
+								<a href="<?php echo esc_url( $stripe_root . '/subscriptions/' . rawurlencode( $order->subscription_id ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View in Stripe', 'paywallproject' ); ?> ↗</a>
+							<?php elseif ( '' !== $order->payment_intent_id ) : ?>
+								<a href="<?php echo esc_url( $stripe_root . '/payments/' . rawurlencode( $order->payment_intent_id ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View in Stripe', 'paywallproject' ); ?> ↗</a>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The subscriber's add-ons, read-only.
+	 *
+	 * @param int             $user_id     Subscriber.
+	 * @param LevelRepository $levels      Levels.
+	 * @param string          $stripe_root Stripe dashboard root for the site's mode.
+	 * @return void
+	 */
+	private function render_addons( int $user_id, LevelRepository $levels, string $stripe_root ): void {
+		$addons = AddOns::for_user( $user_id );
+		if ( array() === $addons ) {
+			return;
+		}
+		?>
+		<div class="ppaccess-card ppaccess-subscriber-addons" style="margin-top:16px">
+			<h3 style="margin-top:0"><?php esc_html_e( 'Add-ons', 'paywallproject' ); ?></h3>
+			<table class="wp-list-table widefat striped">
+				<thead><tr>
+					<th><?php esc_html_e( 'Level', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Renews / ends', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Stripe subscription', 'paywallproject' ); ?></th>
+					<th><?php esc_html_e( 'Since', 'paywallproject' ); ?></th>
+					<th><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'paywallproject' ); ?></span></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( $addons as $addon ) : ?>
+					<?php $level = $levels->find( $addon->level_id ); ?>
+					<tr data-addon-id="<?php echo esc_attr( (string) $addon->id ); ?>">
+						<td><?php echo esc_html( $level ? $level->name : '#' . $addon->level_id ); ?></td>
+						<td><span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( $addon->status ); ?>"><?php echo esc_html( ucfirst( str_replace( '_', ' ', $addon->status ) ) ); ?></span></td>
+						<td><?php echo $addon->expires_at > 0 ? esc_html( wp_date( 'Y-m-d', $addon->expires_at ) ) : esc_html__( 'Never', 'paywallproject' ); ?></td>
+						<td>
+							<?php if ( $addon->is_recurring() ) : ?>
+								<code style="font-size:11px"><?php echo esc_html( $addon->subscription_id ); ?></code>
+								<a href="<?php echo esc_url( $stripe_root . '/subscriptions/' . rawurlencode( $addon->subscription_id ) ); ?>" target="_blank" rel="noopener" style="font-size:12px;margin-left:6px"><?php esc_html_e( 'View in Stripe', 'paywallproject' ); ?> ↗</a>
+							<?php else : ?>
+								<span class="description"><?php esc_html_e( 'One-time payment', 'paywallproject' ); ?></span>
+							<?php endif; ?>
+						</td>
+						<td><?php echo esc_html( $addon->created_at ); ?></td>
+						<td style="text-align:right;white-space:nowrap">
+							<?php
+							$ppaccess_addon_op = null;
+							if ( current_user_can( Capabilities::MANAGE_SUBSCRIPTIONS ) ) {
+								if ( $addon->can_cancel() ) {
+									$ppaccess_addon_op = array( \PaywallProjectAccess\Admin\FormHandlers\AddOnActionHandler::CANCEL, __( 'Cancel at period end', 'paywallproject' ) );
+								} elseif ( $addon->is_recurring() && \PaywallProjectAccess\Domain\Subscriber::STATUS_PENDING_CANCEL === $addon->status ) {
+									$ppaccess_addon_op = array( \PaywallProjectAccess\Admin\FormHandlers\AddOnActionHandler::RESUME, __( 'Resume', 'paywallproject' ) );
+								}
+							}
+							?>
+							<?php if ( null !== $ppaccess_addon_op ) : ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0">
+									<?php wp_nonce_field( \PaywallProjectAccess\Admin\FormHandlers\AddOnActionHandler::nonce_action( $user_id ) ); ?>
+									<input type="hidden" name="action" value="ppaccess_addon_action">
+									<input type="hidden" name="user_id" value="<?php echo (int) $user_id; ?>">
+									<input type="hidden" name="addon_id" value="<?php echo (int) $addon->id; ?>">
+									<input type="hidden" name="op" value="<?php echo esc_attr( $ppaccess_addon_op[0] ); ?>">
+									<button type="submit" class="button button-small"><?php echo esc_html( $ppaccess_addon_op[1] ); ?></button>
+								</form>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
 		<?php
 	}
 
@@ -616,6 +757,56 @@ final class SubscriberDetailPage extends BasePage {
 						?>
 					</p>
 				<?php endif; ?>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render this subscriber's RSS feed card.
+	 *
+	 * @param int $user_id Subscriber user id.
+	 * @return void
+	 */
+	private function render_rss_feed( int $user_id ): void {
+		/** @var SubscriberFeed $feed */
+		$feed   = $this->container->get( SubscriberFeed::class );
+		$access = $feed->access_for( $user_id );
+		if ( FeedAccess::FeatureOff === $access ) {
+			return;
+		}
+		$status = match ( $access ) {
+			FeedAccess::NotActive  => __( 'The feed only works while this subscriber has an active subscription.', 'paywallproject' ),
+			FeedAccess::NotGranted => __( 'Only subscribers you choose get the feed, and this subscriber does not have it.', 'paywallproject' ),
+			default                => __( 'This subscriber can read full articles in their feed reader with the link below.', 'paywallproject' ),
+		};
+		$granted = $feed->is_granted( $user_id );
+		$can_set = $feed->selected_only();
+		?>
+		<div class="ppaccess-card" style="margin-top:16px" id="ppaccess-rss-feed-card">
+			<h3 style="margin-top:0"><?php esc_html_e( 'RSS feed', 'paywallproject' ); ?></h3>
+			<p class="description" style="margin-top:0"><?php echo esc_html( $status ); ?></p>
+			<?php if ( $access->allowed() ) : ?>
+				<p>
+					<label for="ppaccess-admin-rss-feed-url"><?php esc_html_e( 'Feed URL', 'paywallproject' ); ?></label><br>
+					<input id="ppaccess-admin-rss-feed-url" type="text" class="large-text" value="<?php echo esc_attr( $feed->feed_url_for_user( $user_id ) ); ?>" readonly onclick="this.select()">
+				</p>
+			<?php endif; ?>
+			<?php if ( $can_set || $access->allowed() ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:flex;flex-wrap:wrap;gap:8px;margin:0">
+				<?php wp_nonce_field( 'ppaccess_rss_feed_access' ); ?>
+				<input type="hidden" name="action" value="ppaccess_rss_feed_access">
+				<input type="hidden" name="user_id" value="<?php echo esc_attr( (string) $user_id ); ?>">
+				<?php if ( $can_set && ! $granted ) : ?>
+					<button type="submit" class="button button-secondary" name="rss_feed_mode" value="grant"><?php esc_html_e( 'Grant feed access', 'paywallproject' ); ?></button>
+				<?php endif; ?>
+				<?php if ( $access->allowed() ) : ?>
+					<button type="submit" class="button button-secondary" name="rss_feed_mode" value="regenerate"><?php esc_html_e( 'Regenerate link', 'paywallproject' ); ?></button>
+				<?php endif; ?>
+				<?php if ( $can_set && $granted ) : ?>
+					<button type="submit" class="button button-link-delete" name="rss_feed_mode" value="revoke"><?php esc_html_e( 'Remove feed access', 'paywallproject' ); ?></button>
+				<?php endif; ?>
+			</form>
 			<?php endif; ?>
 		</div>
 		<?php

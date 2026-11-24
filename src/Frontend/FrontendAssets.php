@@ -249,6 +249,27 @@ final class FrontendAssets {
 			wp_enqueue_script( 'ppaccess-stripe' );
 		}
 		wp_enqueue_script( 'ppaccess-frontend' );
+
+		// Extras: printed (and enqueued) only where the checkout list or the
+		// My Account card appears. It confirms card checks with Stripe.js, so
+		// it carries the publishable key in redirect mode too.
+		wp_register_script(
+			'ppaccess-extras',
+			PPACCESS_PLUGIN_URL . 'assets/frontend/js/extras.js',
+			array( 'wp-i18n', 'ppaccess-stripe', 'ppaccess-frontend' ),
+			PPACCESS_VERSION,
+			true
+		);
+		ScriptTranslations::attach( 'ppaccess-extras' );
+		$extras_key = '' !== $publishable ? $publishable : $this->stripe->publishable_key();
+		wp_localize_script(
+			'ppaccess-extras',
+			'ppaccessExtras',
+			array(
+				'publishable_key' => $extras_key,
+				'stripe_account'  => '' !== $extras_key ? $this->stripe->connected_account_id() : '',
+			)
+		);
 	}
 
 	/**

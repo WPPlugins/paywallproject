@@ -97,6 +97,10 @@ button.ppaccess-button--loading { pointer-events: none; opacity: 1 !important; d
 }
 .ppaccess-paywall-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .ppaccess-paywall-register-actions { display: none; }
+.ppaccess-paywall-addon-cta {
+	display: inline-block; padding: 11px 24px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px;
+}
+.ppaccess-paywall-addon-note { margin: -4px 0 0; color: #64748b; font-size: 13px; }
 .ppaccess-paywall-cta {
 	display: inline-block; padding: 12px 28px; background: #1e2747; color: #fff;
 	border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px;
@@ -640,6 +644,18 @@ body.ppaccess-slideup-open {
 	color: #64748b;
 }
 
+.ppaccess-addons-list { list-style: none; margin: 0; padding: 0; }
+.ppaccess-addon-row {
+	display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+	padding: 12px 0; border-top: 1px solid #eef1f5;
+}
+.ppaccess-addon-row:first-child { border-top: 0; padding-top: 0; }
+.ppaccess-addon-row:last-child { padding-bottom: 0; }
+.ppaccess-addon-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ppaccess-addon-name { font-size: 16px; font-weight: 600; color: #0f172a; }
+.ppaccess-addon-meta { display: flex; align-items: center; gap: 14px; font-size: 13.5px; color: #475569; }
+.ppaccess-addon-meta .ppaccess-button { padding: 8px 14px; font-size: 13px; }
+
 /* Group section reuses .ppaccess-account but should read as a card. */
 .ppaccess-account--card {
 	background: #fff;
@@ -709,19 +725,19 @@ body.ppaccess-slideup-open {
 .ppaccess-sub-card-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 .ppaccess-sub-card-footer .ppaccess-sub-card-actions { margin-top: 0; }
 /* Primary action: solid white so it reads on the dark hero. */
-.ppaccess-sub-card-actions .ppaccess-button,
-.ppaccess-sub-card-actions a.ppaccess-button {
+.ppaccess-sub-card-actions > .ppaccess-button,
+.ppaccess-sub-card-actions > a.ppaccess-button {
 	background: #fff !important; color: #1e2747 !important; border: 1px solid #fff !important;
 }
-.ppaccess-sub-card-actions .ppaccess-button:hover,
-.ppaccess-sub-card-actions a.ppaccess-button:hover {
+.ppaccess-sub-card-actions > .ppaccess-button:hover,
+.ppaccess-sub-card-actions > a.ppaccess-button:hover {
 	background: #e8edf4 !important; color: #1e2747 !important; border-color: #e8edf4 !important;
 }
 /* Secondary action (e.g. Update payment method beside Resume): translucent ghost. */
-.ppaccess-sub-card-actions .ppaccess-button:not(:first-child) {
+.ppaccess-sub-card-actions > .ppaccess-button:not(:first-child) {
 	background: rgba(255, 255, 255, .10) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .38) !important;
 }
-.ppaccess-sub-card-actions .ppaccess-button:not(:first-child):hover {
+.ppaccess-sub-card-actions > .ppaccess-button:not(:first-child):hover {
 	background: rgba(255, 255, 255, .18) !important; color: #fff !important; border-color: rgba(255, 255, 255, .6) !important;
 }
 .ppaccess-profile-actions { margin-top: 18px; }
@@ -790,6 +806,8 @@ button.ppaccess-button--danger:hover {
 .ppaccess-modal__icon svg { width: 24px; height: 24px; }
 .ppaccess-modal__title { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.25; color: #0f172a; }
 .ppaccess-modal__body { margin: 0 0 22px; font-size: 14px; line-height: 1.55; color: #475569; }
+.ppaccess-modal__option { display: flex; gap: 10px; align-items: flex-start; margin: -8px 0 22px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; font-size: 14px; line-height: 1.5; color: #0f172a; text-align: left; cursor: pointer; }
+.ppaccess-modal__option input { margin: 3px 0 0; flex: none; }
 .ppaccess-modal__actions { display: flex; gap: 10px; }
 .ppaccess-modal__actions .ppaccess-button { flex: 1; text-align: center; justify-content: center; }
 @keyframes ppaccess-modal-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -853,8 +871,8 @@ button.ppaccess-button--link:hover,
 	.ppaccess-sub-plan-billing-history { flex-basis: 100%; }
 	.ppaccess-sub-plan-billing-history .ppaccess-sub-plan-billing-separator { display: none; }
 	.ppaccess-sub-card-actions { width: 100%; }
-	.ppaccess-sub-card-actions .ppaccess-button,
-	.ppaccess-sub-card-actions a.ppaccess-button { flex: 1 1 100%; text-align: center; }
+	.ppaccess-sub-card-actions > .ppaccess-button,
+	.ppaccess-sub-card-actions > a.ppaccess-button { flex: 1 1 100%; text-align: center; }
 	.ppaccess-account .ppaccess-form-grid { grid-template-columns: 1fr; }
 }
 
@@ -2819,3 +2837,303 @@ button.ppaccess-print-button {
 button.ppaccess-print-button:hover { background: #f3f4f6 !important; }
 button.ppaccess-print-button:focus-visible { outline: 2px solid #1e2747 !important; outline-offset: 2px; }
 button.ppaccess-print-button svg { width: 16px !important; height: 16px !important; flex: 0 0 auto; }
+
+/* ── Extras: checkout list and My Account ─────────────────────────────── */
+.ppaccess-extras { border: 0; padding: 0; margin: 18px 0; min-width: 0; }
+.ppaccess-extras-title { font-weight: 700; font-size: 16px; margin-bottom: 10px; padding: 0; }
+.ppaccess-extras-optional { font-weight: 500; color: #64748b; font-size: 14px; }
+.ppaccess-extras-list { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.ppaccess-extra + .ppaccess-extra { border-top: 1px solid #e5e7eb; }
+.ppaccess-extra.is-selected { background: #f8fafc; }
+.ppaccess-extra-main { display: flex; gap: 12px; align-items: center; padding: 14px 16px; cursor: pointer; margin: 0; }
+.ppaccess-extra-main input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; margin: 0; accent-color: #1e2747; }
+.ppaccess-extra-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; }
+.ppaccess-extra-thumb--small { width: 44px; height: 44px; }
+.ppaccess-extra-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ppaccess-extra-name { font-weight: 700; font-size: 15px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ppaccess-extra-badge { font-size: 12px; font-weight: 600; background: #f1f5f9; color: #334155; border-radius: 999px; padding: 1px 8px; }
+.ppaccess-extra-desc { font-size: 14px; color: #475569; }
+.ppaccess-extra-price { font-weight: 700; font-size: 15px; white-space: nowrap; }
+.ppaccess-extra-size { display: flex; gap: 10px; align-items: center; padding: 0 16px 14px 48px; margin: 0; font-size: 14px; }
+.ppaccess-extra-size[hidden] { display: none; }
+.ppaccess-extras-address { margin-top: 14px; }
+.ppaccess-extras-address[hidden] { display: none; }
+.ppaccess-extras[hidden], [data-ppaccess-gift-for][hidden] { display: none !important; }
+.ppaccess-extras-address-title { font-weight: 700; font-size: 15px; line-height: 1.35; margin: 0 0 2px; }
+.ppaccess-extras-address-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 8px; }
+.ppaccess-extras-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; margin: 0; }
+.ppaccess-extras-field--name, .ppaccess-extras-field--line1, .ppaccess-extras-field--line2 { grid-column: 1 / -1; }
+/* Same look as the checkout's own fields: white, with our border and focus
+   ring, whatever the theme does to inputs. Themes style input[type=text]
+   (and often .entry-content input[type=text]), so these selectors are
+   specific enough to win wherever the theme's sheet loads. */
+:is(.ppaccess-extras, .ppaccess-extras-add-form, .ppaccess-profile-dialog) .ppaccess-extras-field input[type=text],
+:is(.ppaccess-extras, .ppaccess-extras-add-form) .ppaccess-extra-size select {
+	padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px;
+	font-size: 14px; background: #fff; background-color: #fff; color: #1f2937; width: 100%; box-sizing: border-box;
+	min-height: 40px; box-shadow: none; transition: border-color .15s ease, box-shadow .15s ease;
+}
+:is(.ppaccess-extras, .ppaccess-extras-add-form, .ppaccess-profile-dialog) .ppaccess-extras-field input[type=text] { -webkit-appearance: none; appearance: none; }
+:is(.ppaccess-extras, .ppaccess-extras-add-form) .ppaccess-extra-size select { width: auto; min-width: 120px; }
+:is(.ppaccess-extras, .ppaccess-extras-add-form, .ppaccess-profile-dialog) .ppaccess-extras-field input[type=text]:focus,
+:is(.ppaccess-extras, .ppaccess-extras-add-form) .ppaccess-extra-size select:focus {
+	outline: 0; border-color: #1e2747; box-shadow: 0 0 0 3px rgba(30, 39, 71, .12);
+	background-color: #fff; color: #1f2937;
+}
+@media (max-width: 640px) {
+	:is(.ppaccess-extras, .ppaccess-extras-add-form, .ppaccess-profile-dialog) .ppaccess-extras-field input[type=text],
+	:is(.ppaccess-extras, .ppaccess-extras-add-form) .ppaccess-extra-size select { font-size: 16px; }
+}
+.ppaccess-extras-total { font-weight: 600; font-size: 15px; line-height: 1.4; margin: 12px 0 0; }
+.ppaccess-extras-total[hidden] { display: none; }
+.ppaccess-extras-hint { color: #64748b; font-size: 13px; line-height: 1.4; margin: 8px 0 0; }
+.ppaccess-extras-hint [hidden] { display: none !important; }
+.ppaccess-extras-hint[hidden], .ppaccess-extras-new-card[hidden] { display: none !important; }
+.ppaccess-extras-hint .ppaccess-link-button { margin-left: 4px; }
+.ppaccess-extras-new-card { margin-top: 12px; }
+.ppaccess-extras-card-element { padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.ppaccess-extras-row { display: flex; gap: 12px; align-items: center; padding: 12px 0; flex-wrap: wrap; }
+.ppaccess-extras-row + .ppaccess-extras-row { border-top: 1px solid #f1f5f9; }
+.ppaccess-extras-row-text { flex: 1 1 200px; min-width: 0; }
+.ppaccess-extras-row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ppaccess-extras-row-pay { margin-top: 2px; font-size: 13px; color: #64748b; }
+.ppaccess-extras-row-pay .ppaccess-link-button { font-size: 13px; }
+.ppaccess-extras-fix-card { padding: 4px 0 14px; }
+.ppaccess-extras-fix-card.ppaccess-account-card { padding: 22px 24px; }
+.ppaccess-extras-fix-card[hidden] { display: none !important; }
+.ppaccess-extras-fix-everywhere { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.ppaccess-extras-row-name { font-weight: 700; }
+.ppaccess-extras-row-meta { font-size: 14px; color: #475569; margin-top: 2px; }
+.ppaccess-orders-status { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; }
+.ppaccess-orders-shipped { color: #166534; font-weight: 600; }
+.ppaccess-extras-add { margin-top: 12px; }
+.ppaccess-extras-add summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.ppaccess-extras-add-form { margin-top: 10px; }
+.ppaccess-extras-add-form .ppaccess-button { margin-top: 12px; }
+@media (max-width: 520px) {
+	.ppaccess-extras-address-grid { grid-template-columns: minmax(0, 1fr); }
+	.ppaccess-extra-size { padding-left: 16px; }
+}
+
+/* ── My Account ─────────────────────────────────────────────────────────
+ * A header, pill tabs and one section per tab. The plan is a dark
+ * membership card; add-ons and payment are white rows below it, with a
+ * coloured edge only when one needs attention. Inherits the theme's fonts. */
+.ppaccess-account--sections { --ppa-ink: #141414; --ppa-muted: #6b6b6b; --ppa-faint: #8a8a8a; --ppa-line: #efeee9; --ppa-panel: #f6f6f4; --ppa-chip: #f2f1ee; --ppa-edge: #e6e4df; --ppa-r: 10px; display: block; max-width: 720px; margin: 0 auto; padding: 0; background: none; color: var(--ppa-ink); box-sizing: border-box; }
+/* Only our own pieces: shortcodes placed on the page (a newsletter form)
+ * keep their own sizing. */
+.ppaccess-account--sections .ppaccess-account-nav, .ppaccess-account--sections .ppaccess-account-nav *, .ppaccess-account--sections .ppaccess-subbox, .ppaccess-account--sections .ppaccess-subbox *, .ppaccess-account-rows, .ppaccess-account-rows *, .ppaccess-add-row, .ppaccess-account-avatar { box-sizing: border-box; }
+.ppaccess-account--sections .ppaccess-account-main { min-width: 0; }
+/* Header. */
+.ppaccess-account--sections .ppaccess-account-header { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; }
+.ppaccess-account-avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--ppa-chip); color: #555; display: grid; place-items: center; font-weight: 600; font-size: 16px; overflow: hidden; }
+.ppaccess-account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ppaccess-account-hello { flex: 1; min-width: 0; }
+.ppaccess-account--sections .ppaccess-account-hello h2 { font-size: 22px; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; margin: 0; color: var(--ppa-ink); }
+.ppaccess-account-hello p { margin: 2px 0 0; font-size: 13px; color: var(--ppa-muted); }
+/* Tabs. */
+.ppaccess-account-nav { margin: 0 0 24px; max-width: 100%; overflow-x: auto; }
+.ppaccess-account-nav ul { display: inline-flex; gap: 2px; list-style: none; margin: 0; padding: 4px; background: var(--ppa-chip); border-radius: 9px; }
+.ppaccess-account-nav li { margin: 0; padding: 0; }
+.ppaccess-account-nav a { display: block; padding: 7px 14px; border-radius: 6px; font-size: 13px; color: #555; text-decoration: none; white-space: nowrap; }
+.ppaccess-account-nav a:hover { color: var(--ppa-ink); }
+.ppaccess-account-nav a[aria-current="true"] { background: #fff; color: var(--ppa-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+/* Sections: a small label, then white cards. */
+.ppaccess-account--sections .ppaccess-account-section,
+.ppaccess-account--sections .ppaccess-account-card { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0 0 28px; color: inherit; }
+.ppaccess-account--sections .ppaccess-account-panel > :last-child { margin-bottom: 0; }
+.ppaccess-account--sections .ppaccess-account-section-title,
+.ppaccess-account--sections .ppaccess-account-card-title { font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--ppa-faint); margin: 0 0 10px 4px; padding: 0; border: 0; }
+.ppaccess-account--sections .ppaccess-account-card:not(.ppaccess-account-section) { background: #fff; border-radius: var(--ppa-r); padding: 18px 20px; border: 1px solid var(--ppa-edge); box-shadow: none; }
+.ppaccess-account-rows,
+.ppaccess-account--sections .ppaccess-subbox,
+.ppaccess-account--sections .ppaccess-orders-card .ppaccess-extras-row { background: #fff; border-radius: var(--ppa-r); border: 1px solid var(--ppa-edge); box-shadow: none; }
+/* Subscription rows. */
+.ppaccess-account--sections .ppaccess-subbox { display: flex; align-items: center; gap: 16px; padding: 18px 20px; margin: 0 0 10px; color: var(--ppa-ink); }
+.ppaccess-account--sections .ppaccess-subbox-main { flex: 1; min-width: 0; }
+.ppaccess-subbox-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.ppaccess-account--sections .ppaccess-subbox-title { font-size: 16px; font-weight: 600; line-height: 1.3; margin: 0; color: var(--ppa-ink); }
+.ppaccess-badge { font-size: 11px; font-weight: 600; line-height: 1.5; padding: 1px 7px; border-radius: 5px; white-space: nowrap; }
+.ppaccess-badge--ok { background: #e6f4ea; color: #1e7a3c; }
+.ppaccess-badge--warn { background: #fdf1dc; color: #8a5a00; }
+.ppaccess-badge--bad { background: #fdecea; color: #b3261e; }
+.ppaccess-badge--off { background: var(--ppa-chip); color: var(--ppa-muted); }
+.ppaccess-account--sections .ppaccess-subbox-meta { font-size: 13px; color: var(--ppa-muted); margin: 3px 0 0; }
+.ppaccess-account--sections .ppaccess-subbox-meta.is-due,
+.ppaccess-account--sections .ppaccess-subbox-note.is-due { color: #b3261e; }
+.ppaccess-account--sections .ppaccess-subbox-note { font-size: 13px; color: var(--ppa-muted); line-height: 1.5; margin: 6px 0 0; }
+.ppaccess-subbox-price { text-align: right; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.ppaccess-subbox-price small { display: block; font-weight: 400; font-size: 12px; color: var(--ppa-faint); }
+.ppaccess-account--sections .ppaccess-subbox-actions { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; flex: none; }
+.ppaccess-account--sections .ppaccess-subbox-actions:empty { display: none; }
+.ppaccess-account--sections .ppaccess-subbox-actions > .ppaccess-button { display: inline-flex; width: auto; margin: 0; align-items: center; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; line-height: 1.3; background: var(--ppa-ink) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; text-decoration: none; cursor: pointer; }
+.ppaccess-account--sections .ppaccess-subbox-actions > .ppaccess-button--secondary { background: var(--ppa-chip) !important; color: var(--ppa-ink) !important; }
+/* Pills: Manage, Change, Update. */
+.ppaccess-account--sections .ppaccess-pill,
+.ppaccess-account--sections .ppaccess-account-row-links .ppaccess-link-button { display: inline-flex; align-items: center; border: 0; background: var(--ppa-chip); color: var(--ppa-ink); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; line-height: 1.3; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ppaccess-account--sections .ppaccess-pill:hover,
+.ppaccess-account--sections .ppaccess-account-row-links .ppaccess-link-button:hover { background: #e6e4de; }
+.ppaccess-account--sections .ppaccess-account-row-links .ppaccess-link-button--quiet { background: none; color: var(--ppa-muted); font-weight: 500; padding-left: 6px; padding-right: 6px; }
+/* The Manage menu. */
+.ppaccess-menu { position: relative; }
+.ppaccess-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .06); }
+.ppaccess-menu-list[hidden] { display: none; }
+.ppaccess-account--sections .ppaccess-menu-list .ppaccess-button { display: block; width: 100%; margin: 0; text-align: left; background: none !important; color: var(--ppa-ink) !important; border: 0 !important; border-radius: 6px; padding: 9px 12px; font-size: 14px; font-weight: 500; line-height: 1.4; box-shadow: none !important; text-decoration: none; cursor: pointer; }
+.ppaccess-account--sections .ppaccess-menu-list .ppaccess-button:hover { background: var(--ppa-chip) !important; }
+.ppaccess-account--sections .ppaccess-menu-list [data-ppaccess-account-action^="cancel"] { color: #b3261e !important; }
+/* Add a subscription. */
+.ppaccess-account--sections .ppaccess-subboxes-add { margin: 0; }
+.ppaccess-add-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px 20px; border: 1.5px dashed #d8d5ce; border-radius: var(--ppa-r); background: transparent; color: #555; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.ppaccess-add-row:hover { border-color: #bdb9b0; color: var(--ppa-ink); }
+.ppaccess-account--sections .ppaccess-link-button { font-size: 14px; color: var(--ppa-ink); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+/* Label / value rows inside one card. */
+.ppaccess-account-row { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-top: 1px solid var(--ppa-line); color: inherit; text-decoration: none; }
+.ppaccess-account-rows > .ppaccess-account-row:first-child { border-top: 0; }
+.ppaccess-account-row > div:first-child, .ppaccess-account-row-grow { flex: 1; min-width: 0; }
+.ppaccess-account-row-label { display: block; font-size: 14px; font-weight: 500; color: var(--ppa-ink); }
+.ppaccess-account-row-value { display: block; font-size: 12px; color: var(--ppa-faint); margin-top: 2px; overflow-wrap: anywhere; }
+.ppaccess-account-row a:not(.ppaccess-pill) { font-size: 13px; color: var(--ppa-ink); white-space: nowrap; }
+.ppaccess-account-row--link:hover { background: #fafaf8; }
+.ppaccess-account-rows > .ppaccess-account-row--link:last-child { border-radius: 0 0 var(--ppa-r) var(--ppa-r); }
+.ppaccess-account-row-more { font-size: 13px; color: var(--ppa-faint); white-space: nowrap; }
+.ppaccess-card-chip { flex: none; display: grid; place-items: center; width: 40px; height: 28px; border: 1px solid #e4e4e4; border-radius: 6px; color: #555; }
+.ppaccess-card-logo { flex: none; display: block; width: 40px; line-height: 0; }
+.ppaccess-card-logo svg { display: block; width: 40px; height: auto; border-radius: 4px; }
+.ppaccess-paydlg-method { display: flex; align-items: center; gap: 10px; }
+.ppaccess-account-alert { background: #fdecea; color: #8a1c14; border-radius: var(--ppa-r); padding: 11px 14px; font-size: 14px; margin: 0 0 10px; }
+/* Orders: one card each. */
+.ppaccess-account--sections .ppaccess-orders-card .ppaccess-extras-row { padding: 16px 20px; margin: 0 0 10px; }
+/* Dialogs: Add a subscription, Payment details, profile fields. */
+.ppaccess-modal__dialog--wide { max-width: 520px; width: calc(100% - 32px); text-align: left; border-radius: 12px; }
+.ppaccess-modal__dialog--wide .ppaccess-modal__title { text-align: center; font-size: 22px; font-weight: 600; margin: 0 0 18px; }
+.ppaccess-paydlg [hidden] { display: none !important; }
+.ppaccess-paydlg-current { border: 1px solid #e2e2e2; border-radius: 8px; padding: 14px 16px; margin: 0 0 18px; font-size: 14px; }
+.ppaccess-paydlg-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; color: #8a8a8a; }
+.ppaccess-paydlg-choice,
+.ppaccess-paydlg-save { display: block; width: 100%; margin: 0 0 10px; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; }
+.ppaccess-modal .ppaccess-paydlg-choice { background: #f0efeb !important; color: #141414 !important; border: 0 !important; box-shadow: none !important; }
+.ppaccess-modal .ppaccess-paydlg-choice:hover { background: #e6e4de !important; }
+.ppaccess-modal .ppaccess-paydlg-save { background: #141414 !important; color: #fff !important; border: 0 !important; box-shadow: none !important; margin-top: 16px; }
+.ppaccess-paydlg-note { background: #f6f6f4; border-radius: 8px; padding: 12px 14px; font-size: 14px; margin: 16px 0 0; color: #333; }
+.ppaccess-paydlg-secure,
+.ppaccess-paydlg-back { text-align: center; font-size: 13px; margin: 10px 0 0; }
+.ppaccess-paydlg-secure { color: #4c7a2c; }
+.ppaccess-modal__dialog--wide .ppaccess-extras-add-form .ppaccess-modal__actions { margin-top: 16px; }
+.ppaccess-profile-dialog .ppaccess-form-field { margin: 0 0 14px; }
+.ppaccess-profile-dialog .ppaccess-form-field label { display: block; margin: 0 0 6px; font-size: 14px; }
+.ppaccess-profile-dialog .ppaccess-input { width: 100%; box-sizing: border-box; border-radius: 8px; }
+.ppaccess-profile-dialog .ppaccess-form-result:empty { display: none; }
+.ppaccess-profile-dialog .ppaccess-form-result { margin-top: 12px; font-size: 14px; }
+/* Tabs: one section at a time. */
+.ppaccess-account--sections .ppaccess-account-panel[hidden] { display: none !important; }
+.ppaccess-account--sections [data-ppaccess-account-result]:empty { display: none; }
+.ppaccess-account--sections [data-ppaccess-account-result] { margin: 0 0 16px; }
+.ppaccess-account-row-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+/* Profile photo row. */
+.ppaccess-account--sections .ppaccess-profile-photo { display: flex; margin: 0; padding: 16px 20px; }
+.ppaccess-account--sections .ppaccess-profile-photo-error[hidden] { display: none; }
+.ppaccess-profile-photo-main { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.ppaccess-account--sections .ppaccess-profile-photo-avatar { width: 40px; height: 40px; font-size: 14px; flex: none; }
+.ppaccess-account--sections .ppaccess-profile-photo-upload { cursor: pointer; }
+/* The plan: the 4.5 hero card, kept inside the tabbed layout. */
+.ppaccess-account--sections .ppaccess-sub-card.ppaccess-account-card { background: radial-gradient(130% 150% at 100% 0, #33417a 0%, #1e2747 58%); border: 0; border-radius: 16px; padding: 22px 24px; margin: 0 0 22px; color: #fff; box-shadow: 0 16px 32px -20px rgba(30, 39, 71, .9); }
+.ppaccess-account--sections .ppaccess-sub-card--inactive.ppaccess-account-card { background: radial-gradient(130% 150% at 100% 0, #6b7486 0%, #464f60 58%); box-shadow: 0 16px 32px -22px rgba(71, 80, 96, .75); }
+.ppaccess-account .ppaccess-sub-card .ppaccess-sub-plan { margin: 0; padding: 0; border: 0; font-size: 26px; font-weight: 700; line-height: 1.15; color: #fff; letter-spacing: normal; text-transform: none; }
+.ppaccess-sub-card .ppaccess-sub-note:first-of-type { margin-top: 14px; }
+.ppaccess-sub-card .ppaccess-sub-note + .ppaccess-sub-note { margin-top: 4px; }
+.ppaccess-sub-card-actions { align-items: center; }
+/* Manage looks like the other secondary action: the same outlined ghost. */
+.ppaccess-sub-card .ppaccess-pill { background: rgba(255, 255, 255, .10) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .38) !important; box-shadow: none !important; }
+.ppaccess-sub-card .ppaccess-pill:hover { background: rgba(255, 255, 255, .18) !important; border-color: rgba(255, 255, 255, .6) !important; }
+/* Every action on the plan card the same size and type, link or button, whatever the theme. */
+.ppaccess-account .ppaccess-sub-card-actions > .ppaccess-button,
+.ppaccess-account .ppaccess-sub-card-actions .ppaccess-pill { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; width: auto; margin: 0; padding: 0 18px; border-radius: 8px; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; letter-spacing: normal; text-transform: none; text-align: center; text-decoration: none; white-space: nowrap; }
+/*
+ * Themes style bare elements inside post content: square bullets on list
+ * items, letter-spacing and padding on every <button>, a bottom margin on
+ * every <label>. Keep the tabs, buttons and photo label ours.
+ */
+.ppaccess-account .ppaccess-account-nav ul { margin: 0; padding: 4px; list-style: none !important; }
+.ppaccess-account .ppaccess-account-nav li { margin: 0; padding: 0; list-style: none !important; background: none; }
+.ppaccess-account .ppaccess-account-nav li::before,
+.ppaccess-account .ppaccess-account-nav li::after { content: none !important; display: none !important; }
+.ppaccess-account button,
+.ppaccess-account label.ppaccess-link-button,
+.ppaccess-account .ppaccess-button,
+.ppaccess-modal button { letter-spacing: normal; text-transform: none; }
+.ppaccess-account label.ppaccess-link-button { margin: 0; }
+/* Add-ons: a coloured edge only when one needs attention. */
+.ppaccess-account--sections .ppaccess-subboxes-label { font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--ppa-faint); margin: 0 0 10px 4px; padding: 0; }
+.ppaccess-account--sections .ppaccess-subbox { position: relative; }
+.ppaccess-account--sections .ppaccess-subbox--warn::before,
+.ppaccess-account--sections .ppaccess-subbox--bad::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: #e0a100; }
+.ppaccess-account--sections .ppaccess-subbox--bad::before { background: #d33; }
+.ppaccess-account--sections .ppaccess-subbox-meta strong { color: var(--ppa-ink); font-weight: 600; }
+.ppaccess-account-row.is-declined .ppaccess-account-row-value { color: #b3261e; }
+@media (max-width: 600px) {
+	.ppaccess-account--sections .ppaccess-sub-card.ppaccess-account-card { padding: 18px; }
+	.ppaccess-sub-card-actions .ppaccess-menu, .ppaccess-account .ppaccess-sub-card-actions .ppaccess-pill { flex: 1 1 100%; width: 100%; }
+	.ppaccess-account--sections .ppaccess-subbox { flex-wrap: wrap; padding: 16px; }
+	.ppaccess-account--sections .ppaccess-subbox-main { flex: 1 1 60%; }
+	.ppaccess-account--sections .ppaccess-subbox-actions { flex: 1 1 100%; justify-content: flex-end; }
+	.ppaccess-account-row { padding: 14px 16px; flex-wrap: wrap; }
+	.ppaccess-account-row-more { display: none; }
+	.ppaccess-account-nav { margin-bottom: 18px; }
+}
+
+/* Checkout: the reader already has a plan, and this one replaces it. */
+.ppaccess-switch-notice {
+	background: #f0f9ff;
+	border: 1px solid #bae6fd;
+	border-radius: 8px;
+	padding: 12px 16px;
+	margin: 0 0 16px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.ppaccess-switch-notice p {
+	margin: 4px 0 0;
+}
+
+/* Failed payment: a strip across the top of every page, for the reader
+ * only. It starts as part of the page, above the theme's header, and is
+ * pinned to the top once the reader scrolls past it. */
+.ppaccess-pastdue { position: relative; z-index: 99990; background: #b3261e; color: #fff; font-size: 15px; line-height: 1.45; }
+.ppaccess-pastdue[hidden] { display: none; }
+.ppaccess-pastdue.is-pinned { position: fixed; left: 0; right: 0; top: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); }
+.ppaccess-pastdue-spacer[hidden] { display: none; }
+.ppaccess-pastdue-inner { display: flex; align-items: center; gap: 14px; max-width: 1180px; margin: 0 auto; padding: 12px 20px; box-sizing: border-box; }
+.ppaccess-pastdue-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #b3261e; font-weight: 800; font-size: 15px; line-height: 1; }
+.ppaccess-pastdue-text { flex: 1; min-width: 0; margin: 0; color: #fff; }
+.ppaccess-pastdue-text strong { font-weight: 700; color: #fff; }
+.ppaccess-pastdue-actions { flex: none; display: flex; align-items: center; gap: 16px; }
+.ppaccess-pastdue-button { display: inline-block; padding: 9px 18px; border-radius: 8px; background: #fff; color: #b3261e !important; font-weight: 700; font-size: 15px; line-height: 1.3; text-decoration: none !important; white-space: nowrap; }
+.ppaccess-pastdue-button:hover { background: #fdecea; }
+.ppaccess-pastdue-later { border: 0; background: none; padding: 4px 0; color: #fff; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; opacity: .9; white-space: nowrap; }
+.ppaccess-pastdue-later:hover { opacity: 1; }
+@media (max-width: 600px) {
+	.ppaccess-pastdue-inner { flex-wrap: wrap; gap: 10px 12px; padding: 12px 16px; }
+	.ppaccess-pastdue-text { flex-basis: calc(100% - 40px); font-size: 14px; }
+	.ppaccess-pastdue-actions { flex-basis: 100%; justify-content: space-between; }
+	.ppaccess-pastdue-button { flex: 1; text-align: center; }
+}
+/* The paywall box for a reader whose card was declined. */
+.ppaccess-paywall--past-due .ppaccess-paywall-icon { background: #fdecea; color: #b3261e; }
+
+/* My Account: what just happened, after a card update. */
+.ppaccess-account-notice { margin: 0 0 18px; padding: 14px 16px 14px 44px; position: relative; border-radius: 10px; background: #ecf8f0; color: #14532d; font-size: 15px; line-height: 1.5; }
+.ppaccess-account-notice::before { content: "✓"; position: absolute; left: 14px; top: 13px; width: 20px; height: 20px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.ppaccess-account-notice strong { color: #14532d; }
+
+/* "Includes Puzzles at no extra cost": what a plan gives free, as a selling point. */
+.ppaccess-includes-free { display: inline-flex; align-items: center; gap: 7px; margin: 10px 0 4px; padding: 5px 11px 5px 8px; border-radius: 999px; background: #e7f6ec; color: #14532d; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.ppaccess-includes-free::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; background: #16a34a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2 7 10.6l4.6-5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.ppaccess-level-card .ppaccess-includes-free { border-radius: 10px; text-align: left; font-size: 12.5px; margin-bottom: 14px; }
+.ppaccess-subscribe > .ppaccess-includes-free { margin: 4px 0 22px; }
+.ppaccess-sub-card .ppaccess-includes-free { margin-top: 12px; background: rgba(134, 239, 172, .16); color: #bbf7d0; }
+.ppaccess-shipping-ask a { color: inherit; text-decoration: underline; }
+.ppaccess-account--sections .ppaccess-account-footer { margin: 28px 0 0; border: 1px solid var(--ppa-edge); border-radius: var(--ppa-r); box-shadow: none; padding: 16px 20px; }
+.ppaccess-account--sections .ppaccess-account-footer-link { color: var(--ppa-ink); font-size: 15px; }
+.ppaccess-account--sections .ppaccess-account-footer-link svg { color: var(--ppa-muted); }
+.ppaccess-profile-dialog .ppaccess-extras-address-grid { margin: 4px 0 20px; }
+.ppaccess-account--sections .ppaccess-account-main { display: flow-root; }

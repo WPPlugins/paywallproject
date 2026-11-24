@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Restrictions;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Domain\SubscriberAccess;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -67,9 +68,11 @@ final class CommentGate {
 	/**
 	 * Whether the current visitor may post comments.
 	 *
-	 * Site staff (moderators) always may. Otherwise the visitor must be a
-	 * logged-in active subscriber, and — when specific levels are configured —
-	 * on one of those levels. An empty level list means any active subscriber.
+	 * Site staff (moderators) always may. Otherwise the visitor must be
+	 * logged in and, when specific levels are configured, an active
+	 * subscriber on one of those levels or the holder of an active add-on on
+	 * one, even after their plan lapsed. An empty level list means any active
+	 * subscriber on their plan.
 	 *
 	 * @return bool
 	 */
@@ -80,15 +83,15 @@ final class CommentGate {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		$subscriber = Subscriber::for_user( get_current_user_id() );
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return false;
-		}
-		$allowed = array_values( array_filter( array_map( 'intval', (array) $this->settings->get( 'comment_gate_levels', array() ) ) ) );
+		$user_id    = get_current_user_id();
+		$subscriber = Subscriber::for_user( $user_id );
+		$plan_live  = $subscriber && $subscriber->is_active();
+		$allowed    = array_values( array_filter( array_map( 'intval', (array) $this->settings->get( 'comment_gate_levels', array() ) ) ) );
 		if ( empty( $allowed ) ) {
-			return true;
+			return $plan_live;
 		}
-		$can = in_array( (int) $subscriber->level_id(), $allowed, true );
+		$can = ( $plan_live && in_array( (int) $subscriber->level_id(), $allowed, true ) )
+			|| array() !== array_intersect( SubscriberAccess::addon_level_ids( $user_id ), $allowed );
 
 		return (bool) apply_filters( 'ppaccess_user_can_comment', $can, $subscriber, $allowed );
 	}

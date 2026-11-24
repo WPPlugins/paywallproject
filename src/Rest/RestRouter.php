@@ -17,6 +17,7 @@ use PaywallProjectAccess\Rest\Routes\FreeRegistrationController;
 use PaywallProjectAccess\Rest\Routes\CaptchaCodeController;
 use PaywallProjectAccess\Rest\Routes\GiftSubscriptionsController;
 use PaywallProjectAccess\Rest\Routes\PublicAuthController;
+use PaywallProjectAccess\Rest\Routes\ExtrasController;
 use PaywallProjectAccess\Rest\Routes\CheckoutLeadController;
 use PaywallProjectAccess\Rest\Routes\RestrictionsResolveController;
 use PaywallProjectAccess\Rest\Routes\SubscribeController;
@@ -87,6 +88,7 @@ final class RestRouter {
 	public function register(): void {
 		$controllers = array(
 			PublicAuthController::class,
+			ExtrasController::class,
 			CheckoutLeadController::class,
 			SubscribeController::class,
 			SubscribeIntentController::class,

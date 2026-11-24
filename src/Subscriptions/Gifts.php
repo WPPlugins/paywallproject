@@ -304,10 +304,14 @@ final class Gifts {
 		}
 
 		$payment_intent_id = (string) ( $payment_intent['id'] ?? $row['stripe_payment_intent_id'] ?? '' );
-		$amount            = $this->amount_from_payment_intent( $payment_intent, (float) $row['amount'] );
-		$currency          = strtoupper( (string) ( $payment_intent['currency'] ?? $row['currency'] ?? 'USD' ) );
-		$transaction_id    = (int) ( $row['transaction_id'] ?? 0 );
-		$metadata          = array(
+		$charged           = $this->amount_from_payment_intent( $payment_intent, (float) $row['amount'] );
+		// Products bought with the gift share its payment. The ledger records
+		// the whole charge; the gift keeps its own price.
+		$gift_cents     = $payment_intent['metadata']['ppaccess_gift_cents'] ?? null;
+		$amount         = is_numeric( $gift_cents ) ? max( 0, (float) $gift_cents / 100 ) : $charged;
+		$currency       = strtoupper( (string) ( $payment_intent['currency'] ?? $row['currency'] ?? 'USD' ) );
+		$transaction_id = (int) ( $row['transaction_id'] ?? 0 );
+		$metadata       = array(
 			'source'                   => 'gift_subscription',
 			'gift_id'                  => (int) $row['id'],
 			'gift_token'               => (string) $row['redeem_token'],
@@ -331,7 +335,7 @@ final class Gifts {
 						'level_id'       => (int) $row['level_id'],
 						'gateway'        => 'stripe',
 						'gateway_txn_id' => '' !== $payment_intent_id ? $payment_intent_id : null,
-						'amount'         => $amount,
+						'amount'         => $charged,
 						'currency'       => $currency,
 						'status'         => 'succeeded',
 						'metadata'       => $metadata,
@@ -513,7 +517,7 @@ final class Gifts {
 	 * @param string $token   Redeem token.
 	 * @param int    $user_id WordPress user ID of the recipient.
 	 * @return array<string,mixed> Updated gift row after redemption.
-	 * @throws RuntimeException When the gift is invalid, already redeemed, or email mismatch.
+	 * @throws RuntimeException When the gift is invalid, already redeemed, or email mismatch, or its level became an add-on.
 	 */
 	public function redeem_to_user( string $token, int $user_id ): array {
 		global $wpdb;
@@ -541,6 +545,7 @@ final class Gifts {
 		if ( ! $level ) {
 			throw new RuntimeException( __( 'Subscription level not found.', 'paywallproject' ) );
 		}
+		AddOns::refuse_as_plan( $level );
 
 		$expires = self::expiry_timestamp_for_level( $level );
 		update_user_meta( $user_id, Subscriber::META_LEVEL_ID, $level->id );
@@ -708,7 +713,7 @@ final class Gifts {
 	 * @return bool True if the level is giftable.
 	 */
 	public function is_giftable_level( ?Level $level ): bool {
-		return $level instanceof Level && 'active' === $level->status && (float) $level->price > 0;
+		return $level instanceof Level && 'active' === $level->status && (float) $level->price > 0 && ! $level->addon;
 	}
 
 	/**

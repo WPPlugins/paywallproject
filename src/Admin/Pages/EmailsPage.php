@@ -68,12 +68,16 @@ final class EmailsPage extends BasePage {
 		'checkout_resume'             => array( '{resume_link}', '{link_expires}' ),
 		'abandoned_checkout'          => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
 		'abandoned_checkout_second'   => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
-		'payment_failed'              => array( '{update_card_url}', '{retry_date}' ),
+		'payment_failed'              => array( '{item_name}', '{amount}', '{update_card_url}', '{retry_date}' ),
 		'cancellation'                => array( '{end_date}' ),
 		'admin_new_subscriber'        => array( '{subscriber_url}' ),
 		'admin_payment_succeeded'     => array( '{amount}', '{payment_date}', '{transaction_ref}', '{gateway}', '{subscriber_url}' ),
 		'admin_subscription_canceled' => array( '{subscriber_url}' ),
 		'admin_subscription_expired'  => array( '{subscriber_url}' ),
+		'admin_shipping_changed'      => array( '{old_address}', '{surcharge_note}', '{subscriber_url}' ),
+		'extra_order_admin'           => array( '{reader_name}', '{reader_email}', '{items}', '{ship_to}', '{shipping_url}' ),
+		'extra_shipped'               => array( '{item_name}', '{carrier}', '{tracking_number}', '{tracking_url}', '{account_url}' ),
+		'extra_needs_approval'        => array( '{item_name}', '{price}', '{approve_url}', '{account_url}' ),
 	);
 
 	/**
@@ -87,9 +91,10 @@ final class EmailsPage extends BasePage {
 		return array(
 			__( 'Subscriber emails', 'paywallproject' )   => array( 'new_subscriber', 'renewal_reminder', 'payment_failed', 'cancellation', 'double_opt_in', 'otp_code' ),
 			__( 'Checkout recovery', 'paywallproject' )   => array( 'checkout_resume', 'abandoned_checkout', 'abandoned_checkout_second' ),
-			__( 'Admin notifications', 'paywallproject' ) => array( 'admin_new_subscriber', 'admin_payment_succeeded', 'admin_subscription_canceled', 'admin_subscription_expired', 'admin_gift_subscription' ),
+			__( 'Admin notifications', 'paywallproject' ) => array( 'admin_new_subscriber', 'admin_payment_succeeded', 'admin_subscription_canceled', 'admin_subscription_expired', 'admin_gift_subscription', 'admin_shipping_changed' ),
 			__( 'Gift emails', 'paywallproject' )         => array( 'gift_subscription', 'gift_recipient', 'gift_purchaser' ),
 			__( 'Group accounts', 'paywallproject' )      => array( 'group_invitation', 'group_removal' ),
+			__( 'Products and shipping', 'paywallproject' ) => array( 'extra_order_admin', 'extra_shipped', 'extra_needs_approval' ),
 		);
 	}
 
@@ -485,6 +490,7 @@ final class EmailsPage extends BasePage {
 							<span class="dashicons dashicons-email-alt" style="font-size:16px;width:16px;height:16px;line-height:1"></span>
 							<?php esc_html_e( 'Send test email', 'paywallproject' ); ?>
 						</button>
+						<p data-ppaccess-email-test-result role="status" aria-live="polite" style="margin:10px 0 0 0;font-size:13px"></p>
 					</div>
 				</div>
 
@@ -531,6 +537,8 @@ final class EmailsPage extends BasePage {
 			<input type="hidden" name="template" value="<?php echo esc_attr( $key ); ?>">
 			<input type="hidden" name="level_id" value="<?php echo (int) $level_id; ?>">
 			<input type="hidden" name="to" value="">
+			<input type="hidden" name="subject" value="">
+			<input type="hidden" name="body" value="">
 		</form>
 
 		<?php if ( $has_override ) : ?>
@@ -717,10 +725,32 @@ final class EmailsPage extends BasePage {
 			var testTo   = document.querySelector('[data-ppaccess-email-test-to]');
 			var testForm = document.getElementById('ppaccess-emails-test-form');
 			if (testSend && testTo && testForm) {
+				var testResult = document.querySelector('[data-ppaccess-email-test-result]');
 				testSend.addEventListener('click', function () {
 					if (!testTo.value) { testTo.focus(); return; }
+					// Send what is in the editor (what the preview shows), not the
+					// last save, and stay on the page so unsaved edits are kept.
 					testForm.querySelector('input[name="to"]').value = testTo.value;
-					testForm.submit();
+					testForm.querySelector('input[name="subject"]').value = subjectInput ? subjectInput.value : '';
+					testForm.querySelector('input[name="body"]').value = bodyInput ? bodyInput.value : '';
+					if (!window.fetch || !window.FormData) { testForm.submit(); return; }
+					var data = new FormData(testForm);
+					data.append('json', '1');
+					testSend.disabled = true;
+					if (testResult) { testResult.textContent = ''; }
+					function show(ok, message) {
+						if (!testResult) { return; }
+						testResult.style.color = ok ? '#15803d' : '#b91c1c';
+						testResult.textContent = message;
+					}
+					// getAttribute: the form's own "action" input shadows form.action.
+					fetch(testForm.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' })
+						.then(function (res) { return res.json(); })
+						.then(function (json) {
+							show(!!json.success, json.data && json.data.message ? json.data.message : __PPACCESS_TEST_FAILED__);
+						})
+						.catch(function () { show(false, __PPACCESS_TEST_FAILED__); })
+						.then(function () { testSend.disabled = false; });
 				});
 			}
 		})();
@@ -728,6 +758,7 @@ final class EmailsPage extends BasePage {
 			array(),
 			array(
 				'__PPACCESS_SAMPLE_VARS__'    => $sample_vars,
+				'__PPACCESS_TEST_FAILED__'    => __( 'Failed to send test email.', 'paywallproject' ),
 				'__PPACCESS_REVERT_CONFIRM__' => __( 'Revert this level to the default welcome email? The custom version will be removed.', 'paywallproject' ),
 			)
 		);

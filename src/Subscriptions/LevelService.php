@@ -84,6 +84,19 @@ final class LevelService {
 	 * @return array<string,mixed>
 	 */
 	public function sanitize_form( array $post ): array {
+		// The level form sends one choice per other level (not offered, sell
+		// as add-on, include free), so a level is never both.
+		if ( ! empty( $post['level_links_sent'] ) ) {
+			$post['offer_levels']   = array();
+			$post['include_levels'] = array();
+			foreach ( (array) ( $post['level_links'] ?? array() ) as $id => $link ) {
+				if ( 'offer' === $link ) {
+					$post['offer_levels'][] = absint( $id );
+				} elseif ( 'include' === $link ) {
+					$post['include_levels'][] = absint( $id );
+				}
+			}
+		}
 		$payment_type = isset( $post['payment_type'] ) ? sanitize_key( (string) $post['payment_type'] ) : 'recurring';
 		if ( ! in_array( $payment_type, array( 'recurring', 'one_time', 'free', 'custom_amount' ), true ) ) {
 			$payment_type = 'recurring';
@@ -182,6 +195,12 @@ final class LevelService {
 			'access_rules'           => $this->sanitize_access_rules( (array) ( $post['access_rules'] ?? array() ) ),
 			'hidden_from_subscribe'  => ! empty( $post['hidden_from_subscribe'] ) ? 1 : 0,
 			'disable_direct_signup'  => ! empty( $post['disable_direct_signup'] ) ? 1 : 0,
+			'addon'                  => ! empty( $post['addon'] ) ? 1 : 0,
+			'plan_change_billing'    => PlanChangeBilling::sanitize_level_mode( $post['plan_change_billing'] ?? '' ),
+			'addon_included_in'      => ! empty( $post['addon'] ) ? array_values( array_filter( array_map( 'absint', (array) ( $post['addon_included_in'] ?? array() ) ) ) ) : array(),
+			'offer_levels'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_levels'] ?? array() ) ) ) ) ),
+			'offer_extras'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_extras'] ?? array() ) ) ) ) ),
+			'include_levels'         => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['include_levels'] ?? array() ) ) ) ) ),
 			'free_email_domains'     => EmailDomainPolicy::parse_list( sanitize_textarea_field( (string) ( $post['free_email_domains'] ?? '' ) ) ),
 			'domain_notice'          => sanitize_textarea_field( (string) ( $post['domain_notice'] ?? '' ) ),
 			'subscribe_button_label' => sanitize_text_field( (string) ( $post['subscribe_button_label'] ?? '' ) ),
@@ -229,7 +248,7 @@ final class LevelService {
 	 *                                      payment_type (recurring, one_time, free), interval,
 	 *                                      interval_count, trial_days, hidden_from_subscribe,
 	 *                                      group_accounts, group_seats, article_gifts, article_gifts_quota,
-	 *                                      article_gifts_scope, article_gifts_terms.
+	 *                                      article_gifts_scope, article_gifts_terms, addon.
 	 * @return array<string,mixed>
 	 * @throws OperationException When the change contradicts itself or the level.
 	 */
@@ -255,10 +274,27 @@ final class LevelService {
 				$data[ $key ] = max( 0, (int) $changes[ $key ] );
 			}
 		}
-		foreach ( array( 'hidden_from_subscribe', 'group_accounts', 'article_gifts' ) as $key ) {
+		foreach ( array( 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'addon' ) as $key ) {
 			if ( array_key_exists( $key, $changes ) ) {
 				$data[ $key ] = $changes[ $key ];
 			}
+		}
+		if ( array_key_exists( 'post_types', $changes ) ) {
+			$data['post_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) $changes['post_types'] ) ) );
+		}
+		if ( array_key_exists( 'access_rules', $changes ) ) {
+			$data['access_rules'] = $this->sanitize_access_rules( (array) $changes['access_rules'] );
+		}
+		if ( array_key_exists( 'addon_included_in', $changes ) ) {
+			$data['addon_included_in'] = array_values( array_filter( array_map( 'absint', (array) $changes['addon_included_in'] ) ) );
+		}
+		foreach ( array( 'offer_levels', 'offer_extras', 'include_levels' ) as $key ) {
+			if ( array_key_exists( $key, $changes ) ) {
+				$data[ $key ] = array_values( array_unique( array_filter( array_map( 'absint', (array) $changes[ $key ] ) ) ) );
+			}
+		}
+		if ( array_key_exists( 'plan_change_billing', $changes ) ) {
+			$data['plan_change_billing'] = PlanChangeBilling::sanitize_level_mode( $changes['plan_change_billing'] );
 		}
 		if ( array_key_exists( 'article_gifts_scope', $changes ) ) {
 			$data['article_gifts_scope'] = ArticleGiftScope::sanitize_scope( $changes['article_gifts_scope'] );
@@ -304,7 +340,7 @@ final class LevelService {
 			$data['trial_period_count'] = 0;
 		}
 
-		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'meter_opt_out', 'free_signup_password', 'free_signup_otp', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled' ) as $key ) {
+		foreach ( array( 'recurring', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'meter_opt_out', 'free_signup_password', 'free_signup_otp', 'custom_amount_enabled', 'disable_direct_signup', 'surcharge_enabled', 'tos_enabled', 'addon' ) as $key ) {
 			$data[ $key ] = ! empty( $data[ $key ] ) ? 1 : 0;
 		}
 		return $data;
@@ -387,9 +423,44 @@ final class LevelService {
 		}
 		$data = $this->with_gift_scope( $data );
 		$data = $this->with_postal_codes( $data );
+		$this->assert_addon_rules( $existing, $data );
 
 		$key = $this->begin( $actor, $existing ? (string) $existing->id : 'new', $data );
 		return $existing ? $this->update( $existing, $data, $key ) : $this->create( $data, $key );
+	}
+
+	/**
+	 * The rules an add-on level follows, and the lock on the flag itself.
+	 *
+	 * @param Level|null          $existing Stored level, or null to create.
+	 * @param array<string,mixed> $data     Level data.
+	 * @return void
+	 * @throws OperationException When a rule is broken.
+	 */
+	private function assert_addon_rules( ?Level $existing, array $data ): void {
+		$addon = ! empty( $data['addon'] );
+		if ( $existing && array_key_exists( 'addon', $data ) && $addon !== $existing->addon && ( $this->levels->count_level_holders( $existing->id ) > 0 || AddOns::count_for_level( $existing->id ) > 0 ) ) {
+			throw new OperationException( 'ppaccess_addon_flag_locked', __( 'Readers already hold this level, so it cannot switch between a plan and an add-on. Create a new level instead.', 'paywallproject' ), 409 );
+		}
+		if ( ! $addon ) {
+			return;
+		}
+		if ( (float) ( $data['price'] ?? 0 ) <= 0 ) {
+			throw new OperationException( 'ppaccess_addon_needs_price', __( 'An add-on level must have a price above 0.', 'paywallproject' ), 400 );
+		}
+		$refused = array(
+			'group_accounts'        => __( 'An add-on level cannot offer group accounts.', 'paywallproject' ),
+			'custom_amount_enabled' => __( 'An add-on level cannot let the buyer choose the amount.', 'paywallproject' ),
+			'surcharge_enabled'     => __( 'An add-on level cannot add a shipping surcharge.', 'paywallproject' ),
+		);
+		foreach ( $refused as $field => $message ) {
+			if ( ! empty( $data[ $field ] ) ) {
+				throw new OperationException( 'ppaccess_addon_' . $field, $message, 400 );
+			}
+		}
+		if ( 'paid_delay' === (string) ( $data['trial_type'] ?? 'none' ) ) {
+			throw new OperationException( 'ppaccess_addon_trial_type', __( 'An add-on level cannot have a paid-delay trial.', 'paywallproject' ), 400 );
+		}
 	}
 
 	/**

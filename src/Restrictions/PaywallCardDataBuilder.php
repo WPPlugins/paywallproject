@@ -64,7 +64,7 @@ final class PaywallCardDataBuilder {
 			$free_registration = false;
 		}
 
-		$copy            = $this->copy_for_variant( $is_upgrade, $logged_in, $free_registration, $post );
+		$copy            = $this->copy_for_variant( $is_upgrade, $logged_in, $free_registration, $post, $reason );
 		$default_cta_url = $this->subscribe_url();
 		$layout          = $free_registration ? 'inline' : (string) $this->settings->get( 'paywall_layout', 'inline' );
 
@@ -92,10 +92,46 @@ final class PaywallCardDataBuilder {
 			),
 		);
 
+		// A subscriber whose card was declined is not asked to subscribe
+		// again: the box says it is their payment and opens the card form.
+		// The editor's preview asks for it by name, with a sample date.
+		$preview = 'past-due' === ( $context['variant'] ?? '' );
+		$failed  = null;
+		if ( ! $preview && $logged_in && ! array_key_exists( 'variant', $context ) ) {
+			$failed = \PaywallProjectAccess\Frontend\PastDueNotice::failed_plan( get_current_user_id() );
+		}
+		$fix = $failed ? \PaywallProjectAccess\Frontend\PastDueNotice::fix_card_url( $this->settings ) : '';
+		if ( $preview || ( $failed && '' !== $fix ) ) {
+			$copy = $this->past_due_copy( $preview ? time() - 3 * DAY_IN_SECONDS : $failed->expires_at() );
+			$data = array_merge(
+				$data,
+				array(
+					'variant'         => 'past-due',
+					'heading'         => $copy['heading'],
+					'subhead'         => $copy['subhead'],
+					'cta_label'       => $copy['cta_label'],
+					'cta_url'         => $preview ? '#' : $fix,
+					'show_login_link' => false,
+					'plans'           => array(),
+				)
+			);
+			return (array) apply_filters( 'ppaccess_paywall_card_data', $data, $post, $decision );
+		}
+
 		// A level that lets readers continue without upgrading once their free
 		// articles are used up. Set by RestrictionEngine, which knows the reader.
 		if ( ! empty( $context['meter_opt_out'] ) && is_array( $context['meter_opt_out'] ) ) {
 			$data['meter_opt_out'] = $context['meter_opt_out'];
+		}
+
+		// A subscriber whose plan doesn't include the post may be able to add
+		// the level that does, keeping their plan. Shown beside the Upgrade
+		// button; the Upgrade copy itself is unchanged.
+		if ( $is_upgrade && $logged_in && 'level_no_access' === $reason ) {
+			$offer = $this->addon_offer( $allowed_level_ids, $post, $context );
+			if ( null !== $offer ) {
+				$data['addon_offer'] = $offer;
+			}
 		}
 
 		if ( array_key_exists( 'include_register_form', $context ) ) {
@@ -103,6 +139,59 @@ final class PaywallCardDataBuilder {
 		}
 
 		return (array) apply_filters( 'ppaccess_paywall_card_data', $data, $post, $decision );
+	}
+
+	/**
+	 * The first level among those that open the post that the current
+	 * reader can add to their plan now (one their plan offers at checkout,
+	 * or an older add-on-only level), shaped for the card. Null when there is none, so
+	 * sites without add-on levels never pay more than one option read.
+	 *
+	 * @param array<int,mixed>    $allowed_level_ids Levels that open the post.
+	 * @param WP_Post             $post              Post.
+	 * @param array<string,mixed> $context           Context.
+	 * @return array{name:string,price:float,currency:string,recurring:bool,interval_label:string,url:string}|null
+	 */
+	private function addon_offer( array $allowed_level_ids, WP_Post $post, array $context ): ?array {
+		$addon_ids = \PaywallProjectAccess\Subscriptions\LevelRepository::addon_level_ids();
+		$user_id   = (int) get_current_user_id();
+		if ( array() === $addon_ids || $user_id <= 0 ) {
+			return null;
+		}
+		foreach ( array_map( 'absint', $allowed_level_ids ) as $id ) {
+			if ( ! in_array( $id, $addon_ids, true ) ) {
+				continue;
+			}
+			$level = $this->levels->find( $id );
+			// purchase_refusal() also checks that the reader's plan offers it.
+			if ( ! $level || null !== \PaywallProjectAccess\Subscriptions\AddOns::purchase_refusal( $user_id, $level ) ) {
+				continue;
+			}
+			return array(
+				'name'           => (string) $level->name,
+				'price'          => (float) $level->price,
+				'currency'       => (string) $level->currency,
+				'recurring'      => (bool) $level->recurring,
+				'interval_label' => \PaywallProjectAccess\Support\IntervalLabels::unit( (string) $level->interval ),
+				'url'            => $level->addon
+					? $this->with_source_post( add_query_arg( 'ppaccess_level', (string) $level->slug, $this->subscribe_url() ), $post, $context )
+					: $this->add_on_url( $level->id ),
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * Where a reader adds a level their plan offers: My Account, with that
+	 * level ticked, charged to the card on their plan.
+	 *
+	 * @param int $level_id Level.
+	 * @return string
+	 */
+	private function add_on_url( int $level_id ): string {
+		$page = (int) $this->settings->get( 'page_for_account', 0 );
+		$url  = $page > 0 ? (string) get_permalink( $page ) : '';
+		return add_query_arg( 'ppaccess_add', $level_id, '' !== $url ? $url : home_url( '/' ) ) . '#ppaccess-add-ons';
 	}
 
 	/**
@@ -170,19 +259,51 @@ final class PaywallCardDataBuilder {
 	}
 
 	/**
+	 * The failed-payment box's words: the publisher's, else the defaults.
+	 * "{date}" in a custom subhead becomes the date the renewal was due.
+	 *
+	 * @param int $failed_on When the renewal was due, 0 when unknown.
+	 * @return array{heading:string,subhead:string,cta_label:string}
+	 */
+	public function past_due_copy( int $failed_on ): array {
+		$date    = $failed_on > 0 ? wp_date( (string) get_option( 'date_format' ), $failed_on ) : '';
+		$heading = (string) $this->settings->get( 'paywall_past_due_heading', '' );
+		$subhead = (string) $this->settings->get( 'paywall_past_due_subhead', '' );
+		$cta     = (string) $this->settings->get( 'paywall_past_due_cta_label', '' );
+		if ( '' === $subhead ) {
+			$subhead = '' !== $date
+				/* translators: %s: date the renewal was due. */
+				? sprintf( __( 'Your renewal on %s was declined, so reading is paused. Update your card and you’ll be back in right away.', 'paywallproject' ), $date )
+				: __( 'Your last payment was declined, so reading is paused. Update your card and you’ll be back in right away.', 'paywallproject' );
+		} else {
+			$subhead = str_replace( '{date}', $date, $subhead );
+		}
+		return array(
+			'heading'   => '' !== $heading ? $heading : __( 'Your payment didn’t go through', 'paywallproject' ),
+			'subhead'   => $subhead,
+			'cta_label' => '' !== $cta ? $cta : __( 'Update card', 'paywallproject' ),
+		);
+	}
+
+	/**
 	 * Get copy for variant.
 	 *
 	 * @param bool         $is_upgrade        Is upgrade.
 	 * @param bool         $logged_in         Is logged in.
 	 * @param bool         $free_registration Is free registration.
 	 * @param WP_Post|null $post              Post being gated (for category overrides).
+	 * @param string       $reason            Why the post is gated (picks the Upgrade default heading).
 	 * @return array{heading:string,subhead:string,cta_label:string,cta_url:string,show_login_link:bool} Copy data.
 	 */
-	private function copy_for_variant( bool $is_upgrade, bool $logged_in, bool $free_registration, ?WP_Post $post = null ): array {
+	private function copy_for_variant( bool $is_upgrade, bool $logged_in, bool $free_registration, ?WP_Post $post = null, string $reason = '' ): array {
 		$legacy_upgrade = (string) $this->settings->get( 'paywall_message_upgrade', '' );
 
 		if ( $is_upgrade ) {
-			$default_heading = __( "You've reached your plan's article limit", 'paywallproject' );
+			// The Upgrade box covers two reasons. Only a metered plan that ran out
+			// has reached a limit; a plan that never included the post has not.
+			$default_heading = 'level_no_access' === $reason
+				? __( "Your plan doesn't include this story", 'paywallproject' )
+				: __( "You've reached your plan's article limit", 'paywallproject' );
 			$default_subhead = __( 'Upgrade to a higher plan to keep reading.', 'paywallproject' );
 			$default_cta     = __( 'View upgrade options', 'paywallproject' );
 			$heading         = (string) $this->settings->get( 'paywall_upgrade_heading', '' );

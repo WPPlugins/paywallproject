@@ -57,10 +57,16 @@ final class FormHandlerDispatcher {
 		AdminResendGroupInviteHandler::class,
 		CreateSubscriberSubscriptionHandler::class,
 		AdjustArticleGiftsHandler::class,
+		RssFeedAccessHandler::class,
 		StripeConnectHandler::class,
 		NewsletterGlueBackfillHandler::class,
 		StripeDisconnectHandler::class,
 		SubscriptionActionHandler::class,
+		AddOnActionHandler::class,
+		SaveExtraHandler::class,
+		MarkShippedHandler::class,
+		MailingListHandler::class,
+		ExportOrdersHandler::class,
 		RefundTransactionHandler::class,
 	);
 

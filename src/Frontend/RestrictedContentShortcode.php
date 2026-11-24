@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Domain\SubscriberAccess;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Settings;
 
@@ -58,11 +59,15 @@ final class RestrictedContentShortcode {
 	 */
 	public static function visible_to( int $user_id, string $level_slug, LevelRepository $levels ): bool {
 		$subscriber = $user_id > 0 ? Subscriber::for_user( $user_id ) : null;
-		if ( ! $subscriber || ! $subscriber->is_active() ) {
-			return false;
+		$active     = $subscriber && $subscriber->is_active();
+		$level      = '' !== $level_slug ? $levels->find_by_slug( $level_slug ) : null;
+		if ( ! $level ) {
+			return $active;
 		}
-		$level = '' !== $level_slug ? $levels->find_by_slug( $level_slug ) : null;
-		return ! $level || $subscriber->level_id() === $level->id;
+		if ( $active && $subscriber->level_id() === $level->id ) {
+			return true;
+		}
+		return in_array( $level->id, SubscriberAccess::addon_level_ids( $user_id ), true );
 	}
 
 	/**

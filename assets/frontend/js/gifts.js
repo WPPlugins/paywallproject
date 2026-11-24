@@ -171,6 +171,16 @@
       return selectedBaseAmountCents();
     }
 
+    // Products ticked under "Add to the gift" are paid with the gift.
+    function productsAmountCents() {
+      let cents = 0;
+      form.querySelectorAll('[data-ppaccess-extras] [data-ppaccess-extra]').forEach((row) => {
+        const box = row.querySelector('input[type="checkbox"]');
+        if (box && box.checked) cents += parseInt(row.getAttribute('data-amount') || '0', 10) || 0;
+      });
+      return cents;
+    }
+
     function resetGiftState(preserveCouponTotal) {
       giftId = 0;
       paymentIntentId = '';
@@ -354,8 +364,15 @@
           if (!couponValid) return;
         }
 
-        const amountCents = selectedAmountCents();
+        const amountCents = selectedAmountCents() + productsAmountCents();
         const data = formData(form);
+        if (window.ppaccessExtrasPicks) {
+          data.extras = window.ppaccessExtrasPicks(form);
+          data.extras_ship_to = window.ppaccessExtrasShipTo(form);
+        }
+        Object.keys(data).forEach((key) => {
+          if (key.indexOf('ppaccess_extra') === 0 || key.indexOf('ppaccess_ship_') === 0) delete data[key];
+        });
 
         if (amountCents > 0 && !cardComplete) {
           throw new Error(__('Please enter your card details.', 'paywallproject'));

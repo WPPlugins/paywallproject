@@ -17,6 +17,7 @@ use PaywallProjectAccess\Container;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\LevelService;
+use PaywallProjectAccess\Subscriptions\PlanChangeBilling;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\OperationException;
@@ -30,7 +31,7 @@ use WP_Error;
  */
 final class LevelAbilities {
 
-	private const SUMMARY_FIELDS = array( 'id', 'slug', 'name', 'price', 'currency', 'interval', 'interval_count', 'recurring', 'trial_days', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'position', 'status' );
+	private const SUMMARY_FIELDS = array( 'id', 'slug', 'name', 'price', 'currency', 'interval', 'interval_count', 'recurring', 'trial_days', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'offer_levels', 'offer_extras', 'include_levels', 'position', 'status' );
 
 	/**
 	 * Definitions this class contributes.
@@ -77,7 +78,8 @@ final class LevelAbilities {
 				execute: static fn( array $input ): array => InsightAbilities::page_of(
 					array_map(
 						static fn( Level $l ): array => array_intersect_key( $l->to_array(), array_flip( self::SUMMARY_FIELDS ) ),
-						$container->get( LevelRepository::class )->all()
+						// As on the Levels screen: the level behind an extra that opens content is managed in Extras.
+						array_values( array_filter( $container->get( LevelRepository::class )->all(), static fn( Level $l ): bool => ! $l->addon ) )
 					),
 					$input
 				),
@@ -171,6 +173,35 @@ final class LevelAbilities {
 							'maximum' => LevelService::COUNT_MAX,
 						),
 						'hidden_from_subscribe' => array( 'type' => 'boolean' ),
+						'plan_change_billing'   => array(
+							'type'        => 'string',
+							'enum'        => array( PlanChangeBilling::INHERIT, PlanChangeBilling::PRORATE, PlanChangeBilling::FULL_PRICE ),
+							'description' => __( 'How a reader moving off this recurring level to another plan is billed: an empty string follows Settings, prorate charges the difference now, full_price charges the new plan in full with no credit.', 'paywallproject' ),
+						),
+						'offer_levels'          => array(
+							'type'        => 'array',
+							'items'       => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'description' => __( 'Add-ons at checkout: ids of other levels a reader buying this one may add, each its own subscription at that level\'s own price. Replaces the whole list; an empty list offers none.', 'paywallproject' ),
+						),
+						'offer_extras'          => array(
+							'type'        => 'array',
+							'items'       => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'description' => __( 'Add-ons at checkout: ids of products (list-products) a reader buying this one may add. Replaces the whole list; an empty list offers none.', 'paywallproject' ),
+						),
+						'include_levels'        => array(
+							'type'        => 'array',
+							'items'       => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'description' => __( 'Already includes: ids of other levels this one includes. Its readers get what those levels open, are never offered them as add-ons, and stop paying for them as add-ons when they move to this level. Replaces the whole list.', 'paywallproject' ),
+						),
 						'group_accounts'        => array( 'type' => 'boolean' ),
 						'group_seats'           => array(
 							'type'    => 'integer',

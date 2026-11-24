@@ -118,6 +118,10 @@ final class PaywallPage extends BasePage {
 		$up_heading = (string) $settings->get( 'paywall_upgrade_heading', '' );
 		$up_subhead = (string) $settings->get( 'paywall_upgrade_subhead', '' );
 		$up_cta     = (string) $settings->get( 'paywall_upgrade_cta_label', '' );
+		// Failed payment box (subscribers whose card was declined).
+		$pd_heading = (string) $settings->get( 'paywall_past_due_heading', '' );
+		$pd_subhead = (string) $settings->get( 'paywall_past_due_subhead', '' );
+		$pd_cta     = (string) $settings->get( 'paywall_past_due_cta_label', '' );
 		$up_url     = (string) $settings->get( 'paywall_upgrade_cta_url', '' );
 
 		// Comment boxes (shown in place of the comment form when commenting is
@@ -146,6 +150,9 @@ final class PaywallPage extends BasePage {
 		$preview_up_heading   = '' !== $up_heading ? $up_heading : __( "You've reached your plan's article limit", 'paywallproject' );
 		$preview_up_subhead   = '' !== $up_subhead ? $up_subhead : __( 'Upgrade to a higher plan to keep reading.', 'paywallproject' );
 		$preview_up_cta       = '' !== $up_cta ? $up_cta : __( 'View upgrade options', 'paywallproject' );
+		$preview_pd_heading   = __( 'Your payment didn’t go through', 'paywallproject' );
+		$preview_pd_subhead   = __( 'Your renewal on {date} was declined, so reading is paused. Update your card and you’ll be back in right away.', 'paywallproject' );
+		$preview_pd_cta       = __( 'Update card', 'paywallproject' );
 
 		$all_levels = $levels->all();
 
@@ -227,6 +234,18 @@ final class PaywallPage extends BasePage {
 					<?php $this->close_section(); ?>
 
 					<?php $this->open_section( 3, __( 'Layout', 'paywallproject' ) ); ?>
+						<?php $reader_wording = (string) $settings->get( 'reader_wording', 'auto' ); ?>
+						<div class="ppaccess-form-row">
+							<label for="reader_wording"><?php esc_html_e( 'Reader wording', 'paywallproject' ); ?></label>
+							<div>
+								<select id="reader_wording" name="reader_wording">
+									<option value="auto" <?php selected( $reader_wording, 'auto' ); ?>><?php esc_html_e( 'Automatic', 'paywallproject' ); ?></option>
+									<option value="subscription" <?php selected( $reader_wording, 'subscription' ); ?>><?php esc_html_e( 'Subscription words', 'paywallproject' ); ?></option>
+									<option value="donation" <?php selected( $reader_wording, 'donation' ); ?>><?php esc_html_e( 'Donation words', 'paywallproject' ); ?></option>
+								</select>
+								<p class="description"><?php esc_html_e( 'The default words readers see on articles, at checkout and on their account page. Donation words ask readers to give and to support you, and never to subscribe. Text you wrote yourself is not changed.', 'paywallproject' ); ?></p>
+							</div>
+						</div>
 						<div class="ppaccess-form-row">
 							<label><?php esc_html_e( 'Display style', 'paywallproject' ); ?></label>
 							<div>
@@ -387,7 +406,7 @@ final class PaywallPage extends BasePage {
 						?>
 				<?php $this->close_section(); ?>
 
-				<?php $this->open_section( 7, __( 'Upgrade box (capped subscribers)', 'paywallproject' ), __( "Shown when a logged-in subscriber has exhausted their plan's article quota. Leave any field blank to use the default copy.", 'paywallproject' ) ); ?>
+				<?php $this->open_section( 7, __( 'Upgrade box (signed-in subscribers)', 'paywallproject' ), __( "Shown when a logged-in subscriber's plan doesn't include the post, or they have used up their plan's article limit. Leave any field blank to use the default copy. The default heading matches the reason: \"Your plan doesn't include this story\" or \"You've reached your plan's article limit\".", 'paywallproject' ) ); ?>
 						<div class="ppaccess-form-row">
 							<label for="paywall_upgrade_heading"><?php esc_html_e( 'Heading', 'paywallproject' ); ?></label>
 							<div><input type="text" id="paywall_upgrade_heading" name="paywall_upgrade_heading" class="large-text" value="<?php echo esc_attr( $up_heading ); ?>" placeholder="<?php echo esc_attr( $preview_up_heading ); ?>"></div>
@@ -406,6 +425,24 @@ final class PaywallPage extends BasePage {
 								<input type="url" id="paywall_upgrade_cta_url" name="paywall_upgrade_cta_url" class="large-text" value="<?php echo esc_attr( $up_url ); ?>" placeholder="<?php esc_attr_e( 'Defaults to your subscribe page', 'paywallproject' ); ?>">
 								<p class="description"><?php esc_html_e( 'Override the upgrade button destination. Leave blank to use the configured subscribe page.', 'paywallproject' ); ?></p>
 							</div>
+						</div>
+					<?php $this->close_section(); ?>
+
+					<?php $this->open_section( 7, __( 'Failed payment box', 'paywallproject' ), __( 'Shown instead of the subscribe box to a subscriber whose card was declined. Its button opens the card form in My Account. Leave any field blank to use the default copy.', 'paywallproject' ) ); ?>
+						<div class="ppaccess-form-row">
+							<label for="paywall_past_due_heading"><?php esc_html_e( 'Heading', 'paywallproject' ); ?></label>
+							<div><input type="text" id="paywall_past_due_heading" name="paywall_past_due_heading" class="large-text" value="<?php echo esc_attr( $pd_heading ); ?>" placeholder="<?php echo esc_attr( $preview_pd_heading ); ?>"></div>
+						</div>
+						<div class="ppaccess-form-row">
+							<label for="paywall_past_due_subhead"><?php esc_html_e( 'Subhead', 'paywallproject' ); ?></label>
+							<div>
+								<textarea id="paywall_past_due_subhead" name="paywall_past_due_subhead" class="large-text" rows="3" placeholder="<?php echo esc_attr( $preview_pd_subhead ); ?>"><?php echo esc_textarea( $pd_subhead ); ?></textarea>
+								<p class="description"><?php esc_html_e( '{date} becomes the date the payment was due.', 'paywallproject' ); ?></p>
+							</div>
+						</div>
+						<div class="ppaccess-form-row">
+							<label for="paywall_past_due_cta_label"><?php esc_html_e( 'Button label', 'paywallproject' ); ?></label>
+							<div><input type="text" id="paywall_past_due_cta_label" name="paywall_past_due_cta_label" class="regular-text" value="<?php echo esc_attr( $pd_cta ); ?>" placeholder="<?php echo esc_attr( $preview_pd_cta ); ?>"></div>
 						</div>
 					<?php $this->close_section(); ?>
 
@@ -493,14 +530,15 @@ final class PaywallPage extends BasePage {
 								</p>
 							</div>
 						</div>
-						<div class="ppaccess-preview-tabs" role="tablist" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f6f7f7;padding:3px;border-radius:6px;margin-bottom:12px">
+						<div class="ppaccess-preview-tabs" role="tablist" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#f6f7f7;padding:3px;border-radius:6px;margin-bottom:12px">
 								<button type="button" role="tab" data-ppaccess-preview-tab="subscribe" class="is-active" style="border:0;background:#fff;padding:6px 8px;border-radius:4px;font-size:12px;font-weight:500;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)"><?php esc_html_e( 'Anonymous', 'paywallproject' ); ?></button>
 							<button type="button" role="tab" data-ppaccess-preview-tab="upgrade" style="border:0;background:transparent;padding:6px 8px;border-radius:4px;font-size:12px;font-weight:500;cursor:pointer;color:#50575e"><?php esc_html_e( 'Upgrade', 'paywallproject' ); ?></button>
+							<button type="button" role="tab" data-ppaccess-preview-tab="past-due" style="border:0;background:transparent;padding:6px 8px;border-radius:4px;font-size:12px;font-weight:500;cursor:pointer;color:#50575e"><?php esc_html_e( 'Payment failed', 'paywallproject' ); ?></button>
 						</div>
 						<?php
 						// Render all 4 combinations (variant × layout) up front so the user
 						// can switch tab or layout without saving. JS toggles visibility.
-						foreach ( array( 'subscribe', 'upgrade' ) as $idx => $variant ) :
+						foreach ( array( 'subscribe', 'upgrade', 'past-due' ) as $idx => $variant ) :
 							foreach ( array( 'inline', 'modal' ) as $layout_view ) :
 								$is_active_variant = ( 0 === $idx );
 								$is_active_layout  = ( $layout_view === $layout );
@@ -578,6 +616,11 @@ final class PaywallPage extends BasePage {
 						heading: __PPACCESS_YOU_VE_REACHED_YOUR__,
 						subhead: __PPACCESS_UPGRADE_TO_A_HIGHER__,
 						cta:     __PPACCESS_VIEW_UPGRADE_OPTIONS__
+				},
+					'past-due': {
+						heading: __PPACCESS_PAST_DUE_HEADING__,
+						subhead: __PPACCESS_PAST_DUE_SUBHEAD__,
+						cta:     __PPACCESS_PAST_DUE_CTA__
 				}
 			};
 			var PRESETS = __PPACCESS_PRESETS__;
@@ -670,13 +713,14 @@ final class PaywallPage extends BasePage {
 				// Heading / subhead / CTA — fall back to defaults when blank.
 				// Category overrides (when a preview category is selected) win over globals.
 				var isRegister = 'subscribe' === variant && checked('paywall_free_registration_enabled');
-				var prefix = 'upgrade' === variant ? 'paywall_upgrade_' : (isRegister ? 'paywall_free_' : 'paywall_subscribe_');
-				var defaultsKey = isRegister ? 'register' : ('upgrade' === variant ? 'upgrade' : 'subscribe');
+				var prefix = 'upgrade' === variant ? 'paywall_upgrade_' : ('past-due' === variant ? 'paywall_past_due_' : (isRegister ? 'paywall_free_' : 'paywall_subscribe_'));
+				var defaultsKey = isRegister ? 'register' : ('upgrade' === variant || 'past-due' === variant ? variant : 'subscribe');
 				var heading = val(prefix + 'heading') || DEFAULTS[defaultsKey].heading;
 				var subhead = val(prefix + 'subhead') || DEFAULTS[defaultsKey].subhead;
+				if ('past-due' === variant) { subhead = subhead.split('{date}').join(__PPACCESS_SAMPLE_DATE__); }
 				var cta     = val(prefix + 'cta_label') || DEFAULTS[defaultsKey].cta;
 
-				if ('upgrade' !== variant) {
+				if ('subscribe' === variant) {
 					var catOverride = findCategoryOverrideFields(isRegister ? 'free' : 'subscribe');
 					if (catOverride) {
 						if (catOverride.heading) { heading = catOverride.heading; }
@@ -684,7 +728,7 @@ final class PaywallPage extends BasePage {
 					}
 				}
 
-				['subscribe', 'upgrade', 'register'].forEach(function (v) {
+				['subscribe', 'upgrade', 'register', 'past-due'].forEach(function (v) {
 					aside.classList.remove('ppaccess-paywall--' + v);
 				});
 				aside.classList.toggle('ppaccess-paywall--slideup', isRegister);
@@ -714,6 +758,7 @@ final class PaywallPage extends BasePage {
 			function updatePreviews() {
 				updatePreviewVariant('subscribe');
 				updatePreviewVariant('upgrade');
+				updatePreviewVariant('past-due');
 				syncPreviewPanes();
 			}
 
@@ -724,7 +769,8 @@ final class PaywallPage extends BasePage {
 					'paywall_free_registration_enabled',
 					'paywall_free_heading', 'paywall_free_subhead', 'paywall_free_cta_label', 'paywall_free_show_login',
 					'paywall_subscribe_heading', 'paywall_subscribe_subhead', 'paywall_subscribe_cta_label', 'paywall_subscribe_show_login',
-					'paywall_upgrade_heading', 'paywall_upgrade_subhead', 'paywall_upgrade_cta_label'
+					'paywall_upgrade_heading', 'paywall_upgrade_subhead', 'paywall_upgrade_cta_label',
+					'paywall_past_due_heading', 'paywall_past_due_subhead', 'paywall_past_due_cta_label'
 				];
 			fields.forEach(function (name) {
 				document.querySelectorAll('[name="' + name + '"]').forEach(function (el) {
@@ -919,6 +965,10 @@ final class PaywallPage extends BasePage {
 				'__PPACCESS_YOU_VE_REACHED_YOUR__'       => __( "You've reached your plan's article limit", 'paywallproject' ),
 				'__PPACCESS_UPGRADE_TO_A_HIGHER__'       => __( 'Upgrade to a higher plan to keep reading.', 'paywallproject' ),
 				'__PPACCESS_VIEW_UPGRADE_OPTIONS__'      => __( 'View upgrade options', 'paywallproject' ),
+				'__PPACCESS_PAST_DUE_HEADING__'          => __( 'Your payment didn’t go through', 'paywallproject' ),
+				'__PPACCESS_PAST_DUE_SUBHEAD__'          => __( 'Your renewal on {date} was declined, so reading is paused. Update your card and you’ll be back in right away.', 'paywallproject' ),
+				'__PPACCESS_PAST_DUE_CTA__'              => __( 'Update card', 'paywallproject' ),
+				'__PPACCESS_SAMPLE_DATE__'               => wp_date( (string) get_option( 'date_format' ), time() - 3 * DAY_IN_SECONDS ),
 				'__PPACCESS_PRESETS__'                   => array_keys( self::PRESETS ),
 			)
 		);
@@ -1116,7 +1166,7 @@ final class PaywallPage extends BasePage {
 	 * Pass $layout_override to force inline/modal regardless of saved setting,
 	 * so the page can render both layouts up front and toggle client-side.
 	 *
-	 * @param string      $variant         'subscribe' or 'upgrade'.
+	 * @param string      $variant         'subscribe', 'upgrade' or 'past-due'.
 	 * @param Settings    $settings        Site settings instance.
 	 * @param string      $preset          Paywall preset slug.
 	 * @param string      $fade_color      Fade overlay color hex value.
@@ -1125,6 +1175,7 @@ final class PaywallPage extends BasePage {
 	 */
 	private function render_preview( string $variant, Settings $settings, string $preset, string $fade_color, ?string $layout_override = null ): string {
 		$reason = 'upgrade' === $variant ? 'level_cap_exceeded' : 'restriction_match';
+		// 'past-due' is passed through as the variant: the builder shows the failed-payment box.
 
 		// Use the most recently published post as a stand-in so things like
 		// permalinks and titles in the data array make sense. Fall back to a
@@ -1165,8 +1216,8 @@ final class PaywallPage extends BasePage {
 				'variant'               => $variant,
 				'preset'                => $preset,
 				'layout'                => $layout,
-				'logged_in'             => 'upgrade' === $variant,
-				'include_register_form' => 'upgrade' !== $variant,
+				'logged_in'             => 'subscribe' !== $variant,
+				'include_register_form' => 'subscribe' === $variant,
 				'include_source_post'   => false,
 			)
 		);

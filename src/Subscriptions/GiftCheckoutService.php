@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Subscriptions;
 
+use PaywallProjectAccess\Extras\ExtraService;
 // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception messages are escaped at REST/admin output boundaries.
 
 use PaywallProjectAccess\Domain\Level;
@@ -39,6 +40,7 @@ final class GiftCheckoutService {
 	 * @param CurrencyFormatter   $formatter     Currency formatter.
 	 * @param AnalyticsEvents     $analytics     Analytics events service.
 	 * @param Settings            $settings      Plugin settings.
+	 * @param ExtraService|null   $extras        Products a gift can carry.
 	 */
 	public function __construct(
 		private readonly Gifts $gifts,
@@ -47,8 +49,24 @@ final class GiftCheckoutService {
 		private readonly StripeGateway $stripe,
 		private readonly CurrencyFormatter $formatter,
 		private readonly AnalyticsEvents $analytics,
-		private readonly Settings $settings
+		private readonly Settings $settings,
+		private readonly ?ExtraService $extras = null
 	) {}
+
+	/**
+	 * Price the products picked on the gift form, if any.
+	 *
+	 * @param array<string,mixed> $command Command with `extras` (parsed picks) and `extras_ship_to`.
+	 * @param Level               $level   Gift level.
+	 * @return array{items:array<int,array{0:\PaywallProjectAccess\Domain\Extra,1:string}>,amount_cents:int,ship_to:array<string,string>,names:string[]}|null
+	 */
+	private function gift_products( array $command, Level $level ): ?array {
+		$picks = is_array( $command['extras'] ?? null ) ? $command['extras'] : array();
+		if ( null === $this->extras || array() === $picks ) {
+			return null;
+		}
+		return $this->extras->price_gift_products( $picks, (array) ( $command['extras_ship_to'] ?? array() ), (string) $level->currency, $level->id );
+	}
 
 	/**
 	 * Calculate the discounted price for a gift subscription using a coupon.
@@ -125,7 +143,11 @@ final class GiftCheckoutService {
 			throw new OperationException( 'ppaccess_invalid_coupon', $e->getMessage(), 400, array(), $e );
 		}
 
-		if ( $amount_cents > 0 && '' === $payment_method ) {
+		// Products ride on the gift's payment: one charge, one card check.
+		$products    = $this->gift_products( $command, $level );
+		$total_cents = $amount_cents + ( null !== $products ? $products['amount_cents'] : 0 );
+
+		if ( $total_cents > 0 && '' === $payment_method ) {
 			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Enter your card details.', 'paywallproject' ), 400 );
 		}
 
@@ -151,8 +173,11 @@ final class GiftCheckoutService {
 		} catch ( RuntimeException $e ) {
 			throw new OperationException( 'ppaccess_gift_create_failed', $e->getMessage(), 400, array(), $e );
 		}
+		$order_ids = null !== $products && null !== $this->extras
+			? $this->extras->create_gift_orders( $gift_id, get_current_user_id(), $products['items'], $products['ship_to'] )
+			: array();
 
-		if ( $amount_cents <= 0 ) {
+		if ( $total_cents <= 0 ) {
 			$gift = $this->gifts->mark_paid(
 				$gift_id,
 				array(
@@ -202,7 +227,7 @@ final class GiftCheckoutService {
 		}
 
 		$body = array(
-			'amount'                                     => $amount_cents,
+			'amount'                                     => $total_cents,
 			'currency'                                   => strtolower( $level->currency ),
 			'customer'                                   => (string) $customer['id'],
 			'payment_method'                             => $payment_method,
@@ -222,13 +247,21 @@ final class GiftCheckoutService {
 			$body['metadata[coupon_id]']   = (int) $coupon['id'];
 			$body['metadata[coupon_code]'] = (string) $coupon['code'];
 		}
+		if ( array() !== $order_ids ) {
+			// The gift's own price, so the gift is recorded without the products.
+			$body['metadata[ppaccess_gift_cents]']   = $amount_cents;
+			$body['metadata[ppaccess_extra_orders]'] = implode( ',', $order_ids );
+			$body['description']                    .= ' + ' . implode( ', ', (array) ( $products['names'] ?? array() ) );
+		}
 
 		$intent = $this->stripe->request( 'POST', 'payment_intents', $body );
 		if ( ! empty( $intent['error'] ) || empty( $intent['id'] ) ) {
+			$this->extras?->attach_gift_payment( $order_ids, '' );
 			throw new OperationException( 'ppaccess_payment_intent_failed', $this->stripe_error_message( $intent, __( 'Could not initialize gift payment.', 'paywallproject' ) ), 502 );
 		}
 
 		$this->gifts->set_payment_intent( $gift_id, (string) $intent['id'], (string) $customer['id'] );
+		$this->extras?->attach_gift_payment( $order_ids, (string) $intent['id'] );
 		$status = (string) ( $intent['status'] ?? '' );
 		if ( 'succeeded' === $status ) {
 			try {
@@ -365,7 +398,10 @@ final class GiftCheckoutService {
 		// Gifts for levels that collect shipping need the recipient's address.
 		// Validate before creating any account so a missing required address does
 		// not leave behind a half-created recipient user.
-		$level            = $this->levels->find( (int) $gift['level_id'] );
+		$level = $this->levels->find( (int) $gift['level_id'] );
+		if ( $level instanceof Level && $level->addon ) {
+			throw new OperationException( 'ppaccess_gift_level_addon', __( 'This gift is for an add-on, so it cannot be redeemed as a subscription. Ask the publisher to change it to a plan.', 'paywallproject' ), 409 );
+		}
 		$collect_shipping = $level instanceof Level && FormFields::is_visible( (array) $level->form_fields, 'shipping' );
 		$shipping         = array();
 		if ( $collect_shipping ) {

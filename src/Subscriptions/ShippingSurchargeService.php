@@ -58,9 +58,7 @@ final class ShippingSurchargeService {
 	 * Get or create a recurring Stripe price for just the surcharge amount.
 	 *
 	 * Added as a second subscription item alongside the base price so the
-	 * surcharge shows as a separate line item on the invoice. A genuine plan
-	 * change drops this item (update_subscription_items() with an empty
-	 * surcharge), and the plan-change preview mirrors that.
+	 * surcharge shows as a separate line item on the invoice.
 	 *
 	 * Cached in wp_options keyed on level_id + surcharge_amount_cents so the
 	 * cache self-invalidates when the surcharge amount is changed in admin.

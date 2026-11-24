@@ -201,6 +201,13 @@ final class SettingsDescriptors {
 					'default'  => '',
 					'sanitize' => 'textarea',
 				),
+				// Which default words readers see: "Subscribe" or "Donate".
+				// 'auto' follows the brand (see Brand::get( 'reader_wording' )).
+				'reader_wording'                    => array(
+					'default'  => 'auto',
+					'sanitize' => 'key',
+					'allowed'  => array( 'auto', 'subscription', 'donation' ),
+				),
 				'paywall_preset'                    => array(
 					'default'  => 'default',
 					'sanitize' => 'key',
@@ -302,6 +309,18 @@ final class SettingsDescriptors {
 				'paywall_category_copy_overrides'   => array(
 					'default'  => array(),
 					'sanitize' => 'raw_array',
+				),
+				'paywall_past_due_heading'          => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_past_due_subhead'          => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'paywall_past_due_cta_label'        => array(
+					'default'  => '',
+					'sanitize' => 'text',
 				),
 				'paywall_upgrade_heading'           => array(
 					'default'  => '',
@@ -514,9 +533,34 @@ final class SettingsDescriptors {
 					'default'  => 'txcd_10501000',
 					'sanitize' => 'text',
 				),
+				'plan_change_billing'        => array(
+					'default'  => 'prorate',
+					'sanitize' => 'key',
+					'allowed'  => array( 'prorate', 'full_price' ),
+				),
 				'stripe_customer_portal'     => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
+				),
+				'past_due_banner'            => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'reader_edit_shipping'       => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'shipping_note_enabled'      => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'shipping_note_message'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'shipping_note_email'        => array(
+					'default'  => '',
+					'sanitize' => 'email',
 				),
 			),
 			'captcha'            => array(
@@ -755,6 +799,11 @@ final class SettingsDescriptors {
 				'rss_feed_enabled'         => array(
 					'default'  => 0,
 					'sanitize' => 'bool',
+				),
+				'rss_feed_audience'        => array(
+					'default'  => 'subscribers',
+					'sanitize' => 'key',
+					'allowed'  => array( 'subscribers', 'selected' ),
 				),
 				// Off by default. A staff link opens a paywalled article for
 				// anyone who has it, so a site chooses to let editors hand

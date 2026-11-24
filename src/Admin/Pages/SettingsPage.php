@@ -17,6 +17,7 @@ use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
+use PaywallProjectAccess\Rss\SubscriberFeed;
 use PaywallProjectAccess\Subscriptions\AbandonedCheckouts;
 use PaywallProjectAccess\Subscriptions\CheckoutLeads;
 use PaywallProjectAccess\Subscriptions\CouponRepository;
@@ -967,6 +968,27 @@ final class SettingsPage extends BasePage {
 				</p>
 			</div>
 		</div>
+		<?php else : ?>
+			<?php $ppaccess_webhook_problem = \PaywallProjectAccess\Gateways\Stripe\WebhookEvents::problems()[ $mode ] ?? null; ?>
+			<?php if ( is_array( $ppaccess_webhook_problem ) ) : ?>
+		<div class="ppaccess-form-row" data-ppaccess-webhook-events-warning>
+			<label><?php esc_html_e( 'Webhook events', 'paywallproject' ); ?></label>
+			<div>
+				<span class="ppaccess-badge ppaccess-badge--warning"><?php esc_html_e( 'Needs a look', 'paywallproject' ); ?></span>
+				<p class="description">
+					<?php
+					echo esc_html(
+						'not_found' === ( $ppaccess_webhook_problem['status'] ?? '' )
+							? __( 'We could not find this site\'s webhook in your Stripe account to keep it up to date. In Stripe → Developers → Webhooks, make sure an endpoint sends to the address below with these events:', 'paywallproject' )
+							: __( 'We could not add these events to this site\'s webhook in your Stripe account. Add them in Stripe → Developers → Webhooks:', 'paywallproject' )
+					);
+					?>
+				</p>
+				<p><code><?php echo esc_html( rest_url( 'ppaccess/v1/webhooks/stripe' ) ); ?></code></p>
+				<p><code><?php echo esc_html( implode( ', ', array_map( 'strval', (array) ( $ppaccess_webhook_problem['missing'] ?? array() ) ) ) ); ?></code></p>
+			</div>
+		</div>
+			<?php endif; ?>
 		<?php endif; ?>
 		<?php $stripe_tax_enabled = 1 === (int) $settings->get( 'stripe_tax_enabled' ); ?>
 		<div class="ppaccess-form-row">
@@ -1000,8 +1022,39 @@ final class SettingsPage extends BasePage {
 			</div>
 		</div>
 		<div class="ppaccess-form-row">
+			<label for="plan_change_billing"><?php esc_html_e( 'Plan changes', 'paywallproject' ); ?></label>
+			<div>
+				<select id="plan_change_billing" name="plan_change_billing">
+					<option value="prorate" <?php selected( $settings->get( 'plan_change_billing' ), 'prorate' ); ?>><?php esc_html_e( 'Prorate', 'paywallproject' ); ?></option>
+					<option value="full_price" <?php selected( $settings->get( 'plan_change_billing' ), 'full_price' ); ?>><?php esc_html_e( 'No proration', 'paywallproject' ); ?></option>
+				</select>
+				<p class="description"><?php esc_html_e( 'Prorate charges or credits the difference today. No proration charges the full new plan price, gives no credit for the old plan, and restarts the billing period today. Applies to reader and staff plan changes. A level can override this under Levels → edit → Plan changes.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
 			<label><?php esc_html_e( 'Customer Portal', 'paywallproject' ); ?></label>
-			<div><label><input type="checkbox" name="stripe_customer_portal" value="1" <?php checked( (int) $settings->get( 'stripe_customer_portal' ), 1 ); ?>> <?php esc_html_e( 'Show a "Manage billing" link from My Account.', 'paywallproject' ); ?></label></div>
+			<div>
+				<label><input type="checkbox" name="stripe_customer_portal" value="1" <?php checked( (int) $settings->get( 'stripe_customer_portal' ), 1 ); ?>> <?php esc_html_e( 'Show a "Billing history" link in My Account.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'It opens Stripe’s page of the reader’s past invoices and receipts, and nothing else. Readers change their card, cancel and switch plans in My Account itself, where a new card also covers their add-ons.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Failed payments', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="past_due_banner" value="1" <?php checked( (int) $settings->get( 'past_due_banner', 1 ), 1 ); ?>> <?php esc_html_e( 'Show a strip at the top of every page when a reader’s payment fails.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Only the reader sees it, until their card is updated. Update card opens the card form in My Account; Not now hides it for a day. On a locked article the paywall says it too.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Shipping address', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="reader_edit_shipping" value="1" <?php checked( (int) $settings->get( 'reader_edit_shipping', 0 ), 1 ); ?>> <?php esc_html_e( 'Let readers change their shipping address in My Account.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off: My Account shows the address but readers can’t change it. On: they can change it themselves, it is updated in Stripe, and you get the “Admin: shipping address changed” email with the old and new address.', 'paywallproject' ); ?></p>
+				<p style="margin-top:12px"><label><input type="checkbox" name="shipping_note_enabled" value="1" <?php checked( (int) $settings->get( 'shipping_note_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'When readers can’t change it, show a note under their address.', 'paywallproject' ); ?></label></p>
+				<p><input type="text" class="large-text" name="shipping_note_message" value="<?php echo esc_attr( (string) $settings->get( 'shipping_note_message', '' ) ); ?>" placeholder="<?php echo esc_attr( \PaywallProjectAccess\Frontend\AccountShortcode::default_shipping_note() ); ?>" aria-label="<?php esc_attr_e( 'Note', 'paywallproject' ); ?>"></p>
+				<p><input type="email" class="regular-text" name="shipping_note_email" value="<?php echo esc_attr( (string) $settings->get( 'shipping_note_email', '' ) ); ?>" placeholder="<?php esc_attr_e( 'Email address for {email}', 'paywallproject' ); ?>" aria-label="<?php esc_attr_e( 'Email address', 'paywallproject' ); ?>"></p>
+				<p class="description"><?php esc_html_e( 'Leave the note empty to use the text shown. {email} becomes a link to the address you enter here.', 'paywallproject' ); ?></p>
+			</div>
 		</div>
 		<?php
 	}
@@ -1577,6 +1630,28 @@ final class SettingsPage extends BasePage {
 	}
 
 	/**
+	 * List the subscribers granted the RSS feed.
+	 */
+	private function render_rss_feed_grants(): void {
+		$feed = $this->container->get( SubscriberFeed::class );
+		if ( ! $feed->selected_only() ) {
+			return;
+		}
+		$user_ids = $feed->granted_user_ids();
+		if ( array() === $user_ids ) {
+			echo '<p class="description">' . esc_html__( 'No subscribers have the feed yet. Grant it from a subscriber\'s page under Subscribers.', 'paywallproject' ) . '</p>';
+			return;
+		}
+		echo '<p class="description">' . esc_html__( 'Subscribers with the feed:', 'paywallproject' ) . '</p><ul style="margin-top:4px">';
+		foreach ( $user_ids as $user_id ) {
+			$user = get_user_by( 'id', $user_id );
+			$name = $user ? $user->display_name : '#' . $user_id;
+			echo '<li><a href="' . esc_url( $this->subscriber_url( $user_id ) ) . '">' . esc_html( $name ) . '</a></li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
 	 * Render the Advanced settings tab (bot bypass, debug logging, log retention).
 	 *
 	 * @param Settings $settings Site settings instance.
@@ -1603,6 +1678,12 @@ final class SettingsPage extends BasePage {
 			<label><?php esc_html_e( 'Subscriber RSS feed', 'paywallproject' ); ?></label>
 			<div>
 				<label><input type="checkbox" name="rss_feed_enabled" value="1" <?php checked( (int) $settings->get( 'rss_feed_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Let active subscribers add a personal, full-content RSS feed link from My Account.', 'paywallproject' ); ?></label>
+				<fieldset style="margin-top:8px">
+					<legend class="screen-reader-text"><?php esc_html_e( 'Who gets the feed', 'paywallproject' ); ?></legend>
+					<label><input type="radio" name="rss_feed_audience" value="subscribers" <?php checked( (string) $settings->get( 'rss_feed_audience', 'subscribers' ), 'subscribers' ); ?>> <?php esc_html_e( 'All active subscribers', 'paywallproject' ); ?></label><br>
+					<label><input type="radio" name="rss_feed_audience" value="selected" <?php checked( (string) $settings->get( 'rss_feed_audience', 'subscribers' ), 'selected' ); ?>> <?php esc_html_e( 'Only subscribers you choose', 'paywallproject' ); ?></label>
+				</fieldset>
+				<?php $this->render_rss_feed_grants(); ?>
 			</div>
 		</div>
 		<div class="ppaccess-form-row" id="ppaccess-staff-share-setting">

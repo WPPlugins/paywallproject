@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Domain;
 
+use PaywallProjectAccess\Subscriptions\AddOns;
+
 /**
  * Resolves the subscription that gives a user access: their own when it is
  * active, otherwise their group owner's when they are an active member of a
@@ -17,6 +19,9 @@ namespace PaywallProjectAccess\Domain;
  *
  * Staff roles that bypass the paywall are not subscribers here: this answers
  * "does this person hold a subscription", not "can this person read a post".
+ *
+ * An add-on is an extra, not a plan: it counts when a check names levels,
+ * never as "has a subscription" on its own.
  *
  * @package PaywallProjectAccess
  */
@@ -58,13 +63,42 @@ final class SubscriberAccess {
 	 */
 	public static function is_active( int $user_id, array $level_ids = array() ): bool {
 		$subscriber = self::effective_subscriber( $user_id );
-		if ( ! $subscriber ) {
-			return false;
-		}
 		if ( array() === $level_ids ) {
+			return null !== $subscriber;
+		}
+		$level_ids = array_map( 'intval', $level_ids );
+		if ( $subscriber && in_array( $subscriber->level_id(), $level_ids, true ) ) {
 			return true;
 		}
-		return in_array( $subscriber->level_id(), array_map( 'intval', $level_ids ), true );
+		return array() !== array_intersect( self::addon_level_ids( $user_id ), $level_ids );
+	}
+
+	/**
+	 * Levels of the user's own add-ons that grant access now. Group members
+	 * do not inherit an owner's add-ons.
+	 *
+	 * @param int $user_id User ID.
+	 * @return int[]
+	 */
+	public static function addon_level_ids( int $user_id ): array {
+		// Each add-on is its own subscription: it opens its level for as long
+		// as it is paid for, whatever happens to the reader's plan. A plan
+		// also opens the levels it lists under "Already includes".
+		return array_values( array_unique( array_merge( AddOns::active_level_ids( $user_id ), self::included_level_ids( $user_id ) ) ) );
+	}
+
+	/**
+	 * Levels the user's active plan lists under "Already includes".
+	 *
+	 * @param int $user_id User ID.
+	 * @return int[]
+	 */
+	public static function included_level_ids( int $user_id ): array {
+		$subscriber = self::effective_subscriber( $user_id );
+		if ( ! $subscriber || ! $subscriber->is_active() ) {
+			return array();
+		}
+		return AddOns::included_in_plan( $subscriber->level_id() );
 	}
 
 	/**

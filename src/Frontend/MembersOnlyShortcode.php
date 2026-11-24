@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Domain\SubscriberAccess;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -79,7 +80,11 @@ final class MembersOnlyShortcode {
 			return true;
 		}
 		$subscriber = Subscriber::for_user( $user_id );
-		return $subscriber && $subscriber->is_active() && self::level_matches( $subscriber->level_id(), $levels_csv );
+		if ( $subscriber && $subscriber->is_active() && self::level_matches( $subscriber->level_id(), $levels_csv ) ) {
+			return true;
+		}
+		$allowed = self::parse_levels( $levels_csv );
+		return array() !== $allowed && array() !== array_intersect( SubscriberAccess::addon_level_ids( $user_id ), $allowed );
 	}
 
 	/**

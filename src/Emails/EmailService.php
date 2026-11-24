@@ -37,11 +37,15 @@ final class EmailService {
 		'gift_recipient'              => 'Gift recipient redemption',
 		'gift_purchaser'              => 'Gift purchaser receipt',
 		'admin_gift_subscription'     => 'Admin: gift subscription',
+		'admin_shipping_changed'      => 'Admin: shipping address changed',
 		'article_gift'                => 'Gift article link',
 		'payment_failed'              => 'Payment failed',
 		'cancellation'                => 'Cancellation confirmation',
 		'group_invitation'            => 'Group account invitation',
 		'group_removal'               => 'Group account removal',
+		'extra_order_admin'           => 'Admin: new product order',
+		'extra_shipped'               => 'Order shipped',
+		'extra_needs_approval'        => 'Add-on waiting for approval',
 	);
 
 	/**
@@ -118,13 +122,17 @@ final class EmailService {
 				'who'  => $admins,
 				'when' => __( 'Right after someone pays for a gift subscription.', 'paywallproject' ),
 			),
+			'admin_shipping_changed'      => array(
+				'who'  => $admins,
+				'when' => __( 'When a reader changes their shipping address in My Account. Readers can only do that when Settings → Stripe lets them.', 'paywallproject' ),
+			),
 			'article_gift'                => array(
 				'who'  => __( 'The person a subscriber gifts an article to.', 'paywallproject' ),
 				'when' => __( 'When the subscriber gifts an article and enters that person’s email. A gift link made without an email sends nothing.', 'paywallproject' ),
 			),
 			'payment_failed'              => array(
-				'who'  => $nobody,
-				'when' => __( 'No payment sends this email now.', 'paywallproject' ),
+				'who'  => __( 'The reader whose renewal failed.', 'paywallproject' ),
+				'when' => __( 'When a renewal of their plan, an add-on level or a recurring product cannot be charged. Once per renewal, at the first failed attempt.', 'paywallproject' ),
 			),
 			'cancellation'                => array(
 				'who'  => $nobody,
@@ -137,6 +145,18 @@ final class EmailService {
 			'group_removal'               => array(
 				'who'  => __( 'A member removed from a group account.', 'paywallproject' ),
 				'when' => __( 'When the group owner removes them.', 'paywallproject' ),
+			),
+			'extra_order_admin'           => array(
+				'who'  => $admins,
+				'when' => __( 'When a reader buys products, so you know what to mail. Listed on Shipping too.', 'paywallproject' ),
+			),
+			'extra_shipped'               => array(
+				'who'  => __( 'A reader whose order was marked shipped.', 'paywallproject' ),
+				'when' => __( 'When you mark their order shipped on the Shipping page with “Email the reader” ticked.', 'paywallproject' ),
+			),
+			'extra_needs_approval'        => array(
+				'who'  => __( 'A reader whose bank held the first charge for a monthly or yearly add-on.', 'paywallproject' ),
+				'when' => __( 'After a checkout on Stripe’s page, when the bank asks the reader to approve the add-on’s charge.', 'paywallproject' ),
 			),
 		);
 	}
@@ -177,11 +197,15 @@ final class EmailService {
 			'gift_recipient'              => __( 'Gift recipient redemption', 'paywallproject' ),
 			'gift_purchaser'              => __( 'Gift purchaser receipt', 'paywallproject' ),
 			'admin_gift_subscription'     => __( 'Admin: gift subscription', 'paywallproject' ),
+			'admin_shipping_changed'      => __( 'Admin: shipping address changed', 'paywallproject' ),
 			'article_gift'                => __( 'Gift article link', 'paywallproject' ),
 			'payment_failed'              => __( 'Payment failed', 'paywallproject' ),
 			'cancellation'                => __( 'Cancellation confirmation', 'paywallproject' ),
 			'group_invitation'            => __( 'Group account invitation', 'paywallproject' ),
 			'group_removal'               => __( 'Group account removal', 'paywallproject' ),
+			'extra_order_admin'           => __( 'Admin: new product order', 'paywallproject' ),
+			'extra_shipped'               => __( 'Order shipped', 'paywallproject' ),
+			'extra_needs_approval'        => __( 'Add-on waiting for approval', 'paywallproject' ),
 		);
 		return $labels[ $key ] ?? (string) ( self::TEMPLATES[ $key ] ?? $key );
 	}
@@ -251,9 +275,11 @@ final class EmailService {
 	 * @param int|null $user_id User ID.
 	 * @param int|null $level_id Level ID, to resolve a per-level template override.
 	 * @param string[] $headers  Extra mail headers, such as List-Unsubscribe.
+	 * @param array    $draft    Unsaved subject and/or body to send in place of the
+	 *                           stored ones (the Emails screen's test send).
 	 * @return bool
 	 */
-	public function send( string $template, string $to, array $vars = array(), ?int $user_id = null, ?int $level_id = null, array $headers = array() ): bool {
+	public function send( string $template, string $to, array $vars = array(), ?int $user_id = null, ?int $level_id = null, array $headers = array(), array $draft = array() ): bool {
 		$this->last_error = '';
 
 		// Auto-fill the common subscriber/customer merge vars so every
@@ -274,7 +300,7 @@ final class EmailService {
 			return false;
 		}
 
-		$tpl = $this->template( $template, $level_id );
+		$tpl = array_merge( $this->template( $template, $level_id ), array_intersect_key( $draft, array_flip( array( 'subject', 'body' ) ) ) );
 		if ( ! ( $tpl['enabled'] ?? true ) ) {
 			$this->last_error = __( 'Email template is disabled.', 'paywallproject' );
 			$this->log_send( $template, $to, (string) ( $tpl['subject'] ?? '' ), 'skipped', $this->last_error, $user_id );
@@ -442,9 +468,11 @@ final class EmailService {
 	 * @param string $to         Recipient.
 	 * @param int    $level_id   Level whose version to send, 0 for the default.
 	 * @param string $level_name Name for the level merge tag.
+	 * @param array  $draft      The editor's unsaved subject and body, so the test
+	 *                           matches the preview rather than the last save.
 	 * @return bool Whether the mail was handed off.
 	 */
-	public function send_test( string $key, string $to, int $level_id, string $level_name ): bool {
+	public function send_test( string $key, string $to, int $level_id, string $level_name, array $draft = array() ): bool {
 		return $this->send(
 			$key,
 			$to,
@@ -468,7 +496,9 @@ final class EmailService {
 				'business_address' => '123 Main Street, Springfield',
 			),
 			null,
-			$level_id > 0 ? $level_id : null
+			$level_id > 0 ? $level_id : null,
+			array(),
+			$draft
 		);
 	}
 
@@ -657,14 +687,19 @@ final class EmailService {
 				'body'    => __( "A gift subscription was purchased.\n\nBuyer: {sender_name} <{sender_email}>\nRecipient: {recipient_name} <{recipient_email}>\nLevel: {level_name}\nAmount: {amount}\nDelivery: {delivery_date}\nGift ID: {gift_id}\nGift code: {redeem_code}", 'paywallproject' ),
 				'enabled' => true,
 			),
+			'admin_shipping_changed'      => array(
+				'subject' => __( 'Shipping address changed: {user_email}', 'paywallproject' ),
+				'body'    => __( "{first_name} {last_name} ({user_email}) changed their shipping address in My Account.\n\nOld address:\n{old_address}\n\nNew address:\n{shipping_address}\n\n{surcharge_note}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
+				'enabled' => true,
+			),
 			'article_gift'                => array(
 				'subject' => __( '{sender_name} shared an article with you', 'paywallproject' ),
 				'body'    => __( "{sender_name} used one of their {site_name} gift articles to share this with you:\n\n{article_title}\n\nRead it here: {gift_link}\n\nThis link is good for one read and expires {expires_date}.", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'payment_failed'              => array(
-				'subject' => __( 'Payment failed', 'paywallproject' ),
-				'body'    => __( 'We were not able to process your latest payment. Please update your card.', 'paywallproject' ),
+				'subject' => __( 'We couldn’t take your payment for {item_name}', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nWe couldn’t take your payment of {amount} for {item_name}. We’ll try again on {retry_date}.\n\nTo keep it going, update your payment method in your account:\n{update_card_url}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'cancellation'                => array(
@@ -680,6 +715,21 @@ final class EmailService {
 			'group_removal'               => array(
 				'subject' => __( "You've been removed from {group_name} on {site_name}", 'paywallproject' ),
 				'body'    => __( "Hi {first_name},\n\nYou have been removed from the group \"{group_name}\" on {site_name}.\n\nIf you have questions, please contact the site administrator.", 'paywallproject' ),
+				'enabled' => true,
+			),
+			'extra_order_admin'           => array(
+				'subject' => __( 'New order from {reader_name}', 'paywallproject' ),
+				'body'    => __( "{reader_name} ({reader_email}) bought:\n\n{items}\n\nShip to:\n{ship_to}\n\nSee everything waiting to ship: {shipping_url}", 'paywallproject' ),
+				'enabled' => true,
+			),
+			'extra_shipped'               => array(
+				'subject' => __( 'Your {item_name} is on its way', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nGood news: your {item_name} from {site_name} has shipped.\n\nCarrier: {carrier}\nTracking number: {tracking_number}\nTrack it: {tracking_url}\n\nYou can see your orders any time in your account: {account_url}\n\nThank you,\n{site_name}", 'paywallproject' ),
+				'enabled' => true,
+			),
+			'extra_needs_approval'        => array(
+				'subject' => __( 'Approve the payment for {item_name}', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nYour bank asked you to approve the payment for {item_name} ({price}) before it can start.\n\nApprove it here: {approve_url}\n\nThe link works for 23 hours. It is also in your account: {account_url}\n\nThank you,\n{site_name}", 'paywallproject' ),
 				'enabled' => true,
 			),
 		);
@@ -716,7 +766,7 @@ final class EmailService {
 	 * @param array<string,mixed> $addr Address parts.
 	 * @return string
 	 */
-	private function format_address( array $addr ): string {
+	public static function format_address( array $addr ): string {
 		if ( empty( array_filter( $addr ) ) ) {
 			return '';
 		}

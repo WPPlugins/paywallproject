@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 4.5.3
+Stable tag: 4.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,36 +118,29 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.6.0 =
+* Feature: Add-ons: sell your other levels on top of a plan. On each level, “Add-ons at checkout” sets every other level to Not offered, Sell as add-on or Include free. Readers add them at checkout, from My Account (“Add a subscription”) or from the paywall’s “Add …” button, each as its own subscription, and a plan that includes one ends it with credit for the unused time.
+* Feature: Products: sell physical items, contributions and digital extras alongside a plan or a gift — one-time, monthly or yearly, with photos, options and stock. The new Shipping screen lists orders to ship, marks them shipped with an optional tracking number that emails the reader, and exports a mailing list.
+* Feature: Readers see what a plan includes free (“Includes Print at no extra cost”) on the plans page, at checkout and in My Account.
+* Feature: A redesigned My Account: Subscriptions, Billing history and Profile tabs; the plan card with its status, price and dates; add-ons and products beside it; one payment method for everything, with card logos; and Sign out at the bottom. It keeps its look under themes that restyle buttons, labels and lists.
+* Feature: Failed payments: a strip at the top of every page tells a reader their payment didn’t go through, with an Update card button (Settings → Stripe → Failed payments, on by default). On a locked article the paywall asks for the card instead of a new subscription, with wording you can edit under Paywall → Failed payment box. After a card update the reader is told what was charged and that their access is back.
+* Feature: Bank payments: readers can pay or update their payment method with a bank account. Access continues while a debit clears and ends if it bounces.
+* Feature: Shipping address on My Account → Profile. It is read-only by default, with an optional note you write. Settings → Stripe can let readers change it themselves; Stripe is updated and you get the new “Admin: shipping address changed” email with the old and new address.
+* Feature: Each level can choose how plan changes off it are billed: Prorate, No proration, or the site setting (the default, so nothing changes until you pick one).
+* Feature: The subscriber RSS feed can be limited to subscribers you grant it to (Settings → Advanced), with grant, remove and new-link buttons on the subscriber’s page.
+* Feature: Donation wording: the setup wizard can set up a donation-funded site, and the Reader wording setting talks about supporting and donating instead of subscribing.
+* Feature: Gifts can include one-time products, mailed to the recipient.
+* Feature: New MCP tools for products and orders, and for the per-level plan-change setting.
+* Improvement: Switching plans says so on the plans page and at checkout, and the old plan now ends only once the new one is paid, so a declined card no longer leaves a reader with no plan.
+* Improvement: The Upgrade paywall has a default heading that fits a plan that doesn’t include the post.
+* Improvement: Sites using their own Stripe keys get the new webhook events added to their endpoint automatically. Settings → Stripe says what to add if it can’t.
+* Improvement: Emails → Send test sends what is in the editor, without saving or reloading the page.
+* Fix: One-time levels paid with a card that needed 3-D Secure are activated. They were charged but stayed pending. Products bought with them are charged too.
+* Fix: A prorated plan change keeps the reader’s shipping surcharge.
+* Fix: A refund made in Stripe marks product orders refunded and takes them off Orders to ship.
+
 = 4.5.3 =
 * Improvement: The account page has a small “Billing history” link next to the plan’s price, so readers can find past receipts and invoices. It opens the Stripe customer portal, like “Update payment method”, and shows whenever that button does.
 * Fix: Checkout, sign-in, account and gift form fields stay white while you type on themes that change field colors on focus, such as Blocksy set to a transparent focus background.
-
-= 4.5.2 =
-* Security: Closed two ways to test stolen card numbers on your checkout without passing the CAPTCHA. The Stripe Payment Element no longer contacts Stripe until the reader submits and the CAPTCHA has passed, and gift checkout now has the same CAPTCHA (or emailed code) as regular checkout.
-* Improvement: Cards that need 3-D Secure now see one bank prompt at checkout instead of two.
-* Improvement: Minilytics lists free and paid paywall views as separate goals, `paywall_shown_free` and `paywall_shown_paid`, so each shows up in the Goals report.
-
-= 4.5.1 =
-* Improvement: Minilytics records whether each paywall view was the free or the paid wall, so you can compare free sign-ups and paid clicks against views of each.
-* Fix: On sites using reCAPTCHA, the paywall’s sign-up form no longer shows Google’s “This site is protected by reCAPTCHA” line between the email field and the button.
-* Fix: Plugin updates no longer say “Not tested” with WordPress point releases such as 7.1.4.
-
-= 4.5.0 =
-* Feature: A level can be limited by delivery postal code — only these codes, or every code except these — so a paper can be free in its own town and paid everywhere else. Readers enter their postal code first; one the level doesn’t take is pointed to the plan you name instead, with the code carried over. Checked on free sign-up, every checkout layout, redirect checkout and plan changes. Set it under the level’s Access → Postal code eligibility.
-* Feature: Minilytics integration — send paid checkouts, renewals, gift purchases and refunds to Minilytics, credited to the article, campaign or referrer that brought the reader in, and record paywall views, plan picks, checkout clicks and sign-ups as goals. Under Settings → Minilytics. Off by default.
-* Improvement: When reCAPTCHA or Turnstile can’t confirm a reader, they’re emailed a 6-digit code to finish signing up or paying, instead of being turned away. Throwaway email addresses can’t get a code, and checkout now allows 30 payment attempts per network per hour.
-* Improvement: Clearer CAPTCHA messages. Pressing the button before ticking the Turnstile box now asks the reader to tick it instead of waiting.
-* Fix: An existing subscriber whose CAPTCHA failed on the paywall was emailed a sign-up code they didn’t need. They’re now asked to sign in.
-* Fix: Forms no longer hang on “Processing…” when the CAPTCHA script is blocked or slow, and the sign-in, lost-password and paywall sign-in forms send again with Turnstile on.
-* Fix: A new free sign-up on the paywall is checked once — the code step no longer shows a second CAPTCHA.
-
-= 4.4.0 =
-* Feature: Free levels can let new readers choose their own password, confirm their email with a 6-digit code before the account is created, or both — under the level’s Pricing → Free sign-up. An email that already has an account is asked to sign in instead. Off by default.
-* Fix: The standalone checkout page now includes what other plugins add to the page head, such as Site Kit’s Google tag — Tag Assistant reported “No Google tags found” there.
-* Fix: The free sign-up form no longer says a password will be emailed — none ever was. It now says what happens next.
-* Security: A confirmed email code now only works in the browser that entered it, on every free sign-up form that uses one.
-
-= 4.3.0 =
-* Feature: A level can let readers continue past their article limit without upgrading — a “No thanks, continue reading” link on the upgrade prompt, for donation-funded publishers that ask for support but can’t require it. Set the link text, and how long to wait before asking again (one day by default, or every article). It also covers readers whose subscription is canceled, expired, or past due — they’re still asked to renew each time. Off by default; visitors who aren’t signed in still have to sign up.
 
 Older releases are listed in changelog.txt.

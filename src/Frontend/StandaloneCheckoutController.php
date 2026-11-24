@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Frontend;
 
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Settings;
 
@@ -92,6 +93,11 @@ final class StandaloneCheckoutController {
 		$mode          = (string) $this->settings->get( 'stripe_checkout_mode', 'redirect' );
 		$page_template = $this->checkout->checkout_page_template( sanitize_key( (string) ( $atts['page_template'] ?? '' ) ), (string) $level->checkout_page_template, $mode );
 		if ( ! in_array( $page_template, array( 'standalone', 'standalone_full' ), true ) ) {
+			return;
+		}
+
+		// The shortcode renders the refusal and its next step using the theme.
+		if ( $level->addon && null !== AddOns::purchase_refusal( get_current_user_id(), $level ) ) {
 			return;
 		}
 

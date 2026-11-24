@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace PaywallProjectAccess\Database;
 
 use PaywallProjectAccess\Subscriptions\AbandonedCheckoutRepository;
+use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Capabilities;
 
 /**
@@ -20,7 +21,7 @@ use PaywallProjectAccess\Support\Capabilities;
 final class Migrator {
 
 	public const OPTION  = 'ppaccess_db_version';
-	public const VERSION = '1.20.0';
+	public const VERSION = '1.24.4';
 
 	public const LOCK     = 'ppaccess_db_migrating';
 	public const LOCK_TTL = 60;
@@ -69,6 +70,8 @@ final class Migrator {
 			return false;
 		}
 		( new AbandonedCheckoutRepository() )->close_legacy( gmdate( 'Y-m-d H:i:s' ) );
+		( new LevelRepository() )->refresh_addon_index();
+		( new LevelRepository() )->move_included_in();
 		$this->drop_retired();
 		$this->capabilities->add_support_role();
 		update_option( self::OPTION, self::VERSION, true );

@@ -11,7 +11,9 @@ namespace PaywallProjectAccess\Frontend;
 
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
+use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Support\OperationException;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Settings;
 
@@ -46,7 +48,7 @@ final class SubscribeShortcode {
 	 * @return string The rendered grid.
 	 */
 	public function levels_grid( array $atts = array() ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Required by WP shortcode callback signature.
-		$levels = array_values( array_filter( $this->levels->all(), static fn( $l ) => ! $l->hidden_from_subscribe ) );
+		$levels = array_values( array_filter( $this->levels->all(), static fn( $l ) => ! $l->hidden_from_subscribe && ! $l->addon ) );
 		if ( empty( $levels ) ) {
 			return '<div class="ppaccess-empty">' . esc_html__( 'No subscription levels are configured yet.', 'paywallproject' ) . '</div>';
 		}
@@ -104,6 +106,10 @@ final class SubscribeShortcode {
 							<?php endif; ?>
 						</p>
 					</div>
+					<?php $included = IncludedLevels::line( $level ); ?>
+					<?php if ( '' !== $included ) : ?>
+						<p class="ppaccess-includes-free"><?php echo esc_html( $included ); ?></p>
+					<?php endif; ?>
 					<?php if ( ! empty( $desc_plain ) ) : ?>
 						<?php foreach ( $desc_plain as $line ) : ?>
 							<p class="ppaccess-level-description"><?php echo esc_html( $line ); ?></p>
@@ -117,9 +123,14 @@ final class SubscribeShortcode {
 						</ul>
 					<?php endif; ?>
 					<?php
-					$cta_label = '' !== trim( (string) $level->subscribe_button_label )
-						? $level->subscribe_button_label
-						: __( 'Subscribe', 'paywallproject' );
+					// A reader who has a plan swaps it, so the button says so.
+					if ( $current_level_id > 0 ) {
+						$cta_label = __( 'Switch plan', 'paywallproject' );
+					} else {
+						$cta_label = '' !== trim( (string) $level->subscribe_button_label )
+							? $level->subscribe_button_label
+							: __( 'Subscribe', 'paywallproject' );
+					}
 					?>
 					<?php if ( $is_current ) : ?>
 						<span class="ppaccess-level-card__cta ppaccess-level-card__current" aria-current="true"><?php esc_html_e( 'Current plan', 'paywallproject' ); ?></span>
@@ -161,6 +172,12 @@ final class SubscribeShortcode {
 		if ( ! $level || ( $from_url && $level->disable_direct_signup ) ) {
 			return $this->levels_grid();
 		}
+		if ( $level->addon ) {
+			$refusal = AddOns::purchase_refusal( get_current_user_id(), $level );
+			if ( null !== $refusal ) {
+				return $this->render_addon_notice( $level, $refusal );
+			}
+		}
 
 		$mode           = (string) $this->settings->get( 'stripe_checkout_mode', 'redirect' );
 		$layout         = $this->checkout->checkout_form_layout( sanitize_key( (string) $atts['form_layout'] ), (string) $level->checkout_form_layout, $mode );
@@ -192,6 +209,10 @@ final class SubscribeShortcode {
 					/ <?php echo esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ); ?>
 				<?php endif; ?>
 			</p>
+			<?php $included = IncludedLevels::line( $level ); ?>
+			<?php if ( '' !== $included ) : ?>
+				<p class="ppaccess-includes-free"><?php echo esc_html( $included ); ?></p>
+			<?php endif; ?>
 			<?php $this->checkout->render_subscribe_form( $level, $mode, $layout, $logged_in, $source_post_id, $prefill_coupon ); ?>
 		</div>
 			<?php
@@ -199,6 +220,38 @@ final class SubscribeShortcode {
 			$html = (string) ob_get_clean();
 		}
 		return $html;
+	}
+
+	/**
+	 * Why the reader cannot buy an add-on now, with the one link that helps.
+	 *
+	 * @param \PaywallProjectAccess\Domain\Level $level   The add-on level.
+	 * @param OperationException                 $refusal The purchase rule's answer.
+	 * @return string The rendered notice.
+	 */
+	private function render_addon_notice( $level, OperationException $refusal ): string {
+		$account_id = (int) $this->settings->get( 'page_for_account', 0 );
+		switch ( $refusal->operation_code() ) {
+			case 'ppaccess_addon_sign_in':
+				$url   = wp_login_url( $this->urls->subscribe_level_url( (string) $level->slug ) );
+				$label = __( 'Sign in', 'paywallproject' );
+				break;
+			case 'ppaccess_addon_owned':
+				$url   = $account_id ? (string) get_permalink( $account_id ) : '';
+				$label = __( 'Go to my account', 'paywallproject' );
+				break;
+			default:
+				$url   = $this->urls->subscribe_page_url();
+				$label = __( 'See plans', 'paywallproject' );
+				break;
+		}
+		$html = '<div class="ppaccess-subscribe ppaccess-subscribe--addon-notice" data-level="' . esc_attr( (string) $level->slug ) . '" data-addon-refusal="' . esc_attr( $refusal->operation_code() ) . '">'
+			. '<h2>' . esc_html( $level->name ) . '</h2>'
+			. '<p class="ppaccess-addon-notice">' . esc_html( $refusal->getMessage() ) . '</p>';
+		if ( '' !== $url ) {
+			$html .= '<p><a class="ppaccess-button" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></p>';
+		}
+		return $html . '</div>';
 	}
 
 	/**
