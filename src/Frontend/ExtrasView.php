@@ -169,12 +169,13 @@ final class ExtrasView {
 	private function level_row( \PaywallProjectAccess\Domain\Level $level, bool $checked ): string {
 		$count   = max( 1, (int) $level->interval_count );
 		$billing = ! $level->recurring ? Extra::ONCE : ( 1 === $count && in_array( $level->interval, array( 'month', 'year' ), true ) ? $level->interval : 'other' );
-		$cents   = (int) round( (float) $level->price * 100 );
+		$sale    = $level->addon_sale();
+		$cents   = $sale->regular_cents();
 		$price   = $this->level_price_label( $level );
 		$about   = trim( wp_strip_all_tags( (string) $level->description ) );
 		ob_start();
 		?>
-		<div class="ppaccess-extra" data-ppaccess-extra-level="<?php echo (int) $level->id; ?>" data-amount="<?php echo (int) $cents; ?>" data-billing="<?php echo esc_attr( $billing ); ?>" data-physical="0" data-currency="<?php echo esc_attr( (string) $level->currency ); ?>">
+		<div class="ppaccess-extra" data-ppaccess-extra-level="<?php echo (int) $level->id; ?>" data-amount="<?php echo (int) $sale->cents(); ?>" data-renews="<?php echo (int) $cents; ?>" data-billing="<?php echo esc_attr( $billing ); ?>" data-physical="0" data-currency="<?php echo esc_attr( (string) $level->currency ); ?>">
 			<label class="ppaccess-extra-main">
 				<input type="checkbox" name="ppaccess_addon_levels[]" value="<?php echo (int) $level->id; ?>"<?php checked( $checked ); ?>>
 				<span class="ppaccess-extra-text">
@@ -183,7 +184,16 @@ final class ExtrasView {
 						<span class="ppaccess-extra-desc"><?php echo esc_html( wp_trim_words( $about, 20 ) ); ?></span>
 					<?php endif; ?>
 				</span>
-				<span class="ppaccess-extra-price"><?php echo esc_html( $price ); ?></span>
+				<?php if ( $sale->running() ) : ?>
+					<span class="ppaccess-extra-price is-sale"><span class="ppaccess-sale-tag"><?php esc_html_e( 'Sale', 'paywallproject' ); ?></span> <del><?php echo esc_html( $this->money( $cents, (string) $level->currency ) ); ?></del> <ins><?php echo esc_html( $this->money( $sale->cents(), (string) $level->currency ) ); ?></ins>
+						<?php if ( $level->recurring ) : ?>
+							<?php /* translators: %s: the level's regular price and schedule, such as "$8.00 / month". */ ?>
+							<span class="ppaccess-sale-then"><?php echo esc_html( sprintf( __( 'first payment, then %s', 'paywallproject' ), $price ) ); ?></span>
+						<?php endif; ?>
+					</span>
+				<?php else : ?>
+					<span class="ppaccess-extra-price"><?php echo esc_html( $price ); ?></span>
+				<?php endif; ?>
 			</label>
 		</div>
 		<?php
@@ -212,15 +222,16 @@ final class ExtrasView {
 	/**
 	 * One tickable extra.
 	 *
-	 * @param Extra $extra Extra.
+	 * @param Extra $extra   Extra.
+	 * @param bool  $checked Whether it starts ticked.
 	 * @return string HTML.
 	 */
-	private function checkout_row( Extra $extra ): string {
+	private function checkout_row( Extra $extra, bool $checked = false ): string {
 		ob_start();
 		?>
-		<div class="ppaccess-extra" data-ppaccess-extra="<?php echo (int) $extra->id; ?>" data-amount="<?php echo (int) $extra->amount_cents(); ?>" data-billing="<?php echo esc_attr( $extra->billing ); ?>" data-physical="<?php echo $extra->physical ? '1' : '0'; ?>" data-currency="<?php echo esc_attr( $extra->currency ); ?>">
+		<div class="ppaccess-extra" data-ppaccess-extra="<?php echo (int) $extra->id; ?>" data-amount="<?php echo (int) $extra->charge_cents(); ?>" data-renews="<?php echo (int) $extra->amount_cents(); ?>" data-billing="<?php echo esc_attr( $extra->billing ); ?>" data-physical="<?php echo $extra->physical ? '1' : '0'; ?>" data-currency="<?php echo esc_attr( $extra->currency ); ?>">
 			<label class="ppaccess-extra-main">
-				<input type="checkbox" name="ppaccess_extras[]" value="<?php echo (int) $extra->id; ?>">
+				<input type="checkbox" name="ppaccess_extras[]" value="<?php echo (int) $extra->id; ?>"<?php checked( $checked ); ?>>
 				<?php echo $this->thumb( $extra, 'ppaccess-extra-thumb' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb(). ?>
 				<span class="ppaccess-extra-text">
 					<span class="ppaccess-extra-name"><?php echo esc_html( $extra->name ); ?>
@@ -232,7 +243,7 @@ final class ExtrasView {
 						<span class="ppaccess-extra-desc"><?php echo esc_html( $extra->description ); ?></span>
 					<?php endif; ?>
 				</span>
-				<span class="ppaccess-extra-price"><?php echo esc_html( $this->price_label( $extra ) ); ?></span>
+				<span class="ppaccess-extra-price<?php echo $extra->sale()->running() ? ' is-sale' : ''; ?>"><?php echo $this->price_html( $extra ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in price_html(). ?></span>
 			</label>
 			<?php if ( array() !== $extra->sizes ) : ?>
 				<label class="ppaccess-extra-size" hidden>
@@ -279,6 +290,14 @@ final class ExtrasView {
 		// From the paywall's "Add …" button: open the list with that level ticked.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preselection.
 		$preselect = isset( $_GET['ppaccess_add'] ) ? absint( wp_unslash( (string) $_GET['ppaccess_add'] ) ) : 0;
+		// From the promo bar: open the list, with its one product ticked.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preselection.
+		$preselect_extra = isset( $_GET['ppaccess_add_extra'] ) ? absint( wp_unslash( (string) $_GET['ppaccess_add_extra'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag.
+		$from_promo = isset( $_GET[ PromoBar::QUERY_ARG ] );
+		// From checkout for the plan they already have (OwnPlanCheckout).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag.
+		$open_now = $from_promo || isset( $_GET['ppaccess_open_add'] );
 		if ( ! $held && array() === $to_add && array() === $levels ) {
 			return '';
 		}
@@ -351,7 +370,7 @@ final class ExtrasView {
 				?>
 			<?php endforeach; ?>
 			<?php if ( array() !== $to_add || array() !== $levels ) : ?>
-				<p class="ppaccess-subboxes-add"><button type="button" class="ppaccess-add-row" data-ppaccess-open-add<?php echo $preselect > 0 ? ' data-ppaccess-open-now' : ''; ?>><span aria-hidden="true">+</span> <?php esc_html_e( 'Add a subscription', 'paywallproject' ); ?></button></p>
+				<p class="ppaccess-subboxes-add"><button type="button" class="ppaccess-add-row" data-ppaccess-open-add<?php echo $preselect > 0 || $preselect_extra > 0 || $open_now ? ' data-ppaccess-open-now' : ''; ?><?php echo $from_promo ? ' data-ppaccess-from-promo' : ''; ?>><span aria-hidden="true">+</span> <?php esc_html_e( 'Add a subscription', 'paywallproject' ); ?></button></p>
 				<div class="ppaccess-modal" data-ppaccess-modal="add-subscription" hidden>
 					<div class="ppaccess-modal__backdrop" data-ppaccess-modal-close></div>
 					<div class="ppaccess-modal__dialog ppaccess-modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="ppaccess-add-subscription-title">
@@ -362,7 +381,7 @@ final class ExtrasView {
 									<?php echo $this->level_row( $level, $level->id === $preselect ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in level_row(). ?>
 								<?php endforeach; ?>
 								<?php foreach ( $to_add as $extra ) : ?>
-									<?php echo $this->checkout_row( $extra ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in checkout_row(). ?>
+									<?php echo $this->checkout_row( $extra, $extra->id === $preselect_extra ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in checkout_row(). ?>
 								<?php endforeach; ?>
 							</div>
 							<div class="ppaccess-extras-address" data-ppaccess-extras-address hidden>
@@ -371,19 +390,33 @@ final class ExtrasView {
 							</div>
 							<p class="ppaccess-extras-total" data-ppaccess-extras-total hidden></p>
 							<?php
-							$plan = Subscriber::for_user( $user_id );
-							$pay  = $this->payment_label( $user_id, $plan ? $plan->subscription_id() : '' );
+							$plan       = Subscriber::for_user( $user_id );
+							$pay        = $this->payment_label( $user_id, $plan ? $plan->subscription_id() : '' );
+							$needs_card = '' === $this->service->saved_card( $user_id );
 							?>
-							<p class="ppaccess-extras-hint">
+							<?php if ( $needs_card ) : ?>
 								<?php
-								echo esc_html(
-									'' !== $pay
-										/* translators: %s: payment method, such as "Visa ending in 4242". */
-										? sprintf( __( 'Charged to %s, the payment method on your subscription.', 'paywallproject' ), $pay )
-										: __( 'Charged to the payment method on your subscription.', 'paywallproject' )
-								);
+								// No card on file (a subscriber added by hand, an
+								// import, a free level): they enter one here.
+								$level = $plan && $plan->level_id() ? \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->find( $plan->level_id() ) : null;
 								?>
-							</p>
+								<div class="ppaccess-extras-card" data-ppaccess-add-card data-currency="<?php echo esc_attr( $level ? (string) $level->currency : (string) $this->settings->get( 'currency', 'USD' ) ); ?>">
+									<p class="ppaccess-extras-address-title"><?php esc_html_e( 'Card', 'paywallproject' ); ?></p>
+									<div class="ppaccess-card-field" data-ppaccess-add-card-element></div>
+									<p class="ppaccess-extras-hint"><?php esc_html_e( 'We don’t have a card on file for you yet. It’s saved for these add-ons and their renewals.', 'paywallproject' ); ?></p>
+								</div>
+							<?php else : ?>
+								<p class="ppaccess-extras-hint">
+									<?php
+									echo esc_html(
+										'' !== $pay
+											/* translators: %s: payment method, such as "Visa ending in 4242". */
+											? sprintf( __( 'Charged to %s, the payment method on your subscription.', 'paywallproject' ), $pay )
+											: __( 'Charged to the payment method on your subscription.', 'paywallproject' )
+									);
+									?>
+								</p>
+							<?php endif; ?>
 							<?php if ( (bool) $this->settings->get( 'stripe_tax_enabled' ) ) : ?>
 								<p class="ppaccess-extras-hint"><?php esc_html_e( 'Plus sales tax, worked out when you pay.', 'paywallproject' ); ?></p>
 							<?php endif; ?>
@@ -909,6 +942,10 @@ final class ExtrasView {
 	 */
 	public function price_label( Extra $extra ): string {
 		$price = $this->money( $extra->amount_cents(), $extra->currency );
+		if ( $extra->sale()->running() ) {
+			/* translators: 1: sale price, 2: regular price. */
+			return sprintf( __( '%1$s (was %2$s)', 'paywallproject' ), $this->money( $extra->charge_cents(), $extra->currency ), $price );
+		}
 		return match ( $extra->billing ) {
 			/* translators: %s: price. */
 			Extra::MONTH => sprintf( __( '%s / month', 'paywallproject' ), $price ),
@@ -916,6 +953,26 @@ final class ExtrasView {
 			Extra::YEAR  => sprintf( __( '%s / year', 'paywallproject' ), $price ),
 			default      => $price,
 		};
+	}
+
+	/**
+	 * The price for a list of products: during a sale on a one-time
+	 * product, the regular price crossed out before the sale price, with a
+	 * Sale tag.
+	 *
+	 * @param Extra $extra Extra.
+	 * @return string HTML.
+	 */
+	public function price_html( Extra $extra ): string {
+		if ( ! $extra->sale()->running() ) {
+			return esc_html( $this->price_label( $extra ) );
+		}
+		$was = $this->money( $extra->amount_cents(), $extra->currency );
+		$now = $this->money( $extra->charge_cents(), $extra->currency );
+		return '<span class="ppaccess-sale-tag">' . esc_html__( 'Sale', 'paywallproject' ) . '</span> '
+			/* translators: %s: regular price. */
+			. '<del aria-label="' . esc_attr( sprintf( __( 'Regular price %s', 'paywallproject' ), $was ) ) . '">' . esc_html( $was ) . '</del> '
+			. '<ins>' . esc_html( $now ) . '</ins>';
 	}
 
 	/**

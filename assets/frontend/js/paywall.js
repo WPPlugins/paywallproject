@@ -3188,7 +3188,14 @@
 		});
 		window.addEventListener('hashchange', function () { show(fromHash(), false); });
 		window.addEventListener('popstate', function () { show(fromHash(), false); });
-		show(fromHash(), false, true);
+		// A notice from a form that reloaded the page (Group account:
+		// member added) opens the tab it belongs to.
+		var start = fromHash();
+		if (keys.indexOf(start) === -1) {
+			var notice = root.querySelector('[data-ppaccess-panel] [data-ppaccess-tab-notice]');
+			if (notice) { start = notice.closest('[data-ppaccess-panel]').getAttribute('data-ppaccess-panel'); }
+		}
+		show(start, false, true);
 	});
 
 	document.addEventListener('keydown', function (e) {
@@ -3249,6 +3256,44 @@
 				spacer.hidden = true;
 				window.removeEventListener('scroll', pin);
 				try { window.localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* storage blocked */ }
+			});
+		}
+	}
+	if ('loading' === document.readyState) {
+		document.addEventListener('DOMContentLoaded', bind);
+	} else {
+		bind();
+	}
+})();
+
+// The promo bar: shown unless this reader closed this offer.
+(function () {
+	var KEY = 'ppaccess_promo_closed';
+	function bind() {
+		var bar = document.querySelector('[data-ppaccess-promo]');
+		if (!bar) { return; }
+		var offer = bar.getAttribute('data-ppaccess-promo') || '';
+		// A cached page can outlast the bar's dates.
+		var now = Date.now() / 1000;
+		var starts = Number(bar.getAttribute('data-ppaccess-promo-starts') || 0);
+		var ends = Number(bar.getAttribute('data-ppaccess-promo-ends') || 0);
+		if ((starts && now < starts) || (ends && now >= ends)) { return; }
+		var closed = '';
+		try { closed = window.localStorage.getItem(KEY) || ''; } catch (e) { /* storage blocked */ }
+		if (offer && closed === offer) { return; }
+		// Printed from the footer by a theme without wp_body_open: to the top,
+		// under the failed-payment strip if one is there.
+		if (bar.parentNode === document.body) {
+			var strip = document.querySelector('[data-ppaccess-pastdue]');
+			var after = strip && strip.parentNode === document.body ? strip.nextSibling : document.body.firstChild;
+			document.body.insertBefore(bar, after);
+		}
+		bar.hidden = false;
+		var close = bar.querySelector('[data-ppaccess-promo-close]');
+		if (close) {
+			close.addEventListener('click', function () {
+				bar.hidden = true;
+				try { window.localStorage.setItem(KEY, offer); } catch (e) { /* storage blocked */ }
 			});
 		}
 	}

@@ -504,6 +504,29 @@ final class LevelsPage extends BasePage {
 					<p class="description"><?php esc_html_e( 'How a reader moving off this level to another plan is billed. Prorate credits their unused time and charges the difference today. No proration gives no credit, charges the new plan in full and restarts the billing period today. Use it for plans that include something already mailed, like a print edition.', 'paywallproject' ); ?></p>
 				</div>
 			</div>
+			<?php
+			$addon_sale = $is_edit ? $level->addon_sale() : null;
+			$sale_local = static fn( ?int $ts ): string => null === $ts ? '' : wp_date( 'Y-m-d\TH:i', $ts );
+			?>
+			<div class="ppaccess-form-row">
+				<label for="addon_sale_price"><?php esc_html_e( 'Add-on sale price', 'paywallproject' ); ?></label>
+				<div>
+					<input type="number" id="addon_sale_price" name="addon_sale_price" min="0.5" step="0.01" style="width:120px" value="<?php echo esc_attr( $addon_sale && null !== $addon_sale->sale ? number_format( $addon_sale->sale, 2, '.', '' ) : '' ); ?>" placeholder="<?php esc_attr_e( 'None', 'paywallproject' ); ?>">
+					<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px">
+						<label><?php esc_html_e( 'Starts', 'paywallproject' ); ?><br><input type="datetime-local" name="addon_sale_starts" value="<?php echo esc_attr( $addon_sale ? $sale_local( $addon_sale->starts ) : '' ); ?>"></label>
+						<label><?php esc_html_e( 'Ends', 'paywallproject' ); ?><br><input type="datetime-local" name="addon_sale_ends" value="<?php echo esc_attr( $addon_sale ? $sale_local( $addon_sale->ends ) : '' ); ?>"></label>
+					</div>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %s: the site's timezone, such as America/New_York. */
+							esc_html__( 'Optional. When another level sells this one as an add-on, readers adding it see the regular price crossed out and pay the sale price, for the first payment only on a recurring level. Buying it as a plan is not affected; use a coupon for that. Leave Starts empty to start now and Ends empty to run until you clear it. Times are in %s.', 'paywallproject' ),
+							esc_html( wp_timezone_string() )
+						);
+						?>
+					</p>
+				</div>
+			</div>
 			<?php $this->close_section(); ?>
 
 			<?php $this->open_section( __( 'Checkout', 'paywallproject' ) ); ?>

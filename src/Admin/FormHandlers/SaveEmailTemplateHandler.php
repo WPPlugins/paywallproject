@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Admin\FormHandlers;
 
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\RenewalNotice;
 use PaywallProjectAccess\Support\Settings;
 use PaywallProjectAccess\Support\Capabilities;
 
@@ -102,6 +103,22 @@ final class SaveEmailTemplateHandler extends FormHandler {
 			$allowed = array_map( static fn( $level ): int => (int) $level->id, $levels->all() );
 
 			$data['levels'] = array_values( array_intersect( $requested, $allowed ) );
+		}
+
+		// The renewal notice goes only to the levels ticked here (none ticked
+		// sends nothing) and carries its own "days before renewal" list.
+		if ( 'renewal_notice' === $key ) {
+			$requested = array_filter( (array) ( $post['notice_levels'] ?? array() ), 'is_scalar' );
+			$requested = array_values( array_unique( array_filter( array_map( 'absint', $requested ) ) ) );
+
+			/** @var LevelRepository $levels */
+			$levels  = $this->container->get( LevelRepository::class );
+			$allowed = array_map( static fn( $level ): int => (int) $level->id, array_filter( $levels->all(), array( RenewalNotice::class, 'level_can_renew' ) ) );
+
+			$split_days     = preg_split( '/[\s,]+/', (string) ( $post['notice_days'] ?? '' ) );
+			$days           = array_values( array_unique( array_filter( array_map( 'absint', false !== $split_days ? $split_days : array() ) ) ) );
+			$data['levels'] = array_values( array_intersect( $requested, $allowed ) );
+			$data['days']   = RenewalNotice::clean_days( $days );
 		}
 
 		// The expired admin notice carries a send schedule (N days before/after expiry).

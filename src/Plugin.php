@@ -21,6 +21,7 @@ use PaywallProjectAccess\Admin\VisibilityMetabox;
 use PaywallProjectAccess\Database\Migrator;
 use PaywallProjectAccess\Database\Schema as DbSchema;
 use PaywallProjectAccess\Emails\AdminNotifications;
+use PaywallProjectAccess\Emails\CancellationEmail;
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Emails\WelcomeEmail;
 use PaywallProjectAccess\Emails\PaymentFailedEmail;
@@ -92,6 +93,7 @@ use PaywallProjectAccess\Subscriptions\GiftCheckoutService;
 use PaywallProjectAccess\Subscriptions\Gifts;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\ExpirationCron;
+use PaywallProjectAccess\Subscriptions\RenewalNotice;
 use PaywallProjectAccess\Subscriptions\RenewalReminder;
 use PaywallProjectAccess\Subscriptions\CheckoutResume;
 use PaywallProjectAccess\Subscriptions\AbandonedCheckouts;
@@ -458,6 +460,8 @@ final class Plugin {
 		$c->factory( FrontendSchema::class, static fn( Container $cc ) => new FrontendSchema( $cc->get( RestrictionEngine::class ) ) );
 		$c->factory( ArticlePrint::class, static fn( Container $cc ) => new ArticlePrint( $cc->get( Settings::class ) ) );
 		$c->factory( \PaywallProjectAccess\Frontend\PastDueNotice::class, static fn( Container $cc ) => new \PaywallProjectAccess\Frontend\PastDueNotice( $cc->get( Settings::class ), $cc->get( LevelRepository::class ), $cc->get( \PaywallProjectAccess\Extras\ExtraOrders::class ) ) );
+		$c->factory( \PaywallProjectAccess\Frontend\OwnPlanCheckout::class, static fn( Container $cc ) => new \PaywallProjectAccess\Frontend\OwnPlanCheckout( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( \PaywallProjectAccess\Frontend\PromoBar::class, static fn( Container $cc ) => new \PaywallProjectAccess\Frontend\PromoBar( $cc->get( Settings::class ), $cc->get( \PaywallProjectAccess\Extras\ExtraService::class ), $cc->get( \PaywallProjectAccess\Frontend\PastDueNotice::class ) ) );
 		$c->factory( PasswordlessLogin::class, static fn() => new PasswordlessLogin() );
 		$c->factory( ProfilePhoto::class, static fn() => new ProfilePhoto() );
 		$c->factory( IpBlocker::class, static fn( Container $cc ) => new IpBlocker( $cc->get( Settings::class ) ) );
@@ -469,11 +473,13 @@ final class Plugin {
 		$c->factory( ExpirationCron::class, static fn( Container $cc ) => new ExpirationCron( $cc->get( Cron::class ), $cc->get( LevelRepository::class ) ) );
 		$c->factory( IpLogPruner::class, static fn( Container $cc ) => new IpLogPruner( $cc->get( Cron::class ), $cc->get( Settings::class ) ) );
 		$c->factory( DatabasePruner::class, static fn( Container $cc ) => new DatabasePruner( $cc->get( Cron::class ) ) );
+		$c->factory( RenewalNotice::class, static fn( Container $cc ) => new RenewalNotice( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ), $cc->get( StripeGateway::class ) ) );
 		$c->factory( RenewalReminder::class, static fn( Container $cc ) => new RenewalReminder( $cc->get( EmailService::class ), $cc->get( Cron::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( WelcomeEmail::class, static fn( Container $cc ) => new WelcomeEmail( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( \PaywallProjectAccess\Subscriptions\CardUpdater::class, static fn( Container $cc ) => new \PaywallProjectAccess\Subscriptions\CardUpdater( $cc->get( StripeGateway::class ) ) );
 		$c->factory( PaymentFailedEmail::class, static fn( Container $cc ) => new PaymentFailedEmail( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( AdminNotifications::class, static fn( Container $cc ) => new AdminNotifications( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( CurrencyFormatter::class ) ) );
+		$c->factory( CancellationEmail::class, static fn( Container $cc ) => new CancellationEmail( $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( Settings::class ) ) );
 		$c->factory( GroupRepository::class, static fn() => new GroupRepository() );
 		$c->factory( GroupService::class, static fn( Container $cc ) => new GroupService( $cc->get( GroupRepository::class ), $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( SubscriptionService::class ), $cc->get( AuditLog::class ), $cc->get( StripeGateway::class ) ) );
 		$c->factory( GroupBackfill::class, static fn( Container $cc ) => new GroupBackfill( $cc->get( GroupService::class ), $cc->get( LevelRepository::class ) ) );
@@ -585,6 +591,8 @@ final class Plugin {
 		$this->container->get( ShortcodeRegistry::class )->register();
 		$this->container->get( ArticlePrint::class )->register();
 		$this->container->get( \PaywallProjectAccess\Frontend\PastDueNotice::class )->register();
+		$this->container->get( \PaywallProjectAccess\Frontend\PromoBar::class )->register();
+		$this->container->get( \PaywallProjectAccess\Frontend\OwnPlanCheckout::class )->register();
 		$this->container->get( StaffShareUi::class )->register();
 		$this->container->get( FrontendSchema::class )->register();
 		$this->container->get( PasswordlessLogin::class )->register();
@@ -660,6 +668,7 @@ final class Plugin {
 		}
 		$this->container->get( ExpirationCron::class )->register();
 		$this->container->get( RenewalReminder::class )->register();
+		$this->container->get( RenewalNotice::class )->register();
 		$this->container->get( AddOnLifecycle::class )->register();
 		$this->container->get( ExtraLifecycle::class )->register();
 		$this->container->get( IpLogPruner::class )->register();
@@ -686,6 +695,7 @@ final class Plugin {
 		\PaywallProjectAccess\Subscriptions\BankPaymentGrace::register();
 		( new \PaywallProjectAccess\Gateways\Stripe\WebhookEvents( $this->container->get( Settings::class ) ) )->register();
 		$this->container->get( AdminNotifications::class )->register();
+		$this->container->get( CancellationEmail::class )->register();
 		$this->container->get( GroupService::class )->register();
 		$this->container->get( GroupDashboardShortcode::class )->register();
 		$this->container->get( Gifts::class )->register();

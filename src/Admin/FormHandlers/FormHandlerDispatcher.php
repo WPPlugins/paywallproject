@@ -64,6 +64,7 @@ final class FormHandlerDispatcher {
 		SubscriptionActionHandler::class,
 		AddOnActionHandler::class,
 		SaveExtraHandler::class,
+		SavePromoBarHandler::class,
 		MarkShippedHandler::class,
 		MailingListHandler::class,
 		ExportOrdersHandler::class,

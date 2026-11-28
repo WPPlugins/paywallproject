@@ -2,9 +2,9 @@
 Contributors: paywall
 Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.6.1
+Stable tag: 4.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,32 +118,27 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.7.0 =
+* Feature: Upcoming renewal notice: an optional email before Stripe charges a renewal, with the date and the amount Stripe will charge (coupons, add-ons and tax included). Pick the levels and the days before renewal under Emails → Upcoming renewal notice. No level gets it until you tick it, so leave a level unticked if Stripe already sends its own renewal emails.
+* Feature: Sale prices for one-time products and for levels sold as add-ons, with optional start and end times. Readers see the regular price crossed out at checkout, in My Account and on gifts. A one-time product charges the sale price; an add-on level charges it for the first payment, then renews at the regular price.
+* Feature: Promo bar: an optional bar at the top of every page with a message, button, dates and featured items, set under Products. For subscribers the button opens My Account’s add box. Signed-out visitors can get their own message, with a link to sign in.
+* Feature: The “Cancellation confirmation” email now sends when a reader’s plan is set to end, with the date their access ends. It’s off until you turn it on.
+* Feature: The subscriber RSS feed includes each post’s featured image.
+* Improvement: My Account’s Group account tab has the new design: a seat meter, a row per member with Resend invite and Remove, and Add a member in a dialog. Group members and owners without a plan of their own get the tabbed page too.
+* Improvement: Readers with a plan but no card on file can buy add-ons in My Account. The add box asks for a card and keeps it for next time.
+* Improvement: A subscriber who opens checkout for the plan they already have goes to My Account’s “Add to your subscription” instead of an error when they pay.
+* Improvement: Monthly and yearly products renew on the day they were bought, and the first charge is the full price the add box shows.
+* Improvement: The plans grid shows “From $min” or “Pay what you want” for pay-what-you-want levels, and “Free” with a “Sign up” button for free levels.
+* Improvement: Subscriber history shows readable labels, and the Products list says “Active” instead of “On sale”.
+* Improvement: Tested up to WordPress 7.2.
+* Fix: My Account: a shipping note that uses {email} with no email set says “contact us”, hidden controls such as the photo Remove button stay hidden under themes, and tabs keep their colours under theme link styles.
+* Fix: The Shipping screen shows “Email the gift buyer” only for unclaimed gifts and hides Mark shipped once it’s used.
+
 = 4.6.1 =
 * Improvement: Stripe Tax now covers products, one-time and recurring, and gifts. Products have their own tax codes under Settings → Stripe: “Tax code for products you mail” and “Tax code for contributions”. Every one-off payment is recorded in Stripe Tax, the checkout estimate includes ticked add-ons and products, and My Account and the gift form say “Plus sales tax, worked out when you pay.”
 * Improvement: The unused Customer Portal setting is gone from Settings → Stripe. Billing history is its own tab in My Account.
 * Fix: With Stripe Tax on, one-time plans and one-time add-ons bought on the page couldn’t be paid. They’re now taxed and charged.
 * Fix: Switching plans through checkout ends an add-on the new plan includes right away, with credit for the unused time, as checkout says.
 * Fix: My Account no longer leaves empty space under a short tab, such as Billing history.
-
-= 4.6.0 =
-* Feature: Add-ons: sell your other levels on top of a plan. On each level, “Add-ons at checkout” sets every other level to Not offered, Sell as add-on or Include free. Readers add them at checkout, from My Account (“Add a subscription”) or from the paywall’s “Add …” button, each as its own subscription, and a plan that includes one ends it with credit for the unused time.
-* Feature: Products: sell physical items, contributions and digital extras alongside a plan or a gift — one-time, monthly or yearly, with photos, options and stock. The new Shipping screen lists orders to ship, marks them shipped with an optional tracking number that emails the reader, and exports a mailing list.
-* Feature: Readers see what a plan includes free (“Includes Print at no extra cost”) on the plans page, at checkout and in My Account.
-* Feature: A redesigned My Account: Subscriptions, Billing history and Profile tabs; the plan card with its status, price and dates; add-ons and products beside it; one payment method for everything, with card logos; and Sign out at the bottom. It keeps its look under themes that restyle buttons, labels and lists.
-* Feature: Failed payments: a strip at the top of every page tells a reader their payment didn’t go through, with an Update card button (Settings → Stripe → Failed payments, on by default). On a locked article the paywall asks for the card instead of a new subscription, with wording you can edit under Paywall → Failed payment box. After a card update the reader is told what was charged and that their access is back.
-* Feature: Bank payments: readers can pay or update their payment method with a bank account. Access continues while a debit clears and ends if it bounces.
-* Feature: Shipping address on My Account → Profile. It is read-only by default, with an optional note you write. Settings → Stripe can let readers change it themselves; Stripe is updated and you get the new “Admin: shipping address changed” email with the old and new address.
-* Feature: Each level can choose how plan changes off it are billed: Prorate, No proration, or the site setting (the default, so nothing changes until you pick one).
-* Feature: The subscriber RSS feed can be limited to subscribers you grant it to (Settings → Advanced), with grant, remove and new-link buttons on the subscriber’s page.
-* Feature: Donation wording: the setup wizard can set up a donation-funded site, and the Reader wording setting talks about supporting and donating instead of subscribing.
-* Feature: Gifts can include one-time products, mailed to the recipient.
-* Feature: New MCP tools for products and orders, and for the per-level plan-change setting.
-* Improvement: Switching plans says so on the plans page and at checkout, and the old plan now ends only once the new one is paid, so a declined card no longer leaves a reader with no plan.
-* Improvement: The Upgrade paywall has a default heading that fits a plan that doesn’t include the post.
-* Improvement: Sites using their own Stripe keys get the new webhook events added to their endpoint automatically. Settings → Stripe says what to add if it can’t.
-* Improvement: Emails → Send test sends what is in the editor, without saving or reloading the page.
-* Fix: One-time levels paid with a card that needed 3-D Secure are activated. They were charged but stayed pending. Products bought with them are charged too.
-* Fix: A prorated plan change keeps the reader’s shipping surcharge.
-* Fix: A refund made in Stripe marks product orders refunded and takes them off Orders to ship.
 
 Older releases are listed in changelog.txt.

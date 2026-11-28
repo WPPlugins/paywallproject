@@ -116,13 +116,12 @@ final class ProtectedFiles {
 		}
 		$ids = get_posts(
 			array(
-				'post_type'        => 'attachment',
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'numberposts'      => 1,
-				'suppress_filters' => true,
-				'meta_key'         => self::META_TOKEN, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One indexed meta_key lookup per file request.
-				'meta_value'       => $token, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+				'post_type'   => 'attachment',
+				'post_status' => 'any',
+				'fields'      => 'ids',
+				'numberposts' => 1,
+				'meta_key'    => self::META_TOKEN, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One indexed meta_key lookup per file request.
+				'meta_value'  => $token, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
 			)
 		);
 		// Unprotected files keep their token, so links saved while protected
@@ -196,13 +195,12 @@ final class ProtectedFiles {
 		if ( ! array_key_exists( $relative, $this->by_path ) ) {
 			$ids                        = get_posts(
 				array(
-					'post_type'        => 'attachment',
-					'post_status'      => 'any',
-					'fields'           => 'ids',
-					'numberposts'      => 1,
-					'suppress_filters' => true,
-					'meta_key'         => self::META_PRIVATE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only protected files carry it.
-					'meta_value'       => $relative, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+					'post_type'   => 'attachment',
+					'post_status' => 'any',
+					'fields'      => 'ids',
+					'numberposts' => 1,
+					'meta_key'    => self::META_PRIVATE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only protected files carry it.
+					'meta_value'  => $relative, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
 				)
 			);
 			$this->by_path[ $relative ] = (int) ( $ids[0] ?? 0 );

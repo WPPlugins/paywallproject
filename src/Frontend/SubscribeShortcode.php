@@ -88,16 +88,18 @@ final class SubscribeShortcode {
 						<h3><?php echo esc_html( $level->name ); ?></h3>
 						<p class="ppaccess-level-price">
 							<?php if ( $level->custom_amount_active() ) : ?>
-								<?php $suggested = $level->resolve_amount_cents( null ) / 100; ?>
-								<?php if ( $suggested > 0 ) : ?>
+								<?php // "From" is the least a reader can pay, not the suggested amount. ?>
+								<?php if ( $level->custom_amount_min > 0 ) : ?>
 									<span class="ppaccess-level-from"><?php esc_html_e( 'From', 'paywallproject' ); ?></span>
-									<strong><?php echo esc_html( $this->format_money( (float) $suggested, $level->currency ) ); ?></strong>
+									<strong><?php echo esc_html( $this->format_money( $level->custom_amount_min, $level->currency ) ); ?></strong>
 									<?php if ( $level->recurring ) : ?>
 										<span class="ppaccess-level-interval">/ <?php echo esc_html( \PaywallProjectAccess\Support\IntervalLabels::unit( $level->interval ) ); ?></span>
 									<?php endif; ?>
 								<?php else : ?>
 									<strong><?php esc_html_e( 'Pay what you want', 'paywallproject' ); ?></strong>
 								<?php endif; ?>
+							<?php elseif ( $level->price <= 0 ) : ?>
+								<strong><?php esc_html_e( 'Free', 'paywallproject' ); ?></strong>
 							<?php else : ?>
 								<strong><?php echo esc_html( $this->format_money( $level->price, $level->currency ) ); ?></strong>
 								<?php if ( $level->recurring ) : ?>
@@ -127,9 +129,10 @@ final class SubscribeShortcode {
 					if ( $current_level_id > 0 ) {
 						$cta_label = __( 'Switch plan', 'paywallproject' );
 					} else {
+						// A free level isn't bought (or donated to), it's joined.
 						$cta_label = '' !== trim( (string) $level->subscribe_button_label )
 							? $level->subscribe_button_label
-							: __( 'Subscribe', 'paywallproject' );
+							: ( $level->price <= 0 && ! $level->custom_amount_active() ? __( 'Sign up', 'paywallproject' ) : __( 'Subscribe', 'paywallproject' ) );
 					}
 					?>
 					<?php if ( $is_current ) : ?>

@@ -192,7 +192,7 @@ final class LevelAbilities {
 								'type'    => 'integer',
 								'minimum' => 1,
 							),
-							'description' => __( 'Add-ons at checkout: ids of products (list-products) a reader buying this one may add. Replaces the whole list; an empty list offers none.', 'paywallproject' ),
+							'description' => __( 'Add-ons at checkout: ids of products (list-extras) a reader buying this one may add. Replaces the whole list; an empty list offers none.', 'paywallproject' ),
 						),
 						'include_levels'        => array(
 							'type'        => 'array',

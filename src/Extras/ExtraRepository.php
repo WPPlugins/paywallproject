@@ -95,6 +95,9 @@ class ExtraRepository {
 			'stock'       => isset( $data['stock'] ) && null !== $data['stock'] && '' !== (string) $data['stock'] ? max( 0, (int) $data['stock'] ) : null,
 			'status'      => Extra::ARCHIVED === ( $data['status'] ?? '' ) ? Extra::ARCHIVED : Extra::ACTIVE,
 			'position'    => (int) ( $data['position'] ?? 0 ),
+			'sale_price'  => isset( $data['sale_price'] ) && null !== $data['sale_price'] ? round( (float) $data['sale_price'], 2 ) : null,
+			'sale_starts' => isset( $data['sale_starts'] ) && (int) $data['sale_starts'] > 0 ? gmdate( 'Y-m-d H:i:s', (int) $data['sale_starts'] ) : null,
+			'sale_ends'   => isset( $data['sale_ends'] ) && (int) $data['sale_ends'] > 0 ? gmdate( 'Y-m-d H:i:s', (int) $data['sale_ends'] ) : null,
 			'updated_at'  => $now,
 		);
 		$id  = (int) ( $data['id'] ?? 0 );

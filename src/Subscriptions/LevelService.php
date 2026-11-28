@@ -22,6 +22,7 @@ use PaywallProjectAccess\Restrictions\MeterOptOut;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\AuditUnavailableException;
+use PaywallProjectAccess\Domain\SalePrice;
 use PaywallProjectAccess\Support\OperationException;
 use PaywallProjectAccess\Support\Sanitize;
 use PaywallProjectAccess\Support\Settings;
@@ -201,6 +202,9 @@ final class LevelService {
 			'offer_levels'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_levels'] ?? array() ) ) ) ) ),
 			'offer_extras'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_extras'] ?? array() ) ) ) ) ),
 			'include_levels'         => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['include_levels'] ?? array() ) ) ) ) ),
+			'addon_sale_price'       => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : round( (float) $post['addon_sale_price'], 2 ),
+			'addon_sale_starts'      => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : SalePrice::local_time( sanitize_text_field( (string) ( $post['addon_sale_starts'] ?? '' ) ) ),
+			'addon_sale_ends'        => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : SalePrice::local_time( sanitize_text_field( (string) ( $post['addon_sale_ends'] ?? '' ) ) ),
 			'free_email_domains'     => EmailDomainPolicy::parse_list( sanitize_textarea_field( (string) ( $post['free_email_domains'] ?? '' ) ) ),
 			'domain_notice'          => sanitize_textarea_field( (string) ( $post['domain_notice'] ?? '' ) ),
 			'subscribe_button_label' => sanitize_text_field( (string) ( $post['subscribe_button_label'] ?? '' ) ),
@@ -417,6 +421,15 @@ final class LevelService {
 		}
 		if ( (float) ( $data['price'] ?? 0 ) < 0 ) {
 			throw new OperationException( 'ppaccess_negative_price', __( 'The price cannot be negative.', 'paywallproject' ), 400 );
+		}
+		$sale_error = SalePrice::error(
+			(float) ( $data['price'] ?? 0 ),
+			isset( $data['addon_sale_price'] ) && '' !== (string) $data['addon_sale_price'] ? (float) $data['addon_sale_price'] : null,
+			isset( $data['addon_sale_starts'] ) && is_numeric( $data['addon_sale_starts'] ) ? (int) $data['addon_sale_starts'] : null,
+			isset( $data['addon_sale_ends'] ) && is_numeric( $data['addon_sale_ends'] ) ? (int) $data['addon_sale_ends'] : null
+		);
+		if ( '' !== $sale_error ) {
+			throw new OperationException( 'ppaccess_addon_sale_invalid', $sale_error, 400 );
 		}
 		if ( ! in_array( (string) ( $data['interval'] ?? '' ), self::INTERVALS, true ) ) {
 			throw new OperationException( 'ppaccess_invalid_interval', __( 'The interval must be day, week, month, or year.', 'paywallproject' ), 400 );

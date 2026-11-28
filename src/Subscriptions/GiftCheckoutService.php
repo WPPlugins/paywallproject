@@ -79,7 +79,7 @@ final class GiftCheckoutService {
 		}
 		foreach ( (array) ( $products['items'] ?? array() ) as $i => $item ) {
 			$lines[] = array(
-				'amount'    => $item[0]->amount_cents(),
+				'amount'    => $item[0]->charge_cents(),
 				'tax_code'  => $tax->product_code( $item[0]->physical ),
 				'reference' => 'extra-' . $item[0]->id . '-' . $i,
 			);

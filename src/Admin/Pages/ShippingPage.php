@@ -212,7 +212,7 @@ final class ShippingPage extends BasePage {
 					<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 220px"><strong><?php esc_html_e( 'Tracking number', 'paywallproject' ); ?> <span style="font-weight:400" class="description"><?php esc_html_e( '(optional)', 'paywallproject' ); ?></span></strong>
 						<input type="text" name="tracking" class="regular-text">
 					</label>
-					<label style="display:flex;gap:8px;align-items:center;height:32px"><input type="checkbox" name="notify" value="1" checked> <?php esc_html_e( 'Email the reader', 'paywallproject' ); ?></label>
+					<label style="display:flex;gap:8px;align-items:center;height:32px"><input type="checkbox" name="notify" value="1" checked> <?php echo esc_html( $order->gift_id > 0 && ! $user ? __( 'Email the gift buyer', 'paywallproject' ) : __( 'Email the reader', 'paywallproject' ) ); ?></label>
 					<button type="submit" class="ppaccess-button"><?php esc_html_e( 'Save & send', 'paywallproject' ); ?></button>
 					<button type="button" class="button" data-ppaccess-ship-close="<?php echo (int) $order->id; ?>"><?php esc_html_e( 'Cancel', 'paywallproject' ); ?></button>
 				</form>

@@ -980,7 +980,8 @@
 .ppaccess-tag--plan { background: #e7f0fa; color: #135e96; }
 .ppaccess-tag--extra { background: #f3e8ff; color: #6b21a8; }
 /* Shipping: the Mark shipped form stays closed until its button is clicked. */
-[data-ppaccess-ship-form][hidden] { display: none !important; }
+[data-ppaccess-ship-form][hidden],
+[data-ppaccess-ship-open][hidden] { display: none !important; }
 /* Extras → photos: the add tile matches the thumbnails beside it. */
 .ppaccess-photo-add {
 	width: 80px; height: 80px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;

@@ -31,20 +31,23 @@ final class Extra {
 	/**
 	 * Constructor.
 	 *
-	 * @param int      $id                Row id.
-	 * @param string   $name              Name readers see.
-	 * @param string   $description       Short description.
-	 * @param int[]    $image_ids         Media Library attachment ids; the first is the main photo.
-	 * @param float    $price             Price per charge.
-	 * @param string   $currency          Currency code.
-	 * @param string   $billing           once, month or year.
-	 * @param bool     $physical          Whether it is mailed, so the reader gives an address.
-	 * @param string[] $sizes             Options the reader picks from (size, colour); empty for none.
-	 * @param int|null $stock             How many are left; null for unlimited.
-	 * @param string   $status            active or archived.
-	 * @param int      $position          Sort order.
-	 * @param string   $stripe_product_id Stripe product id.
-	 * @param string   $stripe_price_id   Stripe price id.
+	 * @param int        $id                Row id.
+	 * @param string     $name              Name readers see.
+	 * @param string     $description       Short description.
+	 * @param int[]      $image_ids         Media Library attachment ids; the first is the main photo.
+	 * @param float      $price             Price per charge.
+	 * @param string     $currency          Currency code.
+	 * @param string     $billing           once, month or year.
+	 * @param bool       $physical          Whether it is mailed, so the reader gives an address.
+	 * @param string[]   $sizes             Options the reader picks from (size, colour); empty for none.
+	 * @param int|null   $stock             How many are left; null for unlimited.
+	 * @param string     $status            active or archived.
+	 * @param int        $position          Sort order.
+	 * @param string     $stripe_product_id Stripe product id.
+	 * @param string     $stripe_price_id   Stripe price id.
+	 * @param float|null $sale_price      Sale price, or null for none.
+	 * @param int|null   $sale_starts     When the sale starts (timestamp), or null.
+	 * @param int|null   $sale_ends       When the sale ends (timestamp), or null.
 	 */
 	public function __construct(
 		public int $id,
@@ -61,6 +64,9 @@ final class Extra {
 		public int $position = 0,
 		public string $stripe_product_id = '',
 		public string $stripe_price_id = '',
+		public ?float $sale_price = null,
+		public ?int $sale_starts = null,
+		public ?int $sale_ends = null,
 	) {}
 
 	/**
@@ -71,6 +77,7 @@ final class Extra {
 	 */
 	public static function from_row( array $row ): self {
 		$billing = (string) ( $row['billing'] ?? self::ONCE );
+		$sale    = SalePrice::from_columns( (float) ( $row['price'] ?? 0 ), $row['sale_price'] ?? null, $row['sale_starts'] ?? null, $row['sale_ends'] ?? null );
 		return new self(
 			id: (int) ( $row['id'] ?? 0 ),
 			name: (string) ( $row['name'] ?? '' ),
@@ -86,6 +93,9 @@ final class Extra {
 			position: (int) ( $row['position'] ?? 0 ),
 			stripe_product_id: (string) ( $row['stripe_product_id'] ?? '' ),
 			stripe_price_id: (string) ( $row['stripe_price_id'] ?? '' ),
+			sale_price: $sale->sale,
+			sale_starts: $sale->starts,
+			sale_ends: $sale->ends,
 		);
 	}
 
@@ -105,6 +115,30 @@ final class Extra {
 	 */
 	public function amount_cents(): int {
 		return (int) round( $this->price * 100 );
+	}
+
+	/**
+	 * The product's sale price, set or not.
+	 *
+	 * @return SalePrice
+	 */
+	public function sale(): SalePrice {
+		// Only one-time products go on sale. A monthly or yearly one (a
+		// contribution, say) always charges its price.
+		if ( $this->is_recurring() ) {
+			return new SalePrice( $this->price );
+		}
+		return new SalePrice( $this->price, $this->sale_price, $this->sale_starts, $this->sale_ends );
+	}
+
+	/**
+	 * What a charge costs now, in cents: the sale price while a sale runs on
+	 * a one-time product, the regular price otherwise.
+	 *
+	 * @return int
+	 */
+	public function charge_cents(): int {
+		return $this->sale()->cents();
 	}
 
 	/**

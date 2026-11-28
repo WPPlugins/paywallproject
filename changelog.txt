@@ -2,6 +2,27 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.6.0 =
+* Feature: Add-ons: sell your other levels on top of a plan. On each level, “Add-ons at checkout” sets every other level to Not offered, Sell as add-on or Include free. Readers add them at checkout, from My Account (“Add a subscription”) or from the paywall’s “Add …” button, each as its own subscription, and a plan that includes one ends it with credit for the unused time.
+* Feature: Products: sell physical items, contributions and digital extras alongside a plan or a gift — one-time, monthly or yearly, with photos, options and stock. The new Shipping screen lists orders to ship, marks them shipped with an optional tracking number that emails the reader, and exports a mailing list.
+* Feature: Readers see what a plan includes free (“Includes Print at no extra cost”) on the plans page, at checkout and in My Account.
+* Feature: A redesigned My Account: Subscriptions, Billing history and Profile tabs; the plan card with its status, price and dates; add-ons and products beside it; one payment method for everything, with card logos; and Sign out at the bottom. It keeps its look under themes that restyle buttons, labels and lists.
+* Feature: Failed payments: a strip at the top of every page tells a reader their payment didn’t go through, with an Update card button (Settings → Stripe → Failed payments, on by default). On a locked article the paywall asks for the card instead of a new subscription, with wording you can edit under Paywall → Failed payment box. After a card update the reader is told what was charged and that their access is back.
+* Feature: Bank payments: readers can pay or update their payment method with a bank account. Access continues while a debit clears and ends if it bounces.
+* Feature: Shipping address on My Account → Profile. It is read-only by default, with an optional note you write. Settings → Stripe can let readers change it themselves; Stripe is updated and you get the new “Admin: shipping address changed” email with the old and new address.
+* Feature: Each level can choose how plan changes off it are billed: Prorate, No proration, or the site setting (the default, so nothing changes until you pick one).
+* Feature: The subscriber RSS feed can be limited to subscribers you grant it to (Settings → Advanced), with grant, remove and new-link buttons on the subscriber’s page.
+* Feature: Donation wording: the setup wizard can set up a donation-funded site, and the Reader wording setting talks about supporting and donating instead of subscribing.
+* Feature: Gifts can include one-time products, mailed to the recipient.
+* Feature: New MCP tools for products and orders, and for the per-level plan-change setting.
+* Improvement: Switching plans says so on the plans page and at checkout, and the old plan now ends only once the new one is paid, so a declined card no longer leaves a reader with no plan.
+* Improvement: The Upgrade paywall has a default heading that fits a plan that doesn’t include the post.
+* Improvement: Sites using their own Stripe keys get the new webhook events added to their endpoint automatically. Settings → Stripe says what to add if it can’t.
+* Improvement: Emails → Send test sends what is in the editor, without saving or reloading the page.
+* Fix: One-time levels paid with a card that needed 3-D Secure are activated. They were charged but stayed pending. Products bought with them are charged too.
+* Fix: A prorated plan change keeps the reader’s shipping surcharge.
+* Fix: A refund made in Stripe marks product orders refunded and takes them off Orders to ship.
+
 = 4.5.3 =
 * Improvement: The account page has a small “Billing history” link next to the plan’s price, so readers can find past receipts and invoices. It opens the Stripe customer portal, like “Update payment method”, and shows whenever that button does.
 * Fix: Checkout, sign-in, account and gift form fields stay white while you type on themes that change field colors on focus, such as Blocksy set to a transparent focus background.

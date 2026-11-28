@@ -83,19 +83,27 @@ final class ExtrasController extends RestController {
 	/**
 	 * Buy extras on the card the reader's plan uses.
 	 *
-	 * @param WP_REST_Request $request Request: extras [{id, size}], ship_to {}.
+	 * @param WP_REST_Request $request Request: extras [{id, size}], ship_to {}, expected_cents, and payment_method when the reader entered a card.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function purchase( WP_REST_Request $request ) {
 		$user_id = get_current_user_id();
+		$card    = sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) );
+		if ( '' !== $card && 1 !== preg_match( '/^pm_[A-Za-z0-9]+$/', $card ) ) {
+			return new WP_Error( 'ppaccess_card_refused', __( 'That payment method could not be used. Please try another.', 'paywallproject' ), array( 'status' => 400 ) );
+		}
 		try {
 			$result = $this->service()->purchase(
 				$user_id,
 				self::picks( $request->get_param( 'extras' ) ),
 				(array) ( $request->get_param( 'ship_to' ) ?? array() ),
-				// One payment method for everything: the one on the reader's plan.
-				'',
-				false
+				// The card on the reader's plan, or one they just entered here
+				// because they had none on file.
+				$card,
+				'' !== $card,
+				// What the page showed for today, so a sale that started or
+				// ended since is caught before anything is charged.
+				null === $request->get_param( 'expected_cents' ) ? null : (int) $request->get_param( 'expected_cents' )
 			);
 		} catch ( OperationException $e ) {
 			return $e->to_wp_error();
@@ -187,10 +195,18 @@ final class ExtrasController extends RestController {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function setup_intent( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
-		$user_id     = get_current_user_id();
-		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
-		if ( '' === $customer_id ) {
+		$user_id = get_current_user_id();
+		// A reader with a live plan but no Stripe customer yet (added by
+		// hand, an import, a free level) gets one, so they can enter a card
+		// for add-ons. Anyone else needs the customer they already have.
+		$plan = Subscriber::for_user( $user_id );
+		if ( '' === (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true ) && ( ! $plan || ! $plan->is_active() ) ) {
 			return new WP_Error( 'ppaccess_no_customer', __( 'We could not find your payment details. Please contact us.', 'paywallproject' ), array( 'status' => 409 ) );
+		}
+		try {
+			$customer_id = $this->service()->ensure_customer( $user_id );
+		} catch ( OperationException $e ) {
+			return $e->to_wp_error();
 		}
 		$intent = $this->container->get( \PaywallProjectAccess\Gateways\Stripe\StripeGateway::class )->request(
 			'POST',

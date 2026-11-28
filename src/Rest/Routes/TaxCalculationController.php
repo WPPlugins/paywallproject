@@ -131,8 +131,8 @@ final class TaxCalculationController extends RestController {
 				if ( ! $product || $product->amount_cents() <= 0 ) {
 					continue;
 				}
-				$extra                                    += $product->amount_cents();
-				$body[ "line_items[$line][amount]" ]       = $product->amount_cents();
+				$extra                                    += $product->charge_cents();
+				$body[ "line_items[$line][amount]" ]       = $product->charge_cents();
 				$body[ "line_items[$line][reference]" ]    = 'extra-' . $product->id;
 				$body[ "line_items[$line][tax_behavior]" ] = 'exclusive';
 				$body[ "line_items[$line][tax_code]" ]     = $tax->product_code( $product->physical );

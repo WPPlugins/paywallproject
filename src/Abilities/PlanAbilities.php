@@ -57,7 +57,7 @@ final class PlanAbilities {
 			new AbilityDefinition(
 				name: 'preview-plan-change',
 				label: __( 'Preview plan change', 'paywallproject' ),
-				description: __( 'Quote what moving a subscriber to another level charges or credits today, using the site billing setting, and return the quote_id that change-plan needs. The quote expires after 10 minutes and works once. A one-time level quotes zero: committing it cancels the Stripe subscription immediately and charges nothing. Nothing changes until change-plan runs.', 'paywallproject' ),
+				description: __( 'Quote what moving a subscriber to another level charges or credits today, using the plan-change billing set on the subscriber’s current level (or the site default when it has none), and return the quote_id that change-plan needs. The quote expires after 10 minutes and works once. A one-time level quotes zero: committing it cancels the Stripe subscription immediately and charges nothing. Nothing changes until change-plan runs.', 'paywallproject' ),
 				capability: Capabilities::MANAGE_SUBSCRIPTIONS,
 				input_schema: array(
 					'type'                 => 'object',

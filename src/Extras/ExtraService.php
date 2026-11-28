@@ -33,8 +33,8 @@ use PaywallProjectAccess\Support\Settings;
  *   physical product carries no platform fee (the Connect hub adds none to a
  *   plain PaymentIntent).
  * - Each monthly or yearly extra is its own Stripe subscription on the
- *   reader's customer and card, beside the plan. One on the plan's schedule
- *   is anchored to the plan's renewal date, so both renew on the same day.
+ *   reader's customer and card, beside the plan. It renews on the day it
+ *   was bought.
  *
  * Every Stripe object carries `ppaccess_extra` metadata, so webhooks for it
  * are handled here and never reach the plan's handlers.
@@ -228,7 +228,7 @@ class ExtraService {
 		$lines = array();
 		foreach ( $items as $i => $item ) {
 			$lines[] = array(
-				'amount'    => $item[0]->amount_cents(),
+				'amount'    => $item[0]->charge_cents(),
 				'tax_code'  => $tax->product_code( $item[0]->physical ),
 				'reference' => 'extra-' . $item[0]->id . '-' . $i,
 			);
@@ -363,10 +363,11 @@ class ExtraService {
 	 * @param array<string,string>                  $ship_to        Address for physical extras.
 	 * @param string                                $payment_method Card to charge; empty uses the card on the reader's plan.
 	 * @param bool                                  $new_card       Whether $payment_method is a card the reader just entered, to attach to their customer first.
+	 * @param int|null                              $expected_cents What the page showed as today's total, or null to skip the check.
 	 * @return array{status:string,orders:int[],client_secrets:string[],message:string}
-	 * @throws OperationException When nothing can be bought or Stripe refuses.
+	 * @throws OperationException When nothing can be bought, the price changed, or Stripe refuses.
 	 */
-	public function purchase( int $user_id, array $picks, array $ship_to, string $payment_method = '', bool $new_card = false ): array {
+	public function purchase( int $user_id, array $picks, array $ship_to, string $payment_method = '', bool $new_card = false, ?int $expected_cents = null ): array {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( ! $subscriber || ! $subscriber->is_active() ) {
 			throw new OperationException( 'ppaccess_extra_needs_plan', __( 'Add-ons are added to a subscription. Subscribe to a plan first.', 'paywallproject' ), 409 );
@@ -405,6 +406,9 @@ class ExtraService {
 		if ( array() === $one_time && array() === $recurring && array() === $levels ) {
 			throw new OperationException( 'ppaccess_extra_none', __( 'Pick at least one add-on.', 'paywallproject' ), 400 );
 		}
+		if ( null !== $expected_cents && self::today_cents( $one_time, $recurring, $levels ) !== $expected_cents ) {
+			throw new OperationException( 'ppaccess_extra_price_changed', __( 'A price changed since you opened this page, because a sale started or ended. You were not charged. Check the new total and try again.', 'paywallproject' ), 409 );
+		}
 		$needs_address = false;
 		foreach ( array_merge( $one_time, array_values( $recurring ) ) as $item ) {
 			$needs_address = $needs_address || $item[0]->physical;
@@ -421,6 +425,11 @@ class ExtraService {
 			// A card the reader entered in My Account: it pays for what is
 			// being added now, and the plan keeps its own card.
 			\PaywallProjectAccess\Subscriptions\CardUpdater::make_customers( $this->stripe, $payment_method, $customer_id, 'ppaccess-extra-card-' . md5( home_url() . '|' . $user_id . '|' . $payment_method ) );
+			// A reader who had no card on file now has this one, so the next
+			// add-on is one click.
+			if ( '' === $this->card_on_file( $subscriber, $customer_id ) ) {
+				$this->stripe->request( 'POST', 'customers/' . rawurlencode( $customer_id ), array( 'invoice_settings[default_payment_method]' => $payment_method ) );
+			}
 		}
 		$payment_method = '' !== $payment_method ? $payment_method : $this->card_on_file( $subscriber, $customer_id );
 		if ( '' === $payment_method ) {
@@ -445,7 +454,7 @@ class ExtraService {
 			}
 		}
 		foreach ( $recurring as $item ) {
-			$result      = $this->start_recurring( $user_id, $customer_id, $payment_method, $subscriber, $item[0], $item[1], $ship_to );
+			$result      = $this->start_recurring( $user_id, $customer_id, $payment_method, $item[0], $item[1], $ship_to );
 			$order_ids[] = $result['order'];
 			if ( '' !== $result['client_secret'] ) {
 				$secrets[] = $result['client_secret'];
@@ -470,6 +479,25 @@ class ExtraService {
 	}
 
 	/**
+	 * Today's total as the add-on list adds it up: each item's first charge.
+	 *
+	 * @param array<int,array{0:Extra,1:string}>   $one_time  One-time extras.
+	 * @param array<int,array{0:Extra,1:string}>   $recurring Monthly or yearly extras.
+	 * @param \PaywallProjectAccess\Domain\Level[] $levels    Add-on levels.
+	 * @return int Cents.
+	 */
+	public static function today_cents( array $one_time, array $recurring, array $levels ): int {
+		$total = 0;
+		foreach ( array_merge( $one_time, array_values( $recurring ) ) as $item ) {
+			$total += $item[0]->charge_cents();
+		}
+		foreach ( $levels as $level ) {
+			$total += $level->addon_sale()->cents();
+		}
+		return $total;
+	}
+
+	/**
 	 * One PaymentIntent for every one-time extra in the order.
 	 *
 	 * @param int                                $user_id        Reader.
@@ -485,7 +513,7 @@ class ExtraService {
 		$currency = strtolower( $items[0][0]->currency );
 		$names    = array();
 		foreach ( $items as $item ) {
-			$total  += $item[0]->amount_cents();
+			$total  += $item[0]->charge_cents();
 			$names[] = $item[0]->name . ( '' !== $item[1] ? ' (' . $item[1] . ')' : '' );
 		}
 		$order_ids = array();
@@ -496,7 +524,7 @@ class ExtraService {
 					'extra_id'     => $item[0]->id,
 					'status'       => ExtraOrder::INCOMPLETE,
 					'size'         => $item[1],
-					'amount_cents' => $item[0]->amount_cents(),
+					'amount_cents' => $item[0]->charge_cents(),
 					'currency'     => $item[0]->currency,
 					'ship_to'      => $item[0]->physical ? $ship_to : array(),
 				)
@@ -573,7 +601,6 @@ class ExtraService {
 	 * @param int                  $user_id        Reader.
 	 * @param string               $customer_id    Stripe customer.
 	 * @param string               $payment_method Card.
-	 * @param Subscriber           $subscriber     The reader's plan.
 	 * @param Extra                $extra          Extra.
 	 * @param string               $size           Option picked.
 	 * @param array<string,string> $ship_to        Address.
@@ -581,7 +608,7 @@ class ExtraService {
 	 * @return array{order:int,client_secret:string,approve_url:string}
 	 * @throws OperationException When Stripe refuses.
 	 */
-	private function start_recurring( int $user_id, string $customer_id, string $payment_method, Subscriber $subscriber, Extra $extra, string $size, array $ship_to, int $order_id = 0 ): array {
+	private function start_recurring( int $user_id, string $customer_id, string $payment_method, Extra $extra, string $size, array $ship_to, int $order_id = 0 ): array {
 		$extra = $this->sync_stripe( $extra );
 		if ( $order_id <= 0 ) {
 			$order_id = $this->orders->insert(
@@ -610,13 +637,8 @@ class ExtraService {
 			'metadata[user_id]'                => $user_id,
 			'metadata[order_id]'               => $order_id,
 		);
-		// On the plan's schedule: renew on the plan's renewal date, charging
-		// only the part of the period left today.
-		$plan_end = $this->plan_period_end( $subscriber, $extra );
-		if ( $plan_end > time() + HOUR_IN_SECONDS ) {
-			$body['billing_cycle_anchor'] = $plan_end;
-			$body['proration_behavior']   = 'create_prorations';
-		}
+		// It renews on the day it was bought, like an add-on level: the
+		// first charge is the full price the reader was shown.
 		if ( $this->tax()->enabled() ) {
 			$body['automatic_tax[enabled]'] = 'true';
 		}
@@ -663,23 +685,53 @@ class ExtraService {
 	}
 
 	/**
-	 * When the reader's plan renews, if the extra bills on the same schedule.
+	 * The card a reader's add-ons would be charged to from My Account, or ''
+	 * when they have none on file (a subscriber added by hand, an import, a
+	 * free level), so My Account asks for one.
 	 *
-	 * @param Subscriber $subscriber Reader's plan.
-	 * @param Extra      $extra      Extra.
-	 * @return int Unix time, or 0 when the schedules differ or the plan cannot be read.
+	 * @param int $user_id Reader.
+	 * @return string Payment method id, or ''.
 	 */
-	private function plan_period_end( Subscriber $subscriber, Extra $extra ): int {
-		$sub_id = $subscriber->subscription_id();
-		if ( '' === $sub_id ) {
-			return 0;
+	public function saved_card( int $user_id ): string {
+		$subscriber  = Subscriber::for_user( $user_id );
+		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( ! $subscriber || '' === $customer_id ) {
+			return '';
 		}
-		$plan = $this->stripe->retrieve_subscription( $sub_id );
-		$item = $plan['items']['data'][0]['price']['recurring'] ?? array();
-		if ( (string) ( $item['interval'] ?? '' ) !== $extra->billing || 1 !== (int) ( $item['interval_count'] ?? 0 ) ) {
-			return 0;
+		return $this->card_on_file( $subscriber, $customer_id );
+	}
+
+	/**
+	 * The reader's Stripe customer, made now when they have none.
+	 *
+	 * @param int $user_id Reader.
+	 * @return string Customer id.
+	 * @throws OperationException When Stripe will not make one.
+	 */
+	public function ensure_customer( int $user_id ): string {
+		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( '' !== $customer_id ) {
+			return $customer_id;
 		}
-		return SubscriptionPeriod::end( $plan );
+		$user = get_user_by( 'id', $user_id );
+		if ( ! $user ) {
+			throw new OperationException( 'ppaccess_extra_no_customer', __( 'We could not find your payment details. Please contact us.', 'paywallproject' ), 409 );
+		}
+		$payload = array(
+			'email'             => (string) $user->user_email,
+			'metadata[user_id]' => (string) $user_id,
+		);
+		$name    = trim( (string) $user->first_name . ' ' . (string) $user->last_name );
+		if ( '' !== $name ) {
+			$payload['name'] = $name;
+		}
+		$customer = $this->stripe->request( 'POST', 'customers', $payload, 'ppaccess-extra-customer-' . md5( home_url() . '|' . $user_id ) );
+		$id       = (string) ( $customer['id'] ?? '' );
+		if ( ! empty( $customer['error'] ) || 1 !== preg_match( '/^cus_[A-Za-z0-9]+$/', $id ) ) {
+			throw new OperationException( 'ppaccess_extra_no_customer', __( 'We could not set up your payment details. Please try again.', 'paywallproject' ), 502 );
+		}
+		update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $id );
+		return $id;
 	}
 
 	/**
@@ -783,7 +835,7 @@ class ExtraService {
 				throw new OperationException( 'ppaccess_extra_size', sprintf( __( 'Choose an option for %s.', 'paywallproject' ), $extra->name ), 400 );
 			}
 			$items[] = array( $extra, $size );
-			$total  += $extra->amount_cents();
+			$total  += $extra->charge_cents();
 			$names[] = $extra->name . ( '' !== $size ? ' (' . $size . ')' : '' );
 			$ships   = $ships || $extra->physical;
 		}
@@ -817,7 +869,7 @@ class ExtraService {
 					'extra_id'     => $item[0]->id,
 					'status'       => ExtraOrder::INCOMPLETE,
 					'size'         => $item[1],
-					'amount_cents' => $item[0]->amount_cents(),
+					'amount_cents' => $item[0]->charge_cents(),
 					'currency'     => $item[0]->currency,
 					'ship_to'      => $item[0]->physical ? $ship_to : array(),
 					'gift_id'      => $gift_id,
@@ -916,7 +968,7 @@ class ExtraService {
 	 * @param int                                   $plan_level_id Plan being bought.
 	 * @param array<int,array{id:int,size?:string}> $picks         Extras picked.
 	 * @param array<string,mixed>                   $ship_to       Address.
-	 * @return array{line_items:array<int,string>,order_ids:int[],level_ids:int[]}
+	 * @return array{line_items:array<int,string|array{product:string,unit_amount:int,currency:string}>,order_ids:int[],level_ids:int[]}
 	 * @throws OperationException When a pick is unavailable or Stripe refuses.
 	 */
 	public function prepare_hosted( int $user_id, int $plan_level_id, array $picks, array $ship_to ): array {
@@ -950,13 +1002,21 @@ class ExtraService {
 					'extra_id'     => $extra->id,
 					'status'       => ExtraOrder::INCOMPLETE,
 					'size'         => $size,
-					'amount_cents' => $extra->amount_cents(),
+					'amount_cents' => $extra->is_recurring() ? $extra->amount_cents() : $extra->charge_cents(),
 					'currency'     => $extra->currency,
 					'ship_to'      => $extra->physical ? $ship_to : array(),
 				)
 			);
 			if ( ! $extra->is_recurring() ) {
-				$lines[] = $extra->stripe_price_id;
+				// On sale: the same Stripe product at the sale price, so
+				// Stripe's page shows the price the reader saw here.
+				$lines[] = $extra->sale()->running()
+					? array(
+						'product'     => $extra->stripe_product_id,
+						'unit_amount' => $extra->charge_cents(),
+						'currency'    => strtolower( $extra->currency ),
+					)
+					: $extra->stripe_price_id;
 			}
 		}
 		return array(
@@ -1018,7 +1078,7 @@ class ExtraService {
 				continue;
 			}
 			try {
-				$result = $this->start_recurring( $user_id, $customer, $card, $subscriber, $extra, $order->size, $order->ship_to, $order->id );
+				$result = $this->start_recurring( $user_id, $customer, $card, $extra, $order->size, $order->ship_to, $order->id );
 				if ( '' !== $result['client_secret'] ) {
 					$started = $this->orders->find( $order->id );
 					if ( $started && '' !== $started->approve_url ) {

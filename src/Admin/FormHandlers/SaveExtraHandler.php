@@ -44,6 +44,9 @@ final class SaveExtraHandler extends FormHandler {
 		$price   = isset( $_POST['price'] ) ? (float) sanitize_text_field( wp_unslash( (string) $_POST['price'] ) ) : 0.0;
 		$sizes   = isset( $_POST['sizes'] ) ? array_values( array_filter( array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( (string) $_POST['sizes'] ) ) ) ) ) ) : array();
 		$stock   = isset( $_POST['stock'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_POST['stock'] ) ) ) : '';
+		$sale    = isset( $_POST['sale_price'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_POST['sale_price'] ) ) ) : '';
+		$starts  = \PaywallProjectAccess\Domain\SalePrice::local_time( isset( $_POST['sale_starts'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['sale_starts'] ) ) : '' );
+		$ends    = \PaywallProjectAccess\Domain\SalePrice::local_time( isset( $_POST['sale_ends'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['sale_ends'] ) ) : '' );
 		$data    = array(
 			'id'          => $id,
 			'name'        => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['name'] ) ) : '',
@@ -56,6 +59,10 @@ final class SaveExtraHandler extends FormHandler {
 			'sizes'       => $sizes,
 			'stock'       => '' === $stock ? null : max( 0, (int) $stock ),
 			'status'      => ! empty( $_POST['archived'] ) ? Extra::ARCHIVED : Extra::ACTIVE,
+			// Only one-time products go on sale.
+			'sale_price'  => '' === $sale || Extra::ONCE !== $billing ? null : round( (float) $sale, 2 ),
+			'sale_starts' => '' === $sale || Extra::ONCE !== $billing ? null : $starts,
+			'sale_ends'   => '' === $sale || Extra::ONCE !== $billing ? null : $ends,
 		);
 		// phpcs:enable
 		if ( ! $data['physical'] ) {
@@ -69,6 +76,10 @@ final class SaveExtraHandler extends FormHandler {
 		}
 		if ( $data['price'] < 0.5 ) {
 			$this->redirect_with_notice( 'ppaccess-extras', __( 'A product needs a price of at least 0.50.', 'paywallproject' ), 'error', $back );
+		}
+		$sale_error = \PaywallProjectAccess\Domain\SalePrice::error( $data['price'], $data['sale_price'], $data['sale_starts'], $data['sale_ends'] );
+		if ( '' !== $sale_error ) {
+			$this->redirect_with_notice( 'ppaccess-extras', $sale_error, 'error', $back );
 		}
 		/** @var ExtraRepository $repo */
 		$repo  = $this->container->get( ExtraRepository::class );

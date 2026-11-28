@@ -28,6 +28,7 @@ final class EmailService {
 		'admin_subscription_canceled' => 'Admin: subscription canceled',
 		'admin_subscription_expired'  => 'Admin: subscription expired',
 		'renewal_reminder'            => 'Renewal reminder',
+		'renewal_notice'              => 'Upcoming renewal notice',
 		'double_opt_in'               => 'Double opt-in confirmation',
 		'otp_code'                    => 'Email verification code',
 		'checkout_resume'             => 'Finish checkout sign-in link',
@@ -86,6 +87,10 @@ final class EmailService {
 				'who'  => __( 'Readers on a one-time (non-renewing) plan, and readers marked to re-subscribe after an import, until they subscribe. Other readers on renewing plans never get it.', 'paywallproject' ),
 				'when' => __( 'Before their access ends, once at each number of days you set below.', 'paywallproject' ),
 			),
+			'renewal_notice'              => array(
+				'who'  => __( 'Readers on the renewing levels you tick below whose Stripe subscription is set to renew. Nobody until you tick a level.', 'paywallproject' ),
+				'when' => __( 'Before Stripe charges their renewal (or the first payment after a trial), once at each number of days you set below. It gives the date and the amount Stripe will charge.', 'paywallproject' ),
+			),
 			'double_opt_in'               => array(
 				'who'  => $nobody,
 				'when' => __( 'No sign-up sends this email now. Free sign-ups confirm their address with the “Email verification code” email instead.', 'paywallproject' ),
@@ -135,8 +140,8 @@ final class EmailService {
 				'when' => __( 'When a renewal of their plan, an add-on level or a recurring product cannot be charged. Once per renewal, at the first failed attempt.', 'paywallproject' ),
 			),
 			'cancellation'                => array(
-				'who'  => $nobody,
-				'when' => __( 'No cancellation sends this email now.', 'paywallproject' ),
+				'who'  => __( 'A reader who cancels their plan.', 'paywallproject' ),
+				'when' => __( 'When their plan is set to end at the close of the period they paid for, whether they canceled in My Account, you canceled at period end, or it was canceled in Stripe. It says the date their access ends. Off until you turn it on.', 'paywallproject' ),
 			),
 			'group_invitation'            => array(
 				'who'  => __( 'A person added to a group account.', 'paywallproject' ),
@@ -152,7 +157,7 @@ final class EmailService {
 			),
 			'extra_shipped'               => array(
 				'who'  => __( 'A reader whose order was marked shipped.', 'paywallproject' ),
-				'when' => __( 'When you mark their order shipped on the Shipping page with “Email the reader” ticked.', 'paywallproject' ),
+				'when' => __( 'When you mark their order shipped on the Shipping page with the email box ticked. For a gift the recipient hasn’t claimed yet, it goes to the person who bought it.', 'paywallproject' ),
 			),
 			'extra_needs_approval'        => array(
 				'who'  => __( 'A reader whose bank held the first charge for a monthly or yearly add-on.', 'paywallproject' ),
@@ -188,6 +193,7 @@ final class EmailService {
 			'admin_subscription_canceled' => __( 'Admin: subscription canceled', 'paywallproject' ),
 			'admin_subscription_expired'  => __( 'Admin: subscription expired', 'paywallproject' ),
 			'renewal_reminder'            => __( 'Renewal reminder', 'paywallproject' ),
+			'renewal_notice'              => __( 'Upcoming renewal notice', 'paywallproject' ),
 			'double_opt_in'               => __( 'Double opt-in confirmation', 'paywallproject' ),
 			'otp_code'                    => __( 'Email verification code', 'paywallproject' ),
 			'checkout_resume'             => __( 'Finish checkout sign-in link', 'paywallproject' ),
@@ -428,6 +434,31 @@ final class EmailService {
 	}
 
 	/**
+	 * Marks that the cancellation email was switched off once on upgrade.
+	 */
+	public const CANCELLATION_OFF_ONCE = 'ppaccess_cancellation_email_off_once';
+
+	/**
+	 * Switch the cancellation email off once, on the upgrade that starts
+	 * sending it. Before 4.7.0 nothing sent it, so a template saved with
+	 * "Send this email" ticked would otherwise start emailing readers by
+	 * itself. Runs once per site; a publisher who turns it on keeps it on.
+	 *
+	 * @return void
+	 */
+	public static function turn_off_cancellation_once(): void {
+		if ( get_option( self::CANCELLATION_OFF_ONCE ) ) {
+			return;
+		}
+		$all = (array) get_option( self::OPTION_TEMPLATES, array() );
+		if ( isset( $all['cancellation'] ) && is_array( $all['cancellation'] ) ) {
+			$all['cancellation']['enabled'] = false;
+			update_option( self::OPTION_TEMPLATES, $all, false );
+		}
+		update_option( self::CANCELLATION_OFF_ONCE, 1, false );
+	}
+
+	/**
 	 * Update template.
 	 *
 	 * @param string $key Template key.
@@ -571,8 +602,8 @@ final class EmailService {
 	/**
 	 * Remove all email configuration tied to a level when it is deleted.
 	 *
-	 * This includes both per-level template overrides and references from the
-	 * admin new-subscriber notification allowlist. Leaving a deleted ID in that
+	 * This includes per-level template overrides and the level lists of the
+	 * admin new-subscriber notification and the renewal notice. Leaving a deleted ID in that
 	 * list makes the UI show no checked levels while runtime filtering still
 	 * treats the non-empty list as restrictive.
 	 *
@@ -586,15 +617,20 @@ final class EmailService {
 		}
 
 		$templates = (array) get_option( self::OPTION_TEMPLATES, array() );
-		$selected  = $templates['admin_new_subscriber']['levels'] ?? null;
-		if ( ! is_array( $selected ) || ! in_array( $level_id, array_map( 'intval', $selected ), true ) ) {
-			return;
+		$changed   = false;
+		foreach ( array( 'admin_new_subscriber', 'renewal_notice' ) as $key ) {
+			$selected = $templates[ $key ]['levels'] ?? null;
+			if ( ! is_array( $selected ) || ! in_array( $level_id, array_map( 'intval', $selected ), true ) ) {
+				continue;
+			}
+			$templates[ $key ]['levels'] = array_values(
+				array_filter( $selected, static fn( mixed $id ): bool => (int) $id !== $level_id )
+			);
+			$changed                     = true;
 		}
-
-		$templates['admin_new_subscriber']['levels'] = array_values(
-			array_filter( $selected, static fn( mixed $id ): bool => (int) $id !== $level_id )
-		);
-		update_option( self::OPTION_TEMPLATES, $templates, false );
+		if ( $changed ) {
+			update_option( self::OPTION_TEMPLATES, $templates, false );
+		}
 	}
 
 	/**
@@ -640,6 +676,12 @@ final class EmailService {
 			'renewal_reminder'            => array(
 				'subject' => __( 'Your {level_name} subscription expires {expires_date}', 'paywallproject' ),
 				'body'    => __( "Hi {first_name},\n\nThanks for being a member of {site_name}. Your {level_name} subscription is set to expire on {expires_date}.\n\nThis plan doesn't renew automatically, so you'll need to renew to keep your access:\n{manage_url}\n\nAlready renewed? You can safely ignore this email.\n\nThank you for your support,\n{site_name}", 'paywallproject' ),
+				'enabled' => true,
+			),
+			// Sends only for the levels ticked on the Emails screen: none at first.
+			'renewal_notice'              => array(
+				'subject' => __( 'Your {level_name} subscription renews on {renewal_date}', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nThanks for being a member of {site_name}. Your {level_name} subscription renews on {renewal_date}, and we'll charge {renewal_amount} to your card on file.\n\nYou don't need to do anything to keep reading. To update your card or cancel before then, go to your account:\n{manage_url}\n\nThank you for your support,\n{site_name}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'double_opt_in'               => array(
@@ -702,10 +744,11 @@ final class EmailService {
 				'body'    => __( "Hi {first_name},\n\nWe couldn’t take your payment of {amount} for {item_name}. We’ll try again on {retry_date}.\n\nTo keep it going, update your payment method in your account:\n{update_card_url}", 'paywallproject' ),
 				'enabled' => true,
 			),
+			// Off until a publisher turns it on: it never sent before 4.7.0.
 			'cancellation'                => array(
-				'subject' => __( 'Your subscription was canceled', 'paywallproject' ),
-				'body'    => __( 'Your subscription has been canceled. You can re-subscribe any time.', 'paywallproject' ),
-				'enabled' => true,
+				'subject' => __( 'Your subscription ends on {end_date}', 'paywallproject' ),
+				'body'    => __( "Hi {first_name},\n\nAs you asked, {level_name} won’t renew. You keep your access until {end_date}, and you won’t be charged again.\n\nChanged your mind? You can resume it from your account before then:\n{account_url}\n\nThank you,\n{site_name}", 'paywallproject' ),
+				'enabled' => false,
 			),
 			'group_invitation'            => array(
 				'subject' => __( "You've been invited to join {group_name} on {site_name}", 'paywallproject' ),

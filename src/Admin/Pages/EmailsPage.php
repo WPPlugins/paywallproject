@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Admin\Pages;
 
 use PaywallProjectAccess\Emails\EmailService;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\RenewalNotice;
 use PaywallProjectAccess\Support\Settings;
 
 /**
@@ -65,6 +66,7 @@ final class EmailsPage extends BasePage {
 		'gift_purchaser'              => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_link}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}' ),
 		'admin_gift_subscription'     => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}', '{stripe_payment_intent_id}' ),
 		'renewal_reminder'            => array( '{renewal_amount}', '{manage_url}', '{days_remaining}' ),
+		'renewal_notice'              => array( '{renewal_date}', '{renewal_amount}', '{manage_url}', '{days_remaining}' ),
 		'checkout_resume'             => array( '{resume_link}', '{link_expires}' ),
 		'abandoned_checkout'          => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
 		'abandoned_checkout_second'   => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),
@@ -89,7 +91,7 @@ final class EmailsPage extends BasePage {
 	 */
 	private function template_groups(): array {
 		return array(
-			__( 'Subscriber emails', 'paywallproject' )   => array( 'new_subscriber', 'renewal_reminder', 'payment_failed', 'cancellation', 'double_opt_in', 'otp_code' ),
+			__( 'Subscriber emails', 'paywallproject' )   => array( 'new_subscriber', 'renewal_reminder', 'renewal_notice', 'payment_failed', 'cancellation', 'double_opt_in', 'otp_code' ),
 			__( 'Checkout recovery', 'paywallproject' )   => array( 'checkout_resume', 'abandoned_checkout', 'abandoned_checkout_second' ),
 			__( 'Admin notifications', 'paywallproject' ) => array( 'admin_new_subscriber', 'admin_payment_succeeded', 'admin_subscription_canceled', 'admin_subscription_expired', 'admin_gift_subscription', 'admin_shipping_changed' ),
 			__( 'Gift emails', 'paywallproject' )         => array( 'gift_subscription', 'gift_recipient', 'gift_purchaser' ),
@@ -177,6 +179,7 @@ final class EmailsPage extends BasePage {
 			'group_name'               => __( 'Newsroom Team', 'paywallproject' ),
 			'invite_link'              => $site_url . '/?ppaccess_invite=sample',
 			'renewal_amount'           => '$12.00',
+			'renewal_date'             => wp_date( get_option( 'date_format' ), time() + ( 7 * DAY_IN_SECONDS ) ),
 			'days_remaining'           => '14',
 			'manage_url'               => $site_url . '/?ppaccess_account=manage',
 			'update_card_url'          => $site_url . '/?ppaccess_account=billing',
@@ -435,6 +438,39 @@ final class EmailsPage extends BasePage {
 								<div>
 									<input id="renewal_reminder_days" name="renewal_reminder_days" type="text" class="regular-text" value="<?php echo esc_attr( implode( ', ', $reminder_days ) ); ?>" placeholder="30, 14, 1">
 									<p class="description"><?php esc_html_e( 'Comma-separated days before a non-recurring subscription expires — one reminder per day, e.g. "30, 14, 1". Blank disables reminders. Recurring (auto-renewing) plans don\'t receive these, except readers marked to re-subscribe after an import, until they subscribe. Use {days_remaining} in the body to show the countdown.', 'paywallproject' ); ?></p>
+								</div>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( 'renewal_notice' === $key ) : ?>
+							<?php
+							$notice_levels = array_filter( array_map( 'intval', (array) ( $tpl['levels'] ?? array() ) ) );
+							$notice_days   = RenewalNotice::days( $tpl );
+							$renew_levels  = array_filter( $this->container->get( LevelRepository::class )->all(), array( RenewalNotice::class, 'level_can_renew' ) );
+							?>
+							<div class="ppaccess-form-row">
+								<label><?php esc_html_e( 'Send for levels', 'paywallproject' ); ?></label>
+								<div>
+									<?php if ( empty( $renew_levels ) ) : ?>
+										<p class="description" style="margin:0"><?php esc_html_e( 'No renewing levels exist yet.', 'paywallproject' ); ?></p>
+									<?php else : ?>
+										<div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;padding:10px 12px;border:1px solid #e5e7eb;border-radius:6px;background:#fff">
+											<?php foreach ( $renew_levels as $lvl ) : ?>
+												<label style="display:flex;align-items:center;gap:8px;font-size:13px">
+													<input type="checkbox" name="notice_levels[]" value="<?php echo esc_attr( (string) $lvl->id ); ?>" <?php checked( in_array( (int) $lvl->id, $notice_levels, true ) ); ?>>
+													<span><?php echo esc_html( $lvl->name ); ?></span>
+												</label>
+											<?php endforeach; ?>
+										</div>
+										<p class="description" style="margin:6px 0 0"><?php esc_html_e( 'Only readers on the levels you tick get this email. None ticked sends it to nobody. Leave a level unticked if Stripe already emails its readers about upcoming renewals (Stripe Dashboard → Settings → Billing → Subscriptions and emails), or they get two.', 'paywallproject' ); ?></p>
+									<?php endif; ?>
+								</div>
+							</div>
+							<div class="ppaccess-form-row">
+								<label for="notice_days"><?php esc_html_e( 'Send notice days before renewal', 'paywallproject' ); ?></label>
+								<div>
+									<input id="notice_days" name="notice_days" type="text" class="regular-text" value="<?php echo esc_attr( implode( ', ', $notice_days ) ); ?>" placeholder="7">
+									<p class="description"><?php esc_html_e( 'Comma-separated days before Stripe charges a renewal, one notice for each, e.g. "14, 3". Blank means 7. A number as long as a level’s billing period is skipped for that level, so a monthly plan never gets a notice the day after it pays.', 'paywallproject' ); ?></p>
 								</div>
 							</div>
 						<?php endif; ?>

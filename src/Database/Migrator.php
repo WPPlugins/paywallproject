@@ -21,7 +21,7 @@ use PaywallProjectAccess\Support\Capabilities;
 final class Migrator {
 
 	public const OPTION  = 'ppaccess_db_version';
-	public const VERSION = '1.24.4';
+	public const VERSION = '1.24.6';
 
 	public const LOCK     = 'ppaccess_db_migrating';
 	public const LOCK_TTL = 60;
@@ -73,6 +73,7 @@ final class Migrator {
 		( new LevelRepository() )->refresh_addon_index();
 		( new LevelRepository() )->move_included_in();
 		$this->drop_retired();
+		\PaywallProjectAccess\Emails\EmailService::turn_off_cancellation_once();
 		$this->capabilities->add_support_role();
 		update_option( self::OPTION, self::VERSION, true );
 		return true;

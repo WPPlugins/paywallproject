@@ -666,9 +666,10 @@ final class SubscriptionCheckoutService {
 			throw new OperationException( 'ppaccess_addon_no_card', __( 'We could not find a payment method on your account. Update it first.', 'paywallproject' ), 409 );
 		}
 		$level = $this->ensure_stripe_price( $level );
+		// Bought from the add-on list: the level's add-on sale applies.
 		return $level->recurring
 			? $this->create_addon_subscription( $user_id, $level, $customer_id, $payment_method, null, true )
-			: $this->create_addon_payment( $user_id, $level, $customer_id, $payment_method, '' );
+			: $this->create_addon_payment( $user_id, $level, $customer_id, $payment_method, '', null, true );
 	}
 
 	/**
@@ -732,6 +733,13 @@ final class SubscriptionCheckoutService {
 		}
 		if ( $this->level_is_taxable( $level ) ) {
 			$body['automatic_tax[enabled]'] = 'true';
+		}
+		if ( $saved && ! is_array( $coupon ) ) {
+			// From the add-on list: a running add-on sale takes the first payment down.
+			$sale_coupon = ( new \PaywallProjectAccess\Extras\SaleCoupons( $this->stripe ) )->for_sale( $level->addon_sale(), 'level-' . $level->id, $level->name );
+			if ( '' !== $sale_coupon ) {
+				$body['discounts[0][coupon]'] = $sale_coupon;
+			}
 		}
 		if ( is_array( $coupon ) ) {
 			try {
@@ -807,11 +815,12 @@ final class SubscriptionCheckoutService {
 	 * @param string                   $payment_method   Stripe payment method ID.
 	 * @param string                   $card_postal_code Card billing postal code.
 	 * @param array<string,mixed>|null $coupon           Validated coupon, or null.
+	 * @param bool                     $from_list        Bought from the add-on list, where the level's add-on sale applies.
 	 * @return array<string,mixed> Response with status and intent details.
 	 * @throws OperationException When payment cannot be created or processed.
 	 */
-	private function create_addon_payment( int $user_id, Level $level, string $customer_id, string $payment_method, string $card_postal_code, ?array $coupon = null ): array {
-		$amount = $level->resolve_amount_cents( null );
+	private function create_addon_payment( int $user_id, Level $level, string $customer_id, string $payment_method, string $card_postal_code, ?array $coupon = null, bool $from_list = false ): array {
+		$amount = $from_list && null === $coupon && $level->addon_sale()->running() ? $level->addon_sale()->cents() : $level->resolve_amount_cents( null );
 		if ( is_array( $coupon ) ) {
 			try {
 				$amount = $this->subscriptions->discounted_amount_cents( $coupon, $amount, (string) $level->currency );

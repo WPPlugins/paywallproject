@@ -348,7 +348,14 @@ final class StripeGateway implements Gateway {
 		// Extras bought with the plan: one line each on Stripe's page.
 		$extra_line = 1;
 		foreach ( array_filter( (array) ( $args['extra_prices'] ?? array() ) ) as $extra_price ) {
-			$body[ 'line_items[' . $extra_line . '][price]' ]    = (string) $extra_price;
+			if ( is_array( $extra_price ) ) {
+				// A product on sale: its own product at the sale price.
+				$body[ 'line_items[' . $extra_line . '][price_data][product]' ]     = (string) ( $extra_price['product'] ?? '' );
+				$body[ 'line_items[' . $extra_line . '][price_data][unit_amount]' ] = (int) ( $extra_price['unit_amount'] ?? 0 );
+				$body[ 'line_items[' . $extra_line . '][price_data][currency]' ]    = (string) ( $extra_price['currency'] ?? '' );
+			} else {
+				$body[ 'line_items[' . $extra_line . '][price]' ] = (string) $extra_price;
+			}
 			$body[ 'line_items[' . $extra_line . '][quantity]' ] = 1;
 			++$extra_line;
 		}

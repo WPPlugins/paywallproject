@@ -20,6 +20,7 @@ use PaywallProjectAccess\Subscriptions\AddOns;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Subscriptions\SubscriptionService;
 use PaywallProjectAccess\Subscriptions\TransactionRepository;
+use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\Capabilities;
 use PaywallProjectAccess\Support\CurrencyFormatter;
@@ -604,6 +605,49 @@ final class SubscriberDetailPage extends BasePage {
 	}
 
 	/**
+	 * Where an action came from, in words: "self_service" is the reader in
+	 * My Account, "mcp" an AI assistant.
+	 *
+	 * @param string $channel ActorContext channel.
+	 * @return string
+	 */
+	private static function channel_label( string $channel ): string {
+		$labels = array(
+			ActorContext::CHANNEL_ADMIN        => __( 'Admin', 'paywallproject' ),
+			ActorContext::CHANNEL_SELF_SERVICE => __( 'My Account', 'paywallproject' ),
+			ActorContext::CHANNEL_MCP          => __( 'AI assistant', 'paywallproject' ),
+			ActorContext::CHANNEL_CLI          => __( 'WP-CLI', 'paywallproject' ),
+			ActorContext::CHANNEL_WEBHOOK      => __( 'Stripe', 'paywallproject' ),
+		);
+		return $labels[ $channel ] ?? $channel;
+	}
+
+	/**
+	 * An operation id ("paywallproject/change-plan", "change_plan") as words.
+	 *
+	 * @param string $operation Audit operation.
+	 * @return string
+	 */
+	private static function operation_label( string $operation ): string {
+		$words = trim( str_replace( array( '-', '_' ), ' ', (string) preg_replace( '#^paywallproject/#', '', $operation ) ) );
+		return '' !== $words ? ucfirst( $words ) : $operation;
+	}
+
+	/**
+	 * The result badge's text.
+	 *
+	 * @param string $result Audit result.
+	 * @return string
+	 */
+	private static function result_label( string $result ): string {
+		$labels = array(
+			'succeeded' => __( 'Succeeded', 'paywallproject' ),
+			'failed'    => __( 'Failed', 'paywallproject' ),
+		);
+		return $labels[ $result ] ?? $result;
+	}
+
+	/**
 	 * Render the subscriber's audit rows.
 	 *
 	 * @param int $user_id Subscriber user id.
@@ -636,16 +680,16 @@ final class SubscriberDetailPage extends BasePage {
 						} elseif ( str_contains( (string) $row['operation'], 'resume' ) ) {
 							$action = __( 'Resume', 'paywallproject' );
 						} else {
-							$action = (string) $row['operation'];
+							$action = self::operation_label( (string) $row['operation'] );
 						}
 						?>
 						<tr>
 							<td><?php echo esc_html( (string) wp_date( 'Y-m-d H:i', (int) strtotime( $row['created_at'] . ' UTC' ) ) ); ?></td>
 							<td><?php echo esc_html( $action ); ?></td>
 							<td><?php echo esc_html( $actor ? $actor->display_name : __( 'System', 'paywallproject' ) ); ?></td>
-							<td><?php echo esc_html( (string) $row['channel'] ); ?></td>
+							<td><?php echo esc_html( self::channel_label( (string) $row['channel'] ) ); ?></td>
 							<td>
-								<span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( (string) $row['result'] ); ?>"><?php echo esc_html( (string) $row['result'] ); ?></span>
+								<span class="ppaccess-status-badge ppaccess-status-<?php echo esc_attr( (string) $row['result'] ); ?>"><?php echo esc_html( self::result_label( (string) $row['result'] ) ); ?></span>
 								<?php if ( ! empty( $row['error'] ) ) : ?>
 									<div style="font-size:12px;color:#6b7280;margin-top:4px"><?php echo esc_html( (string) $row['error'] ); ?></div>
 								<?php endif; ?>

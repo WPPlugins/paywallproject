@@ -111,14 +111,13 @@ final class DflipBooks {
 		}
 		$books = get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'numberposts'      => 5,
-				'orderby'          => 'date',
-				'order'            => 'DESC',
-				'suppress_filters' => true,
-				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Runs only on the access-denied page.
+				'post_type'   => self::POST_TYPE,
+				'post_status' => 'any',
+				'fields'      => 'ids',
+				'numberposts' => 5,
+				'orderby'     => 'date',
+				'order'       => 'DESC',
+				'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Runs only on the access-denied page.
 					array(
 						'key'     => '_dflip_data',
 						'value'   => $relative,
@@ -163,11 +162,10 @@ final class DflipBooks {
 	public static function all_pdf_attachments( ProtectedFiles $files ): array {
 		$books = get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'numberposts'      => -1,
-				'suppress_filters' => true,
+				'post_type'   => self::POST_TYPE,
+				'post_status' => 'any',
+				'fields'      => 'ids',
+				'numberposts' => -1,
 			)
 		);
 		$ids   = array();

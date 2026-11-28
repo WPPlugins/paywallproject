@@ -74,10 +74,12 @@
 				if ( size ) { size.hidden = ! on; }
 				if ( ! on ) { return; }
 				var amount = parseInt( row.getAttribute( 'data-amount' ), 10 ) || 0;
+				// On sale, the first charge is lower than what it renews at.
+				var renews = row.hasAttribute( 'data-renews' ) ? ( parseInt( row.getAttribute( 'data-renews' ), 10 ) || 0 ) : amount;
 				currency = row.getAttribute( 'data-currency' ) || currency;
 				today += amount;
-				if ( row.getAttribute( 'data-billing' ) === 'month' ) { monthly += amount; }
-				if ( row.getAttribute( 'data-billing' ) === 'year' ) { yearly += amount; }
+				if ( row.getAttribute( 'data-billing' ) === 'month' ) { monthly += renews; }
+				if ( row.getAttribute( 'data-billing' ) === 'year' ) { yearly += renews; }
 				if ( row.getAttribute( 'data-billing' ) === 'other' ) { other = true; }
 				if ( row.getAttribute( 'data-physical' ) === '1' ) { ships = true; }
 			} );
@@ -389,6 +391,9 @@
 		var form = card.querySelector( '[data-ppaccess-extras-add]' );
 		if ( form ) {
 			bindList( form );
+			// No card on file: a card field in the box, saved before buying.
+			var cardBox = form.querySelector( '[data-ppaccess-add-card]' );
+			var newCard = cardBox ? paymentField( cardBox.querySelector( '[data-ppaccess-add-card-element]' ), cardBox.getAttribute( 'data-currency' ), 'card' ) : null;
 			form.addEventListener( 'submit', function ( event ) {
 				event.preventDefault();
 				var result = form.querySelector( '.ppaccess-form-result' );
@@ -402,22 +407,44 @@
 				if ( ! chosen.length ) { say( __( 'Pick at least one.', 'paywallproject' ), true ); return; }
 				button.disabled = true;
 				say( __( 'Adding…', 'paywallproject' ), false );
-				post( '/public/extras/purchase', { extras: chosen, ship_to: shipTo( form ) } ).then( function ( res ) {
+				var expected = 0;
+				form.querySelectorAll( ROWS ).forEach( function ( row ) {
+					var box = row.querySelector( 'input[type="checkbox"]' );
+					if ( box && box.checked ) { expected += parseInt( row.getAttribute( 'data-amount' ), 10 ) || 0; }
+				} );
+				if ( cardBox && ! newCard ) {
+					button.disabled = false;
+					say( __( 'Could not open the payment form. Please try again.', 'paywallproject' ), true );
+					return;
+				}
+				var saved = newCard ? newCard.save() : Promise.resolve( '' );
+				saved.then( function ( pm ) {
+					var body = { extras: chosen, ship_to: shipTo( form ), expected_cents: expected };
+					if ( pm ) { body.payment_method = pm; }
+					return post( '/public/extras/purchase', body );
+				} ).then( function ( res ) {
 					if ( ! res.ok ) {
 						button.disabled = false;
 						say( ( res.body && res.body.message ) || __( 'Could not add the add-ons.', 'paywallproject' ), true );
+						// A sale started or ended: show the new prices.
+						if ( res.body && res.body.code === 'ppaccess_extra_price_changed' ) {
+							setTimeout( function () { window.location.reload(); }, 4000 );
+						}
 						return;
 					}
 					var secrets = ( res.body && res.body.client_secrets ) || [];
 					var done = secrets.length ? confirmAll( stripeClient(), secrets ) : Promise.resolve( null );
 					return done.then( function ( failed ) {
 						if ( failed ) { button.disabled = false; say( failed, true ); return; }
+						if ( document.querySelector( '[data-ppaccess-from-promo]' ) && typeof window.minilytics === 'function' ) {
+							window.minilytics( 'goal', 'promo_bar_purchase', { total: String( expected ) } );
+						}
 						say( ( res.body && res.body.message ) || __( 'Your add-ons were added.', 'paywallproject' ), false );
 						window.location.reload();
 					} );
-				} ).catch( function () {
+				} ).catch( function ( err ) {
 					button.disabled = false;
-					say( __( 'Network error.', 'paywallproject' ), true );
+					say( ( err && err.message ) || __( 'Network error.', 'paywallproject' ), true );
 				} );
 			} );
 		}

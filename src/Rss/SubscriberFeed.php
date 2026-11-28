@@ -241,7 +241,38 @@ final class SubscriberFeed {
 	 * feed template, which picks up the already-authenticated context.
 	 */
 	public function render_feed(): void {
+		add_action( 'rss2_ns', array( $this, 'print_media_namespace' ) );
+		add_action( 'rss2_item', array( $this, 'print_featured_image' ) );
 		load_template( ABSPATH . WPINC . '/feed-rss2.php' );
+	}
+
+	/**
+	 * Declare the Media RSS namespace on the feed's root element.
+	 */
+	public function print_media_namespace(): void {
+		echo "xmlns:media=\"http://search.yahoo.com/mrss/\"\n";
+	}
+
+	/**
+	 * Print the current item's featured image as a Media RSS tag, where
+	 * aggregators look for an article's lead image.
+	 */
+	public function print_featured_image(): void {
+		$image_id = (int) get_post_thumbnail_id();
+		if ( $image_id <= 0 ) {
+			return;
+		}
+		$image = wp_get_attachment_image_src( $image_id, 'full' );
+		if ( ! is_array( $image ) ) {
+			return;
+		}
+		printf(
+			"<media:content url=\"%s\" medium=\"image\" type=\"%s\" width=\"%d\" height=\"%d\" />\n",
+			esc_url( (string) $image[0] ),
+			esc_attr( (string) get_post_mime_type( $image_id ) ),
+			(int) $image[1],
+			(int) $image[2]
+		);
 	}
 
 	/**

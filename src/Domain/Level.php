@@ -85,6 +85,9 @@ final class Level {
 	 * @param int[]       $offer_levels Other levels a reader buying this one may add at checkout, each its own subscription at its own price.
 	 * @param int[]       $offer_extras Products (extras) a reader buying this one may add at checkout.
 	 * @param int[]       $include_levels Other levels this one already includes: it opens what they open, its readers are never offered them, and moving to it ends them as add-ons.
+	 * @param float|null  $addon_sale_price  Sale price when bought as an add-on, or null for none.
+	 * @param int|null    $addon_sale_starts When that sale starts (timestamp), or null.
+	 * @param int|null    $addon_sale_ends   When that sale ends (timestamp), or null.
 	 */
 	public function __construct(
 		public int $id,
@@ -151,6 +154,9 @@ final class Level {
 		public array $offer_levels = array(),
 		public array $offer_extras = array(),
 		public array $include_levels = array(),
+		public ?float $addon_sale_price = null,
+		public ?int $addon_sale_starts = null,
+		public ?int $addon_sale_ends = null,
 	) {}
 
 	/**
@@ -160,6 +166,7 @@ final class Level {
 	 * @return self
 	 */
 	public static function from_row( array $row ): self {
+		$addon_sale = SalePrice::from_columns( (float) ( $row['price'] ?? 0 ), $row['addon_sale_price'] ?? null, $row['addon_sale_starts'] ?? null, $row['addon_sale_ends'] ?? null );
 		return new self(
 			id: (int) $row['id'],
 			slug: (string) $row['slug'],
@@ -223,6 +230,9 @@ final class Level {
 			offer_levels: array_values( array_filter( array_map( 'absint', self::decode_array( $row['offer_levels'] ?? null, array() ) ) ) ),
 			offer_extras: array_values( array_filter( array_map( 'absint', self::decode_array( $row['offer_extras'] ?? null, array() ) ) ) ),
 			include_levels: array_values( array_filter( array_map( 'absint', self::decode_array( $row['include_levels'] ?? null, array() ) ) ) ),
+			addon_sale_price: $addon_sale->sale,
+			addon_sale_starts: $addon_sale->starts,
+			addon_sale_ends: $addon_sale->ends,
 		);
 	}
 
@@ -333,7 +343,19 @@ final class Level {
 			'offer_levels'           => $this->offer_levels,
 			'offer_extras'           => $this->offer_extras,
 			'include_levels'         => $this->include_levels,
+			'addon_sale_price'       => $this->addon_sale_price,
+			'addon_sale_starts'      => $this->addon_sale_starts,
+			'addon_sale_ends'        => $this->addon_sale_ends,
 		);
+	}
+
+	/**
+	 * The sale price for buying this level as an add-on, set or not.
+	 *
+	 * @return SalePrice
+	 */
+	public function addon_sale(): SalePrice {
+		return new SalePrice( (float) $this->price, $this->addon_sale_price, $this->addon_sale_starts, $this->addon_sale_ends );
 	}
 
 	/**

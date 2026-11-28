@@ -127,11 +127,109 @@ final class ExtrasPage extends BasePage {
 						<?php endif; ?>
 					</td>
 					<td><?php echo null === $extra->stock ? esc_html__( 'Unlimited', 'paywallproject' ) : esc_html( (string) $extra->stock ); ?></td>
-					<td><?php echo Extra::ARCHIVED === $extra->status ? esc_html__( 'Archived', 'paywallproject' ) : esc_html__( 'On sale', 'paywallproject' ); ?></td>
+					<td><?php echo Extra::ARCHIVED === $extra->status ? esc_html__( 'Archived', 'paywallproject' ) : esc_html__( 'Active', 'paywallproject' ); ?></td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php
+		$this->render_promo_bar( $extras );
+	}
+
+	/**
+	 * The promo bar's settings.
+	 *
+	 * @param Extra[] $extras Products.
+	 * @return void
+	 */
+	private function render_promo_bar( array $extras ): void {
+		$settings = $this->container->get( Settings::class );
+		$featured = \PaywallProjectAccess\Frontend\PromoBar::featured( $settings );
+		$local    = static function ( int $ts ): string {
+			return $ts > 0 ? wp_date( 'Y-m-d\TH:i', $ts ) : '';
+		};
+		$offered  = array();
+		foreach ( $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->all() as $level ) {
+			foreach ( (array) $level->offer_levels as $id ) {
+				$offered[ (int) $id ] = true;
+			}
+		}
+		$choices = array();
+		foreach ( $extras as $extra ) {
+			if ( Extra::ACTIVE === $extra->status ) {
+				$choices[ 'extra:' . $extra->id ] = $extra->name;
+			}
+		}
+		foreach ( $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->all() as $level ) {
+			if ( isset( $offered[ $level->id ] ) ) {
+				/* translators: %s: level name. */
+				$choices[ 'level:' . $level->id ] = sprintf( __( '%s (add-on level)', 'paywallproject' ), $level->name );
+			}
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ppaccess-card ppaccess-promo-settings" style="padding:8px 24px;max-width:760px;margin-top:24px" data-ppaccess-promo-settings>
+			<?php wp_nonce_field( 'ppaccess_save_promo_bar' ); ?>
+			<input type="hidden" name="action" value="ppaccess_save_promo_bar">
+			<h2 style="margin:16px 0 4px"><?php esc_html_e( 'Promo bar', 'paywallproject' ); ?></h2>
+			<p class="description" style="margin:0 0 8px"><?php esc_html_e( 'A bar at the top of every page for signed-in subscribers, such as for Black Friday. It names the add-ons their level offers that they don’t have yet, and its button opens My Account with them ready to add on the card they already pay with. Readers with nothing left to add don’t see it.', 'paywallproject' ); ?></p>
+			<div class="ppaccess-form-row">
+				<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Show it', 'paywallproject' ); ?></span>
+				<div><label><input type="checkbox" name="promo_bar_enabled" value="1" <?php checked( 1, (int) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::ENABLED, 0 ) ); ?>> <?php esc_html_e( 'Show the promo bar', 'paywallproject' ); ?></label></div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess-promo-message"><?php esc_html_e( 'Message', 'paywallproject' ); ?></label>
+				<div>
+					<input type="text" id="ppaccess-promo-message" name="promo_bar_message" class="large-text" value="<?php echo esc_attr( (string) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::MESSAGE, '' ) ); ?>" placeholder="<?php esc_attr_e( 'Black Friday: {items} are on sale for subscribers.', 'paywallproject' ); ?>">
+					<p class="description"><?php esc_html_e( '{items} becomes the names of what the reader can add. Leave empty for a standard message that lists them.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess-promo-button"><?php esc_html_e( 'Button', 'paywallproject' ); ?></label>
+				<div><input type="text" id="ppaccess-promo-button" name="promo_bar_button" class="regular-text" value="<?php echo esc_attr( (string) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::BUTTON, '' ) ); ?>" placeholder="<?php esc_attr_e( 'See add-ons', 'paywallproject' ); ?>"></div>
+			</div>
+			<div class="ppaccess-form-row">
+				<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Dates', 'paywallproject' ); ?></span>
+				<div>
+					<div style="display:flex;gap:16px;flex-wrap:wrap">
+						<label><?php esc_html_e( 'Starts', 'paywallproject' ); ?><br><input type="datetime-local" name="promo_bar_starts" value="<?php echo esc_attr( $local( (int) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::STARTS, 0 ) ) ); ?>"></label>
+						<label><?php esc_html_e( 'Ends', 'paywallproject' ); ?><br><input type="datetime-local" name="promo_bar_ends" value="<?php echo esc_attr( $local( (int) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::ENDS, 0 ) ) ); ?>"></label>
+					</div>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %s: the site's timezone, such as America/New_York. */
+							esc_html__( 'Optional. Leave Starts empty to show it now and Ends empty to show it until you turn it off. Times are in %s.', 'paywallproject' ),
+							esc_html( wp_timezone_string() )
+						);
+						?>
+					</p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Signed-out visitors', 'paywallproject' ); ?></span>
+				<div>
+					<label><input type="checkbox" name="promo_bar_guest_enabled" value="1" <?php checked( 1, (int) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::GUEST_ENABLED, 0 ) ); ?>> <?php esc_html_e( 'Also show a bar to visitors who aren’t signed in', 'paywallproject' ); ?></label>
+					<input type="text" name="promo_bar_guest_message" class="large-text" style="margin-top:8px" value="<?php echo esc_attr( (string) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::GUEST_MESSAGE, '' ) ); ?>" placeholder="<?php esc_attr_e( 'Our sale is on. Subscribe today and add extras for less.', 'paywallproject' ); ?>" aria-label="<?php esc_attr_e( 'Message for signed-out visitors', 'paywallproject' ); ?>">
+					<input type="text" name="promo_bar_guest_button" class="regular-text" style="margin-top:8px" value="<?php echo esc_attr( (string) $settings->get( \PaywallProjectAccess\Frontend\PromoBar::GUEST_BUTTON, '' ) ); ?>" placeholder="<?php esc_attr_e( 'See plans', 'paywallproject' ); ?>" aria-label="<?php esc_attr_e( 'Button for signed-out visitors', 'paywallproject' ); ?>">
+					<p class="description"><?php esc_html_e( 'Its button goes to your subscribe page, where checkout shows the sale prices. It also links “Already a subscriber? Sign in”, which signs subscribers in and opens My Account with their add-ons ready to add. It uses the same dates.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<?php if ( array() !== $choices ) : ?>
+				<div class="ppaccess-form-row">
+					<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Feature', 'paywallproject' ); ?></span>
+					<div>
+						<fieldset style="display:flex;flex-direction:column;gap:6px">
+							<legend class="screen-reader-text"><?php esc_html_e( 'Feature', 'paywallproject' ); ?></legend>
+							<?php foreach ( $choices as $key => $label ) : ?>
+								<label><input type="checkbox" name="promo_bar_items[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $featured, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+							<?php endforeach; ?>
+						</fieldset>
+						<p class="description"><?php esc_html_e( 'Leave all unticked to feature everything each reader’s level offers. Tick some to feature only those.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+			<?php endif; ?>
+			<p style="margin:12px 0 18px"><button type="submit" class="ppaccess-button"><?php esc_html_e( 'Save promo bar', 'paywallproject' ); ?></button></p>
+		</form>
 		<?php
 	}
 
@@ -201,7 +299,34 @@ final class ExtrasPage extends BasePage {
 							<label><input type="radio" name="billing" value="month" <?php checked( Extra::MONTH, $billing ); ?>> <?php esc_html_e( 'Monthly', 'paywallproject' ); ?></label>
 							<label><input type="radio" name="billing" value="year" <?php checked( Extra::YEAR, $billing ); ?>> <?php esc_html_e( 'Yearly', 'paywallproject' ); ?></label>
 						</fieldset>
-						<p class="description"><?php esc_html_e( 'Monthly and yearly products are their own subscription on the reader’s card. One on the plan’s schedule renews on the plan’s date. Each recurring product pays the platform fee; one-time physical items do not.', 'paywallproject' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Monthly and yearly products are their own subscription on the reader’s card, renewing on the day they were bought. Each recurring product pays the platform fee; one-time physical items do not.', 'paywallproject' ); ?></p>
+					</div>
+				</div>
+
+				<?php
+				$sale       = $is_edit ? $extra->sale() : null;
+				$sale_local = static fn( ?int $ts ): string => null === $ts ? '' : wp_date( 'Y-m-d\TH:i', $ts );
+				?>
+				<div class="ppaccess-form-row" data-ppaccess-sale-row<?php echo Extra::ONCE === $billing ? '' : ' hidden'; ?>>
+					<label for="ppaccess-extra-sale-price"><?php esc_html_e( 'Sale price', 'paywallproject' ); ?></label>
+					<div>
+						<input type="number" id="ppaccess-extra-sale-price" name="sale_price" min="0.5" step="0.01" style="width:120px" value="<?php echo esc_attr( $sale && null !== $sale->sale ? number_format( $sale->sale, 2, '.', '' ) : '' ); ?>" placeholder="<?php esc_attr_e( 'None', 'paywallproject' ); ?>"> <?php echo esc_html( $currency ); ?>
+						<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px">
+							<label><?php esc_html_e( 'Starts', 'paywallproject' ); ?><br><input type="datetime-local" name="sale_starts" value="<?php echo esc_attr( $sale ? $sale_local( $sale->starts ) : '' ); ?>"></label>
+							<label><?php esc_html_e( 'Ends', 'paywallproject' ); ?><br><input type="datetime-local" name="sale_ends" value="<?php echo esc_attr( $sale ? $sale_local( $sale->ends ) : '' ); ?>"></label>
+						</div>
+						<p class="description">
+							<?php
+							printf(
+								/* translators: %s: the site's timezone, such as America/New_York. */
+								esc_html__( 'Optional, for a sale such as Black Friday. Readers see the regular price crossed out and pay the sale price while it runs. Only one-time products go on sale. Leave Starts empty to start now and Ends empty to run until you clear it. Times are in %s.', 'paywallproject' ),
+								esc_html( wp_timezone_string() )
+							);
+							?>
+						</p>
+						<?php if ( $sale && $sale->running() ) : ?>
+							<p class="ppaccess-badge ppaccess-badge--ok" style="display:inline-block;margin:4px 0 0"><?php esc_html_e( 'On sale now', 'paywallproject' ); ?></p>
+						<?php endif; ?>
 					</div>
 				</div>
 
@@ -222,6 +347,15 @@ final class ExtrasPage extends BasePage {
 				<?php
 				\PaywallProjectAccess\Support\InlineAssets::script(
 					<<<'PPACCESS_JS'
+				(function () {
+					// The sale price is for one-time products only.
+					var sale = document.querySelector('[data-ppaccess-sale-row]');
+					document.querySelectorAll('input[name="billing"]').forEach(function (radio) {
+						radio.addEventListener('change', function () {
+							if (sale && radio.checked) { sale.hidden = radio.value !== 'once'; }
+						});
+					});
+				}());
 				(function () {
 					var row = document.querySelector('[data-ppaccess-extra-kind]');
 					if (!row) { return; }

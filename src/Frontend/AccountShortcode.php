@@ -354,6 +354,21 @@ final class AccountShortcode {
 		}
 		$panels['profile'] = array( __( 'Profile', 'paywallproject' ), $profile . $more );
 
+		$modals = ( $show_cancel ? $this->render_cancel_modal( $user_id ) : '' )
+			. ( $show_resume ? $this->render_resume_modal( $user_id ) : '' );
+		return $this->render_tabbed_account( $user, $panels, $modals );
+	}
+
+	/**
+	 * The page around the tabs: greeting, tab row, one panel per tab, Sign
+	 * out, then any dialogs.
+	 *
+	 * @param \WP_User|false                         $user   Current user.
+	 * @param array<string,array{0:string,1:string}> $panels Tab key => label and escaped HTML.
+	 * @param string                                 $modals Dialogs, escaped HTML.
+	 * @return string HTML.
+	 */
+	private function render_tabbed_account( $user, array $panels, string $modals = '' ): string {
 		$html  = '<div class="ppaccess-account ppaccess-account--sections" data-ppaccess-account-tabs>';
 		$html .= $this->render_greeting( $user );
 		$html .= $this->render_account_nav( array_map( static fn( array $p ): string => $p[0], $panels ) );
@@ -364,12 +379,7 @@ final class AccountShortcode {
 		}
 		$html .= $this->render_account_footer();
 		$html .= '</div>';
-		if ( $show_cancel ) {
-			$html .= $this->render_cancel_modal( $user_id );
-		}
-		if ( $show_resume ) {
-			$html .= $this->render_resume_modal( $user_id );
-		}
+		$html .= $modals;
 		$html .= $this->render_card_panel( $html );
 		$html .= '</div>';
 		return $html;
@@ -662,8 +672,8 @@ final class AccountShortcode {
 
 	/**
 	 * Account page for a group owner without a subscriber record, or a group
-	 * member: add-ons, profile, extra content and footer, then the group
-	 * section.
+	 * member: the same tabs as everyone else, opening on Group account, then
+	 * any add-ons, orders and billing history, and Profile.
 	 *
 	 * @param int            $user_id Current user ID.
 	 * @param \WP_User|false $user    Current user object.
@@ -671,17 +681,27 @@ final class AccountShortcode {
 	 * @return string HTML.
 	 */
 	private function render_group_only_account( int $user_id, $user, ?string $content ): string {
-		$html  = '<div class="ppaccess-account">';
-		$html .= '<header class="ppaccess-account-header"><h2>' . esc_html__( 'My account', 'paywallproject' ) . '</h2></header>';
-		$html .= $this->render_extras_cards( $user_id );
-		$html .= $this->render_profile_card( $user_id, $user );
-		$html .= $this->render_extra_content_card( $content );
-		$html .= '<div class="ppaccess-form-result" role="status" aria-live="polite"></div>';
-		$html .= $this->render_account_footer();
-		$html .= $this->render_card_panel( $html );
-		$html .= '</div>';
-
-		return $html . $this->render_group_section( $user_id );
+		$view   = $this->extras_view();
+		$addons = trim( $this->render_extras_cards( $user_id ) );
+		$orders = $view ? trim( $view->orders_section( $user_id ) ) : '';
+		$panels = array( 'group' => array( __( 'Group account', 'paywallproject' ), $this->render_group_section( $user_id ) ) );
+		if ( '' !== $addons ) {
+			$panels['subscriptions'] = array( __( 'Subscriptions', 'paywallproject' ), $addons );
+		}
+		if ( '' !== $orders ) {
+			$panels['orders'] = array( __( 'Orders & delivery', 'paywallproject' ), $orders );
+		}
+		$billing = $this->render_billing_section( $user_id );
+		if ( '' !== $billing ) {
+			$panels['billing'] = array( __( 'Billing history', 'paywallproject' ), $billing );
+		}
+		$panels['profile'] = array(
+			__( 'Profile', 'paywallproject' ),
+			$this->render_profile_card( $user_id, $user, $this->render_feed_card( $user_id ) )
+				. trim( $this->render_integration_cards( $user_id ) )
+				. $this->render_extra_content_card( $content ),
+		);
+		return $this->render_tabbed_account( $user, $panels );
 	}
 
 	/**
@@ -1160,7 +1180,9 @@ final class AccountShortcode {
 		}
 		$message = trim( (string) $this->settings->get( 'shipping_note_message', '' ) );
 		$email   = sanitize_email( (string) $this->settings->get( 'shipping_note_email', '' ) );
-		if ( '' === $message ) {
+		// Wording that points at {email} with no address to put there would
+		// read "email us at ." so it falls back to the plain sentence.
+		if ( '' === $message || ( '' === $email && str_contains( $message, '{email}' ) ) ) {
 			$message = '' !== $email ? self::default_shipping_note() : __( 'To change your shipping address, contact us.', 'paywallproject' );
 		}
 		$link = '' !== $email ? '<a href="' . esc_url( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a>' : '';
@@ -1470,7 +1492,8 @@ final class AccountShortcode {
 	}
 
 	/**
-	 * Render the group account section for the account page.
+	 * The Group account tab: the group and its seats, a row per member, and
+	 * Add a member in a dialog. A member sees which group they belong to.
 	 *
 	 * @param int $user_id Current user ID.
 	 * @return string HTML or empty string.
@@ -1483,111 +1506,107 @@ final class AccountShortcode {
 
 		$role    = (string) get_user_meta( $user_id, GroupAccount::USER_META_ROLE, true );
 		$members = $group->members();
+		$html    = '';
+		usort(
+			$members,
+			static fn( $a, $b ): int => (int) ( GroupAccount::ROLE_OWNER !== get_user_meta( $a->ID, GroupAccount::USER_META_ROLE, true ) )
+				<=> (int) ( GroupAccount::ROLE_OWNER !== get_user_meta( $b->ID, GroupAccount::USER_META_ROLE, true ) )
+		);
 
-		ob_start();
-		try {
-			if ( isset( $_GET['ppaccess_group_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice text, escaped on output.
-				echo '<div class="ppaccess-notice" style="margin:12px 0;padding:10px 14px;background:#f0fdf4;border:1px solid #86efac;border-radius:4px;color:#166534"><p style="margin:0">' . esc_html( sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_group_notice'] ) ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice text, escaped on output.
-			}
-			?>
-		<div class="ppaccess-account ppaccess-account--card">
-			<h2><?php esc_html_e( 'Group Account', 'paywallproject' ); ?></h2>
-
-			<?php if ( GroupAccount::ROLE_OWNER === $role ) : ?>
-				<p>
-					<?php
-					printf(
-						/* translators: 1: used seats, 2: total seats */
-						esc_html__( 'Using %1$d of %2$d seats.', 'paywallproject' ),
-						(int) count( $members ),
-						(int) $group->seats
-					);
-					?>
-				</p>
-
-				<hr>
-				<h3><?php esc_html_e( 'Members', 'paywallproject' ); ?></h3>
-				<table style="width:100%;border-collapse:collapse;font-size:0.9em">
-					<thead>
-						<tr style="text-align:left;border-bottom:1px solid #e5e7eb">
-							<th style="padding:6px 8px"><?php esc_html_e( 'Name', 'paywallproject' ); ?></th>
-							<th style="padding:6px 8px"><?php esc_html_e( 'Email', 'paywallproject' ); ?></th>
-							<th style="padding:6px 8px"><?php esc_html_e( 'Status', 'paywallproject' ); ?></th>
-							<th style="padding:6px 8px"></th>
-						</tr>
-					</thead>
-					<tbody>
-						<?php foreach ( $members as $member ) : ?>
-							<?php
-							$m_role         = (string) get_user_meta( $member->ID, GroupAccount::USER_META_ROLE, true );
-							$m_status       = (string) get_user_meta( $member->ID, GroupAccount::USER_META_STATUS, true );
-							$m_name         = trim( $member->first_name . ' ' . $member->last_name );
-							$m_display_name = '' !== $m_name ? $m_name : $member->user_email;
-							?>
-							<tr style="border-bottom:1px solid #f3f4f6">
-								<td style="padding:6px 8px"><?php echo esc_html( $m_display_name ); ?></td>
-								<td style="padding:6px 8px"><?php echo esc_html( $member->user_email ); ?></td>
-								<td style="padding:6px 8px"><?php echo esc_html( $m_status ); ?></td>
-								<td style="padding:6px 8px">
-									<?php if ( GroupAccount::ROLE_MEMBER === $m_role ) : ?>
-										<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'ppaccess_group_remove', $member->ID ), 'ppaccess_group_remove', 'ppaccess_remove_nonce' ) ); ?>" style="color:#dc2626;font-size:0.85em"><?php esc_html_e( 'Remove', 'paywallproject' ); ?></a>
-									<?php endif; ?>
-									<?php if ( GroupAccount::MEMBER_STATUS_PENDING === $m_status ) : ?>
-										&nbsp;<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'ppaccess_group_resend', $member->ID ), 'ppaccess_group_resend', 'ppaccess_resend_nonce' ) ); ?>" style="font-size:0.85em"><?php esc_html_e( 'Resend invite', 'paywallproject' ); ?></a>
-									<?php endif; ?>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-					</tbody>
-				</table>
-
-				<?php if ( $group->has_open_seats() ) : ?>
-					<hr>
-					<h3><?php esc_html_e( 'Add a Member', 'paywallproject' ); ?></h3>
-					<form class="ppaccess-group-add-member" method="post" action="">
-						<?php wp_nonce_field( 'ppaccess_group_add_member', 'ppaccess_group_nonce' ); ?>
-						<div class="ppaccess-profile-fields">
-							<p>
-								<label><?php esc_html_e( 'First name', 'paywallproject' ); ?><br>
-								<input type="text" name="ppaccess_first_name" required class="ppaccess-input"></label>
-							</p>
-							<p>
-								<label><?php esc_html_e( 'Last name', 'paywallproject' ); ?><br>
-								<input type="text" name="ppaccess_last_name" required class="ppaccess-input"></label>
-							</p>
-							<p>
-								<label><?php esc_html_e( 'Email address', 'paywallproject' ); ?><br>
-								<input type="email" name="ppaccess_email" required class="ppaccess-input"></label>
-							</p>
-							<button type="submit" class="ppaccess-button" style="display:inline-block;padding:10px 20px;background:#1e2747;color:#fff;border:0;border-radius:6px;font-weight:500;cursor:pointer;font-family:inherit;font-size:inherit;line-height:normal;-webkit-appearance:none;appearance:none;"><?php esc_html_e( 'Add Member', 'paywallproject' ); ?></button>
-						</div>
-					</form>
-				<?php else : ?>
-					<p style="font-size:0.9em;opacity:0.7"><?php esc_html_e( 'All seats are filled.', 'paywallproject' ); ?></p>
-				<?php endif; ?>
-
-			<?php else : ?>
-				<?php
-				$owner = get_user_by( 'id', $group->owner_id );
-				?>
-				<p>
-					<?php
-					printf(
-						/* translators: %s: group name */
-						esc_html__( 'You are a member of %s.', 'paywallproject' ),
-						'<strong>' . esc_html( $group->name ) . '</strong>'
-					);
-					?>
-				</p>
-				<?php if ( $owner ) : ?>
-					<p style="font-size:0.9em;opacity:0.7"><?php esc_html_e( 'Group owner:', 'paywallproject' ); ?> <?php echo esc_html( $owner->user_email ); ?></p>
-				<?php endif; ?>
-			<?php endif; ?>
-		</div>
-			<?php
-		} finally {
-			$html = (string) ob_get_clean();
+		// After adding, removing or resending, the handler comes back here
+		// with a notice; the tab script opens this tab when it finds one.
+		if ( isset( $_GET['ppaccess_group_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice text, escaped on output.
+			$html .= '<div class="ppaccess-account-notice" role="status" data-ppaccess-tab-notice>' . esc_html( sanitize_text_field( wp_unslash( (string) $_GET['ppaccess_group_notice'] ) ) ) . '</div>'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice text, escaped on output.
 		}
+
+		if ( GroupAccount::ROLE_OWNER !== $role ) {
+			$owner = get_user_by( 'id', $group->owner_id );
+			$html .= '<section class="ppaccess-account-section ppaccess-group" data-ppaccess-group>';
+			$html .= '<h2 class="ppaccess-account-section-title">' . esc_html__( 'Group account', 'paywallproject' ) . '</h2>';
+			$html .= '<div class="ppaccess-account-rows"><div class="ppaccess-account-row"><div>';
+			$html .= '<span class="ppaccess-account-row-label">' . esc_html( $group->name ) . '</span>';
+			$html .= '<span class="ppaccess-account-row-value">' . esc_html__( 'Your access comes with this group.', 'paywallproject' ) . '</span>';
+			$html .= '</div></div>';
+			if ( $owner ) {
+				$html .= '<div class="ppaccess-account-row"><div><span class="ppaccess-account-row-label">' . esc_html__( 'Group owner', 'paywallproject' ) . '</span><span class="ppaccess-account-row-value">' . esc_html( $owner->user_email ) . '</span></div></div>';
+			}
+			return $html . '</div></section>';
+		}
+
+		$used  = count( $members );
+		$seats = max( 1, (int) $group->seats );
+		$html .= '<section class="ppaccess-account-section ppaccess-group" data-ppaccess-group>';
+		$html .= '<h2 class="ppaccess-account-section-title">' . esc_html__( 'Group account', 'paywallproject' ) . '</h2>';
+		$html .= '<div class="ppaccess-account-rows"><div class="ppaccess-account-row ppaccess-group-seats"><div>';
+		$html .= '<span class="ppaccess-account-row-label">' . esc_html( '' !== $group->name ? $group->name : __( 'Your group', 'paywallproject' ) ) . '</span>';
+		/* translators: 1: used seats, 2: total seats */
+		$html .= '<span class="ppaccess-account-row-value">' . esc_html( sprintf( __( 'Using %1$d of %2$d seats.', 'paywallproject' ), $used, (int) $group->seats ) ) . '</span>';
+		$html .= '<span class="ppaccess-group-meter" aria-hidden="true"><span style="width:' . esc_attr( (string) min( 100, (int) round( 100 * $used / $seats ) ) ) . '%"></span></span>';
+		$html .= '</div></div></div></section>';
+
+		$html .= '<section class="ppaccess-account-section ppaccess-group-members" data-ppaccess-group-members>';
+		$html .= '<h2 class="ppaccess-account-section-title">' . esc_html__( 'Members', 'paywallproject' ) . '</h2>';
+		$html .= '<div class="ppaccess-account-rows">';
+		foreach ( $members as $member ) {
+			$m_role   = (string) get_user_meta( $member->ID, GroupAccount::USER_META_ROLE, true );
+			$m_status = (string) get_user_meta( $member->ID, GroupAccount::USER_META_STATUS, true );
+			$m_name   = trim( $member->first_name . ' ' . $member->last_name );
+			$badge    = '';
+			if ( GroupAccount::ROLE_OWNER === $m_role ) {
+				$badge = '<span class="ppaccess-badge ppaccess-badge--off">' . esc_html__( 'Owner', 'paywallproject' ) . '</span>';
+			} elseif ( GroupAccount::MEMBER_STATUS_PENDING === $m_status ) {
+				$badge = '<span class="ppaccess-badge ppaccess-badge--warn">' . esc_html__( 'Invited', 'paywallproject' ) . '</span>';
+			}
+			$links = '';
+			if ( GroupAccount::MEMBER_STATUS_PENDING === $m_status ) {
+				$links .= '<a class="ppaccess-link-button" href="' . esc_url( wp_nonce_url( add_query_arg( 'ppaccess_group_resend', $member->ID ), 'ppaccess_group_resend', 'ppaccess_resend_nonce' ) ) . '">' . esc_html__( 'Resend invite', 'paywallproject' ) . '</a>';
+			}
+			if ( GroupAccount::ROLE_MEMBER === $m_role ) {
+				$links .= '<a class="ppaccess-link-button ppaccess-link-button--quiet" href="' . esc_url( wp_nonce_url( add_query_arg( 'ppaccess_group_remove', $member->ID ), 'ppaccess_group_remove', 'ppaccess_remove_nonce' ) ) . '">' . esc_html__( 'Remove', 'paywallproject' ) . '</a>';
+			}
+			$html .= '<div class="ppaccess-account-row" data-ppaccess-group-member="' . esc_attr( (string) $member->ID ) . '"><div>';
+			$html .= '<span class="ppaccess-account-row-label ppaccess-subbox-head">' . esc_html( '' !== $m_name ? $m_name : $member->user_email ) . $badge . '</span>';
+			$html .= '<span class="ppaccess-account-row-value">' . esc_html( $member->user_email ) . '</span>';
+			$html .= '</div>' . ( '' !== $links ? '<div class="ppaccess-account-row-links">' . $links . '</div>' : '' ) . '</div>';
+		}
+		$html .= '</div>';
+
+		if ( $group->has_open_seats() ) {
+			$html .= '<button type="button" class="ppaccess-add-row ppaccess-group-add" data-ppaccess-open-modal="group-add-member"><span aria-hidden="true">+</span> ' . esc_html__( 'Add a member', 'paywallproject' ) . '</button>';
+			$html .= $this->group_add_member_dialog();
+		} else {
+			$html .= '<p class="ppaccess-group-full">' . esc_html__( 'All seats are filled.', 'paywallproject' ) . '</p>';
+		}
+		return $html . '</section>';
+	}
+
+	/**
+	 * The Add a member dialog. It posts the same form the group dashboard
+	 * does, so the existing handler adds the member and sends the invite.
+	 *
+	 * @return string HTML.
+	 */
+	private function group_add_member_dialog(): string {
+		$title  = __( 'Add a member', 'paywallproject' );
+		$fields = array(
+			'ppaccess_first_name' => array( __( 'First name', 'paywallproject' ), 'text', 'given-name' ),
+			'ppaccess_last_name'  => array( __( 'Last name', 'paywallproject' ), 'text', 'family-name' ),
+			'ppaccess_email'      => array( __( 'Email address', 'paywallproject' ), 'email', 'email' ),
+		);
+		$html   = '<div class="ppaccess-modal" data-ppaccess-modal="group-add-member" hidden>';
+		$html  .= '<div class="ppaccess-modal__backdrop" data-ppaccess-modal-close></div>';
+		$html  .= '<div class="ppaccess-modal__dialog ppaccess-modal__dialog--wide ppaccess-profile-dialog" role="dialog" aria-modal="true" aria-label="' . esc_attr( $title ) . '">';
+		$html  .= '<h3 class="ppaccess-modal__title">' . esc_html( $title ) . '</h3>';
+		$html  .= '<form class="ppaccess-group-add-member" method="post" action="">' . wp_nonce_field( 'ppaccess_group_add_member', 'ppaccess_group_nonce', true, false );
+		foreach ( $fields as $name => $field ) {
+			$id    = 'ppaccess-group-' . str_replace( 'ppaccess_', '', $name );
+			$html .= '<div class="ppaccess-form-field"><label for="' . esc_attr( $id ) . '">' . esc_html( $field[0] ) . '</label><input id="' . esc_attr( $id ) . '" type="' . esc_attr( $field[1] ) . '" name="' . esc_attr( $name ) . '" class="ppaccess-input" autocomplete="' . esc_attr( $field[2] ) . '" required></div>';
+		}
+		$html .= '<p class="ppaccess-group-add-note">' . esc_html__( 'We’ll email them an invitation to join.', 'paywallproject' ) . '</p>';
+		$html .= '<div class="ppaccess-modal__actions">';
+		$html .= '<button type="button" class="ppaccess-button ppaccess-button--secondary" data-ppaccess-modal-close>' . esc_html__( 'Not now', 'paywallproject' ) . '</button>';
+		$html .= '<button type="submit" class="ppaccess-button">' . esc_html__( 'Add member', 'paywallproject' ) . '</button>';
+		$html .= '</div></form></div></div>';
 		return $html;
 	}
 }
