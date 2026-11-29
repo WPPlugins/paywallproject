@@ -62,7 +62,7 @@ final class SubscriberFields {
 	 * status and expiry are the group owner's and their level is the group's.
 	 *
 	 * @param WP_User $user User.
-	 * @return array{fields:array<string,string>,eligible:bool}
+	 * @return array{profile:array{status:?string,plan:string,expires:string},fields:array<string,string>,eligible:bool}
 	 */
 	public function for_user( WP_User $user ): array {
 		$subscriber = new Subscriber( $user );
@@ -82,6 +82,11 @@ final class SubscriberFields {
 		$level   = $level_id > 0 ? $this->levels->find( $level_id ) : null;
 
 		return array(
+			'profile'  => array(
+				'status'  => self::profile_status( $status, null !== $level && $level->is_free() ),
+				'plan'    => null !== $level ? $level->name : '',
+				'expires' => $expires > 0 ? wp_date( 'Y-m-d', $expires ) : '',
+			),
 			'fields'   => array(
 				self::STATUS  => $status,
 				self::ACCESS  => $subscriber->is_active() ? 'yes' : 'no',
@@ -90,6 +95,33 @@ final class SubscriberFields {
 			),
 			'eligible' => null !== $group || ! in_array( $status, self::NOT_YET_SUBSCRIBED, true ),
 		);
+	}
+
+	/**
+	 * The status Newsletter Glue ESP keeps on a reader's profile, for a PaywallProject status.
+	 *
+	 * Newsletter Glue uses it to put paying members on paid-only newsletters and take them off
+	 * when they stop paying, and publishers filter sends on it. Null for someone who isn't a
+	 * subscriber yet (an unpaid checkout or an unconfirmed signup).
+	 *
+	 * @param string $status     PaywallProject status.
+	 * @param bool   $free_level Whether their level costs nothing.
+	 * @return string|null free, active, failed, expired or canceled.
+	 */
+	public static function profile_status( string $status, bool $free_level ): ?string {
+		switch ( $status ) {
+			case Subscriber::STATUS_ACTIVE:
+			case Subscriber::STATUS_TRIALING:
+			case Subscriber::STATUS_PENDING_CANCEL:
+				return $free_level ? 'free' : 'active';
+			case Subscriber::STATUS_PAST_DUE:
+				return 'failed';
+			case Subscriber::STATUS_CANCELED:
+				return 'canceled';
+			case Subscriber::STATUS_EXPIRED:
+				return 'expired';
+		}
+		return null;
 	}
 
 	/**

@@ -387,4 +387,4 @@ No tienes que hacer nada para seguir leyendo. Para actualizar tu tarjeta o cance
 {manage_url}
 
 Gracias por tu apoyo,
-{site_name}']];
+{site_name}','The invitation was not sent. This person may have already joined, or the email could not be sent.'=>'No se envió la invitación. Puede que esta persona ya se haya unido o que no se haya podido enviar el correo.','Connected to Newsletter Glue ESP (Beta)'=>'Conectado a Newsletter Glue ESP (Beta)','Each reader\'s status (free, active, payment failed, expired, canceled), plan and expiry date are kept on their Newsletter Glue profile. Newsletter Glue adds paying members to "Paying members only" newsletters and takes them off when they stop paying, and you can filter any send by status. No list or segments to set up.'=>'El estado de cada lector (gratuito, activo, pago fallido, vencido, cancelado), su plan y su fecha de vencimiento se guardan en su perfil de Newsletter Glue. Newsletter Glue añade a los miembros que pagan a los boletines «Solo para miembros que pagan» y los quita cuando dejan de pagar, y puedes filtrar cualquier envío por estado. No hay que configurar ninguna lista ni segmento.']];

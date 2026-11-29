@@ -12,6 +12,7 @@ namespace PaywallProjectAccess\Frontend;
 use PaywallProjectAccess\Domain\GroupAccount;
 use PaywallProjectAccess\Groups\GroupService;
 use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Support\Settings;
 
 /**
  * Renders the group dashboard section and handles front-end form submissions.
@@ -24,8 +25,12 @@ final class GroupDashboardShortcode {
 	 * Constructor.
 	 *
 	 * @param GroupService $group_service Group service.
+	 * @param Settings     $settings      Plugin settings, for the Account page.
 	 */
-	public function __construct( private readonly GroupService $group_service ) {}
+	public function __construct(
+		private readonly GroupService $group_service,
+		private readonly Settings $settings
+	) {}
 
 	/**
 	 * Register hooks.
@@ -273,7 +278,8 @@ final class GroupDashboardShortcode {
 		$group     = GroupAccount::for_user( $owner_id );
 		$member_id = isset( $_GET['ppaccess_group_resend'] ) ? absint( wp_unslash( $_GET['ppaccess_group_resend'] ) ) : 0;
 
-		if ( ! $group ) {
+		// Only the owner resends, as only the owner adds and removes members.
+		if ( ! $group || $group->owner_id !== $owner_id || GroupAccount::ROLE_OWNER !== get_user_meta( $owner_id, GroupAccount::USER_META_ROLE, true ) ) {
 			return;
 		}
 
@@ -317,7 +323,7 @@ final class GroupDashboardShortcode {
 		}
 
 		// Redirect to the account page if configured, otherwise home.
-		$account_page_id = (int) get_option( 'ppaccess_page_for_account', 0 );
+		$account_page_id = (int) $this->settings->get( 'page_for_account', 0 );
 		$redirect        = $account_page_id ? (string) get_permalink( $account_page_id ) : home_url( '/' );
 		$redirect        = add_query_arg( 'ppaccess_group_notice', rawurlencode( __( 'You have joined the group. Welcome!', 'paywallproject' ) ), $redirect );
 

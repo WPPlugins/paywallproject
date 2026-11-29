@@ -37,17 +37,42 @@ final class SubscriberSync {
 	public const FAILED  = 'failed';
 
 	/**
+	 * User meta: the email last written to a Newsletter Glue ESP profile, to follow a change.
+	 */
+	public const PROFILE_EMAIL_META = 'ppaccess_ng_profile_email';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param NewsletterGlueClient $client   Newsletter Glue client.
 	 * @param SubscriberFields     $fields   Field builder.
 	 * @param Settings             $settings Plugin settings.
+	 * @param \Closure|null        $profiles Profile writer, for tests. Null uses Newsletter
+	 *                                       Glue ESP's when the site has it.
 	 */
 	public function __construct(
 		private readonly NewsletterGlueClient $client,
 		private readonly SubscriberFields $fields,
-		private readonly Settings $settings
+		private readonly Settings $settings,
+		private readonly ?\Closure $profiles = null
 	) {}
+
+	/**
+	 * Newsletter Glue ESP's profile writer, when the site uses it: a function that takes an
+	 * email and a profile (status, plan, name, fields) and returns a subscriber ID or WP_Error.
+	 * Null when Newsletter Glue keeps subscribers somewhere else (the custom-field sync below).
+	 *
+	 * @return callable|null
+	 */
+	private function profile_writer(): ?callable {
+		if ( null !== $this->profiles ) {
+			return $this->profiles;
+		}
+		if ( function_exists( 'newsletterglue_esp_has_profiles' ) && function_exists( 'newsletterglue_esp_update_profile' ) && \newsletterglue_esp_has_profiles() ) {
+			return 'newsletterglue_esp_update_profile';
+		}
+		return null;
+	}
 
 	/**
 	 * The list subscribers are synced to, or '' when none is chosen.
@@ -65,6 +90,11 @@ final class SubscriberSync {
 	 * @return array{outcome:string,retry:bool,message:string}
 	 */
 	public function sync( int $user_id ): array {
+		$writer = $this->profile_writer();
+		if ( null !== $writer ) {
+			return $this->sync_profile( $user_id, $writer );
+		}
+
 		$list_id = $this->list_id();
 		if ( '' === $list_id ) {
 			return self::result( self::SKIPPED, 'no_list' );
@@ -117,6 +147,51 @@ final class SubscriberSync {
 		}
 		SubscriberLinks::remember( $user_id, $list_id, $email );
 		return self::result( self::UPDATED );
+	}
+
+	/**
+	 * Newsletter Glue ESP: write the reader's profile (status, plan, expiry, name). Newsletter
+	 * Glue decides what follows: paying members join paid-only newsletters and leave them when
+	 * they stop paying. A reader's own unsubscribes are never touched, and no list is needed.
+	 *
+	 * @param int      $user_id User ID.
+	 * @param callable $writer  Profile writer.
+	 * @return array{outcome:string,retry:bool,message:string}
+	 */
+	private function sync_profile( int $user_id, callable $writer ): array {
+		$user = get_user_by( 'id', $user_id );
+		if ( ! $user instanceof WP_User || ! is_email( $user->user_email ) ) {
+			return self::result( self::SKIPPED, 'no_user' );
+		}
+
+		$data = $this->fields->for_user( $user );
+		if ( ! $data['eligible'] || null === $data['profile']['status'] ) {
+			return self::result( self::SKIPPED, 'not_a_subscriber_yet' );
+		}
+
+		$email    = (string) $user->user_email;
+		$previous = (string) get_user_meta( $user_id, self::PROFILE_EMAIL_META, true );
+
+		$result = $writer(
+			$email,
+			array(
+				'status'         => $data['profile']['status'],
+				'plan'           => $data['profile']['plan'],
+				'first_name'     => (string) get_user_meta( $user_id, 'first_name', true ),
+				'last_name'      => (string) get_user_meta( $user_id, 'last_name', true ),
+				'fields'         => array( 'expires' => $data['profile']['expires'] ),
+				'source'         => 'paywallproject',
+				'previous_email' => '' !== $previous && 0 !== strcasecmp( $previous, $email ) ? $previous : '',
+			)
+		);
+
+		if ( $result instanceof WP_Error ) {
+			return self::result( self::FAILED, $result->get_error_message(), true );
+		}
+
+		update_user_meta( $user_id, self::PROFILE_EMAIL_META, $email );
+
+		return self::result( '' === $previous ? self::ADDED : self::UPDATED );
 	}
 
 	/**

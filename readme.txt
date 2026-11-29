@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.7.0
+Stable tag: 4.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,14 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.8.0 =
+* Feature: Newsletter Glue ESP (Beta): on sites that send with Newsletter Glue’s new ESP, each reader’s status (free, active, payment failed, expired or canceled), plan and expiry date are kept on their Newsletter Glue profile, so paying members join “Paying members only” newsletters and leave them when they stop paying. No list or segments to set up. Sites without it work as before.
+* Fix: Group invite links now sign the new member in and open My Account, and the welcome email links to the Account page set under Settings → Pages.
+* Fix: A group owner with no plan of their own opens My Account on their group, without an empty subscriptions tab.
+* Fix: Only the group owner can resend an invite, and only to someone still invited to that group. In wp-admin, an invite that couldn’t be sent now shows an error.
+* Fix: The promo bar settings show on the Products page before you add your first product.
+* Fix: The Renewal reminder email no longer lists the unused `{renewal_amount}` merge tag, and settings text fields no longer overflow on narrow screens.
 
 = 4.7.0 =
 * Feature: Upcoming renewal notice: an optional email before Stripe charges a renewal, with the date and the amount Stripe will charge (coupons, add-ons and tax included). Pick the levels and the days before renewal under Emails → Upcoming renewal notice. No level gets it until you tick it, so leave a level unticked if Stripe already sends its own renewal emails.

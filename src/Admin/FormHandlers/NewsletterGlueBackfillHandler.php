@@ -43,7 +43,9 @@ final class NewsletterGlueBackfillHandler extends FormHandler {
 
 		/** @var Settings $settings */
 		$settings = $this->container->get( Settings::class );
-		if ( 1 !== (int) $settings->get( 'newsletter_glue_enabled', 0 ) || '' === (string) $settings->get( 'newsletter_glue_list_id', '' ) ) {
+		// Newsletter Glue ESP (Beta) needs no list: it keeps a profile for every reader.
+		$profiles = function_exists( 'newsletterglue_esp_has_profiles' ) && \newsletterglue_esp_has_profiles();
+		if ( 1 !== (int) $settings->get( 'newsletter_glue_enabled', 0 ) || ( ! $profiles && '' === (string) $settings->get( 'newsletter_glue_list_id', '' ) ) ) {
 			$this->redirect_with_notice( 'ppaccess-tools', __( 'Turn on the Newsletter Glue sync and choose a list under Settings → Newsletter Glue first.', 'paywallproject' ), 'error' );
 		}
 

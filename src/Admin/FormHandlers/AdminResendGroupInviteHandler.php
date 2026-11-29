@@ -47,7 +47,9 @@ final class AdminResendGroupInviteHandler extends FormHandler {
 		$service = $this->container->get( GroupService::class );
 
 		try {
-			$service->resend_invitation( $group, $user_id );
+			if ( ! $service->resend_invitation( $group, $user_id ) ) {
+				$this->redirect_with_notice( 'ppaccess-groups', __( 'The invitation was not sent. This person may have already joined, or the email could not be sent.', 'paywallproject' ), 'error', array( 'group_id' => $group_id ) );
+			}
 			$this->redirect_with_notice(
 				'ppaccess-groups',
 				__( 'Invitation resent.', 'paywallproject' ),

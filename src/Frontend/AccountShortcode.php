@@ -84,8 +84,10 @@ final class AccountShortcode {
 		$is_group_owner = $group
 			&& GroupAccount::ROLE_OWNER === $user_group_role;
 
-		// Group owners without a subscriber record: show group management only.
-		if ( $is_group_owner && ! $subscriber ) {
+		// Group owners with no plan of their own (an admin made them the owner of a group the
+		// publisher set up by hand): show group management only. Subscriber::for_user() returns
+		// a record for any signed-in user, so "no plan" is "no level", not "no record".
+		if ( $is_group_owner && ( ! $subscriber || 0 === $subscriber->level_id() ) ) {
 			return $this->render_group_only_account( $user_id, $user, $content );
 		}
 

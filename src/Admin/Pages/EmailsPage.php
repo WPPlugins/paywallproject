@@ -65,7 +65,7 @@ final class EmailsPage extends BasePage {
 		'gift_recipient'              => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_link}', '{redeem_code}', '{gift_message}', '{delivery_date}', '{amount}' ),
 		'gift_purchaser'              => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_link}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}' ),
 		'admin_gift_subscription'     => array( '{sender_name}', '{sender_email}', '{recipient_name}', '{recipient_email}', '{redeem_code}', '{delivery_date}', '{amount}', '{gift_id}', '{stripe_payment_intent_id}' ),
-		'renewal_reminder'            => array( '{renewal_amount}', '{manage_url}', '{days_remaining}' ),
+		'renewal_reminder'            => array( '{manage_url}', '{days_remaining}' ),
 		'renewal_notice'              => array( '{renewal_date}', '{renewal_amount}', '{manage_url}', '{days_remaining}' ),
 		'checkout_resume'             => array( '{resume_link}', '{link_expires}' ),
 		'abandoned_checkout'          => array( '{resume_link}', '{coupon_code}', '{coupon_line}', '{unsubscribe_link}', '{business_address}' ),

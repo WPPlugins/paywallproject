@@ -1109,6 +1109,9 @@ final class SettingsPage extends BasePage {
 		$client    = $this->container->get( NgEspClient::class );
 		$available = $client->available();
 		$lists     = $available ? $client->lists() : array();
+		// Newsletter Glue ESP (Beta) keeps subscribers in WordPress: PaywallProject writes each
+		// reader's profile (status, plan, expiry) and Newsletter Glue does the rest, no list needed.
+		$profiles = function_exists( 'newsletterglue_esp_has_profiles' ) && \newsletterglue_esp_has_profiles();
 		?>
 		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Add your subscribers to a Newsletter Glue list and keep their subscription details up to date there, so you can send to paying readers, lapsed readers, or a single level. Works with Newsletter Glue\'s own sending engine.', 'paywallproject' ); ?></p>
 		<div class="ppaccess-form-row">
@@ -1120,13 +1123,15 @@ final class SettingsPage extends BasePage {
 		<div class="ppaccess-form-row">
 			<label><?php esc_html_e( 'Connection', 'paywallproject' ); ?></label>
 			<div>
-				<span class="ppaccess-badge ppaccess-badge--<?php echo $available ? 'success' : 'neutral'; ?>"><?php echo esc_html( $available ? __( 'Connected', 'paywallproject' ) : __( 'Not connected', 'paywallproject' ) ); ?></span>
-				<?php if ( ! $available ) : ?>
+				<span class="ppaccess-badge ppaccess-badge--<?php echo ( $available || $profiles ) ? 'success' : 'neutral'; ?>"><?php echo esc_html( $profiles ? __( 'Connected to Newsletter Glue ESP (Beta)', 'paywallproject' ) : ( $available ? __( 'Connected', 'paywallproject' ) : __( 'Not connected', 'paywallproject' ) ) ); ?></span>
+				<?php if ( $profiles ) : ?>
+					<p class="description"><?php esc_html_e( 'Each reader\'s status (free, active, payment failed, expired, canceled), plan and expiry date are kept on their Newsletter Glue profile. Newsletter Glue adds paying members to "Paying members only" newsletters and takes them off when they stop paying, and you can filter any send by status. No list or segments to set up.', 'paywallproject' ); ?></p>
+				<?php elseif ( ! $available ) : ?>
 					<p class="description"><?php esc_html_e( 'Install and activate Newsletter Glue Pro, then connect it to the Newsletter Glue sending engine under Newsletter Glue → Settings → Connections.', 'paywallproject' ); ?></p>
 				<?php endif; ?>
 			</div>
 		</div>
-		<?php if ( $available ) : ?>
+		<?php if ( $available && ! $profiles ) : ?>
 			<div class="ppaccess-form-row">
 				<label for="newsletter_glue_list_id"><?php esc_html_e( 'List', 'paywallproject' ); ?></label>
 				<div>

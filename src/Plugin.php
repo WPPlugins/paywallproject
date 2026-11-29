@@ -483,7 +483,7 @@ final class Plugin {
 		$c->factory( GroupRepository::class, static fn() => new GroupRepository() );
 		$c->factory( GroupService::class, static fn( Container $cc ) => new GroupService( $cc->get( GroupRepository::class ), $cc->get( EmailService::class ), $cc->get( LevelRepository::class ), $cc->get( SubscriptionService::class ), $cc->get( AuditLog::class ), $cc->get( StripeGateway::class ) ) );
 		$c->factory( GroupBackfill::class, static fn( Container $cc ) => new GroupBackfill( $cc->get( GroupService::class ), $cc->get( LevelRepository::class ) ) );
-		$c->factory( GroupDashboardShortcode::class, static fn( Container $cc ) => new GroupDashboardShortcode( $cc->get( GroupService::class ) ) );
+		$c->factory( GroupDashboardShortcode::class, static fn( Container $cc ) => new GroupDashboardShortcode( $cc->get( GroupService::class ), $cc->get( Settings::class ) ) );
 		$c->factory( VisibilityMetabox::class, static fn() => new VisibilityMetabox() );
 		$c->factory( ContentAccessService::class, static fn( Container $cc ) => new ContentAccessService( $cc->get( LevelRepository::class ) ) );
 		$c->factory( SettingsService::class, static fn( Container $cc ) => new SettingsService( $cc->get( Settings::class ), $cc->get( Zapier::class ), $cc->get( NgEspClient::class ), $cc->get( CouponRepository::class ) ) );

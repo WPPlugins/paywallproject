@@ -369,6 +369,8 @@
 }
 
 .ppaccess-form-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ppaccess-border); align-items: start; }
+/* WordPress's .regular-text is a fixed 25em, wider than a form row beside the email preview. */
+.ppaccess-form-row .regular-text { max-width: 100%; box-sizing: border-box; }
 .ppaccess-form-row:last-child { border-bottom: none; }
 .ppaccess-form-row label { font-weight: 500; padding-top: 6px; }
 .ppaccess-form-row .description { color: var(--ppaccess-muted); font-size: 12px; margin-top: 4px; }

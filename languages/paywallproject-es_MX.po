@@ -670,7 +670,7 @@ msgid "No level has that slug."
 msgstr "Ningún nivel tiene ese slug."
 
 #: src/Abilities/PlanAbilities.php:124
-#: src/Frontend/AccountShortcode.php:247
+#: src/Frontend/AccountShortcode.php:249
 msgid "Change plan"
 msgstr "Cambiar de plan"
 
@@ -954,8 +954,8 @@ msgid "No subscriber has this user_id."
 msgstr "Ningún suscriptor tiene este user_id."
 
 #: src/Abilities/SubscriptionAbilities.php:42
-#: src/Frontend/AccountShortcode.php:263
-#: src/Frontend/AccountShortcode.php:1396
+#: src/Frontend/AccountShortcode.php:265
+#: src/Frontend/AccountShortcode.php:1398
 msgid "Cancel subscription"
 msgstr "Cancelar suscripción"
 
@@ -1271,7 +1271,7 @@ msgid "Group Accounts"
 msgstr "Cuentas de grupo"
 
 #: src/Admin/AdminPageRegistry.php:64
-#: src/Admin/Pages/ExtrasPage.php:402
+#: src/Admin/Pages/ExtrasPage.php:404
 #: src/Admin/Pages/ToolsPage.php:104
 #: src/Admin/Pages/ToolsPage.php:886
 msgid "Levels"
@@ -1310,7 +1310,7 @@ msgid "Transactions"
 msgstr "Transacciones"
 
 #: src/Admin/AdminPageRegistry.php:112
-#: src/Frontend/AccountShortcode.php:350
+#: src/Frontend/AccountShortcode.php:352
 msgid "Gifts"
 msgstr "Regalos"
 
@@ -1383,7 +1383,7 @@ msgstr "Revisa los regalos comprados, el estado de entrega y de canje, y reenví
 #: src/Admin/AdminPageText.php:44
 #: src/Admin/Pages/AnalyticsPage.php:195
 #: src/Admin/Pages/GiftsPage.php:178
-#: src/Admin/Pages/SettingsPage.php:1688
+#: src/Admin/Pages/SettingsPage.php:1693
 msgid "Staff share links"
 msgstr "Enlaces para compartir del equipo"
 
@@ -1508,7 +1508,7 @@ msgid "Registration fields"
 msgstr "Campos de registro"
 
 #: src/Admin/AdminPageText.php:80
-#: src/Admin/Pages/SettingsPage.php:1749
+#: src/Admin/Pages/SettingsPage.php:1754
 #: src/AiShield/AiShield.php:384
 msgid "AI Shield"
 msgstr "AI Shield"
@@ -1662,7 +1662,7 @@ msgstr "Apellido"
 #: src/Frontend/CheckoutRenderer.php:843
 #: src/Frontend/CheckoutRenderer.php:908
 #: src/Frontend/GiftShortcodes.php:489
-#: src/Frontend/GroupDashboardShortcode.php:111
+#: src/Frontend/GroupDashboardShortcode.php:116
 #: src/Subscriptions/CheckoutLeads.php:456
 msgid "Email"
 msgstr "Correo electrónico"
@@ -1685,7 +1685,7 @@ msgid "Amount due"
 msgstr "Importe a pagar"
 
 #: src/Admin/CheckoutPreviewRenderer.php:215
-#: src/Admin/Pages/SettingsPage.php:1928
+#: src/Admin/Pages/SettingsPage.php:1933
 #: src/Frontend/CheckoutRenderer.php:900
 msgid "Account"
 msgstr "Cuenta"
@@ -1700,8 +1700,8 @@ msgid "Edit"
 msgstr "Editar"
 
 #: src/Admin/CheckoutPreviewRenderer.php:225
-#: src/Frontend/AccountShortcode.php:524
-#: src/Frontend/AccountShortcode.php:578
+#: src/Frontend/AccountShortcode.php:526
+#: src/Frontend/AccountShortcode.php:580
 #: src/Frontend/CheckoutRenderer.php:934
 msgid "Payment"
 msgstr "Pago"
@@ -1913,22 +1913,22 @@ msgstr[1] "Se concedieron %d regalos extra para este mes."
 #: src/Admin/FormHandlers/AdminRemoveGroupMemberHandler.php:43
 #: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:43
 #: src/Admin/Pages/GroupAccountsPage.php:340
-#: src/Groups/GroupService.php:502
+#: src/Groups/GroupService.php:507
 msgid "Group not found."
 msgstr "No se encontró el grupo."
 
 #: src/Admin/FormHandlers/AdminAddGroupMemberHandler.php:57
-#: src/Frontend/GroupDashboardShortcode.php:220
+#: src/Frontend/GroupDashboardShortcode.php:225
 msgid "Member added successfully."
 msgstr "Miembro añadido correctamente."
 
 #: src/Admin/FormHandlers/AdminRemoveGroupMemberHandler.php:53
-#: src/Frontend/GroupDashboardShortcode.php:251
+#: src/Frontend/GroupDashboardShortcode.php:256
 msgid "Member removed."
 msgstr "Miembro eliminado."
 
-#: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:53
-#: src/Frontend/GroupDashboardShortcode.php:281
+#: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:55
+#: src/Frontend/GroupDashboardShortcode.php:287
 msgid "Invitation resent."
 msgstr "Invitación reenviada."
 
@@ -2047,8 +2047,8 @@ msgstr "URL del artículo"
 #: src/Admin/ListTables/CouponsListTable.php:65
 #: src/Admin/ListTables/SubscribersListTable.php:54
 #: src/Admin/ListTables/TransactionsListTable.php:63
-#: src/Admin/Pages/ExtrasPage.php:102
-#: src/Admin/Pages/ExtrasPage.php:410
+#: src/Admin/Pages/ExtrasPage.php:104
+#: src/Admin/Pages/ExtrasPage.php:412
 #: src/Admin/Pages/GiftsPage.php:96
 #: src/Admin/Pages/GiftsPage.php:117
 #: src/Admin/Pages/GiftsPage.php:228
@@ -2066,7 +2066,7 @@ msgstr "URL del artículo"
 #: src/Admin/Pages/ToolsPage.php:112
 #: src/Admin/Pages/TransactionDetailPage.php:124
 #: src/Export/ExportTemplates.php:109
-#: src/Frontend/GroupDashboardShortcode.php:112
+#: src/Frontend/GroupDashboardShortcode.php:117
 msgid "Status"
 msgstr "Estado"
 
@@ -2130,15 +2130,15 @@ msgstr "Primero haz clic en Conectar. WordPress muestra una contraseña nueva un
 msgid "Your account has no PaywallProject permissions."
 msgstr "Tu cuenta no tiene permisos de PaywallProject."
 
-#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:47
+#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:49
 msgid "Turn on the Newsletter Glue sync and choose a list under Settings → Newsletter Glue first."
 msgstr "Primero activa la sincronización con Newsletter Glue y elige una lista en Ajustes → Newsletter Glue."
 
-#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:57
+#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:59
 msgid "Syncing your subscribers to Newsletter Glue in the background. Progress is shown below."
 msgstr "Sincronizando tus suscriptores con Newsletter Glue en segundo plano. El progreso se muestra abajo."
 
-#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:58
+#: src/Admin/FormHandlers/NewsletterGlueBackfillHandler.php:60
 msgid "A sync to Newsletter Glue is already running."
 msgstr "Ya hay una sincronización con Newsletter Glue en curso."
 
@@ -2402,7 +2402,7 @@ msgstr "Canjeado"
 #: src/Admin/Pages/SubscribersPage.php:200
 #: src/Admin/Pages/ToolsPage.php:396
 #: src/Export/ExportTemplates.php:111
-#: src/Frontend/AccountShortcode.php:178
+#: src/Frontend/AccountShortcode.php:180
 msgid "Expires"
 msgstr "Vence"
 
@@ -2420,7 +2420,7 @@ msgstr "Enlace de suscripción"
 #: src/Admin/Pages/IpProtectionPage.php:176
 #: src/Admin/Pages/LevelsPage.php:129
 #: src/Admin/Pages/SubscriberDetailPage.php:482
-#: src/Frontend/GroupDashboardShortcode.php:113
+#: src/Frontend/GroupDashboardShortcode.php:118
 msgid "Actions"
 msgstr "Acciones"
 
@@ -2431,14 +2431,14 @@ msgstr "Se aplica a varios niveles"
 #: src/Admin/ListTables/CouponsListTable.php:174
 #: src/Admin/Pages/LevelsPage.php:174
 #: src/Admin/Pages/LevelsPage.php:177
-#: src/Frontend/AccountShortcode.php:1263
+#: src/Frontend/AccountShortcode.php:1265
 msgid "Copy link"
 msgstr "Copiar enlace"
 
 #: src/Admin/ListTables/CouponsListTable.php:175
 #: src/Admin/Pages/LevelsPage.php:175
 #: src/Admin/Pages/McpSettingsPanel.php:217
-#: src/Admin/Pages/SettingsPage.php:1860
+#: src/Admin/Pages/SettingsPage.php:1865
 #: src/Frontend/StaffShareUi.php:197
 #: assets/frontend/js/article-gifts.js:109
 msgid "Copied"
@@ -2467,8 +2467,8 @@ msgstr "Eliminar"
 #: src/Admin/Pages/LevelsPage.php:264
 #: src/Admin/Pages/SubscriberDetailPage.php:226
 #: src/Export/ExportTemplates.php:95
-#: src/Frontend/AccountShortcode.php:1088
-#: src/Frontend/GroupDashboardShortcode.php:110
+#: src/Frontend/AccountShortcode.php:1090
+#: src/Frontend/GroupDashboardShortcode.php:115
 msgid "Name"
 msgstr "Nombre"
 
@@ -2539,7 +2539,7 @@ msgstr "¿Seguro que quieres eliminar este suscriptor? Esta acción no se puede 
 #: src/Admin/Pages/SubscriberDetailPage.php:127
 #: src/Admin/Pages/SubscriberDetailPage.php:490
 #: src/Admin/Pages/ToolsPage.php:746
-#: src/Frontend/AccountShortcode.php:318
+#: src/Frontend/AccountShortcode.php:320
 #: src/Frontend/StaffShareUi.php:247
 msgid "Never"
 msgstr "Nunca"
@@ -2599,7 +2599,7 @@ msgid "Preset name"
 msgstr "Nombre del filtro"
 
 #: src/Admin/ListTables/SubscribersListTable.php:416
-#: src/Frontend/AccountShortcode.php:1232
+#: src/Frontend/AccountShortcode.php:1234
 #: src/Frontend/ExtrasView.php:657
 msgid "Save"
 msgstr "Guardar"
@@ -2653,7 +2653,7 @@ msgstr "Ver"
 #: src/Admin/ListTables/TransactionsListTable.php:275
 #: src/Admin/ListTables/TransactionsListTable.php:342
 #: src/Admin/Pages/TransactionDetailPage.php:285
-#: src/Frontend/AccountShortcode.php:574
+#: src/Frontend/AccountShortcode.php:576
 #: src/Frontend/ExtrasView.php:509
 #: assets/admin/js/admin-charts.js:688
 #: assets/admin/js/admin-charts.js:791
@@ -2697,8 +2697,8 @@ msgstr "Regalo"
 #: src/Emails/WelcomeEmail.php:84
 #: src/Emails/WelcomeEmail.php:120
 #: src/Emails/WelcomeEmail.php:189
-#: src/Frontend/AccountShortcode.php:310
-#: src/Frontend/AccountShortcode.php:397
+#: src/Frontend/AccountShortcode.php:312
+#: src/Frontend/AccountShortcode.php:399
 msgid "Subscription"
 msgstr "Suscripción"
 
@@ -2722,7 +2722,7 @@ msgstr "Fallido"
 #: src/Admin/ListTables/TransactionsListTable.php:347
 #: src/Admin/Pages/SubscriberDetailPage.php:418
 #: src/Admin/Pages/TransactionDetailPage.php:119
-#: src/Frontend/AccountShortcode.php:574
+#: src/Frontend/AccountShortcode.php:576
 #: src/Frontend/ExtrasView.php:503
 msgid "Refunded"
 msgstr "Reembolsado"
@@ -2915,7 +2915,7 @@ msgstr "compras de regalo"
 #: src/Admin/Pages/AnalyticsPage.php:179
 #: src/Admin/Pages/LevelsPage.php:810
 #: src/Admin/Pages/SubscriberDetailPage.php:878
-#: src/Frontend/AccountShortcode.php:1317
+#: src/Frontend/AccountShortcode.php:1319
 msgid "Gift articles"
 msgstr "Artículos de regalo"
 
@@ -3147,7 +3147,7 @@ msgid "Last read"
 msgstr "Última lectura"
 
 #: src/Admin/Pages/AnalyticsPage.php:513
-#: src/Frontend/AccountShortcode.php:179
+#: src/Frontend/AccountShortcode.php:181
 msgid "Renews"
 msgstr "Se renueva"
 
@@ -3497,7 +3497,7 @@ msgstr "Plantilla de página"
 
 #: src/Admin/Pages/CheckoutPage.php:103
 #: src/Admin/Pages/LevelsPage.php:562
-#: src/Admin/Pages/SettingsPage.php:1581
+#: src/Admin/Pages/SettingsPage.php:1586
 msgid "Default Template"
 msgstr "Plantilla predeterminada"
 
@@ -3507,7 +3507,7 @@ msgstr "Muestra el pago dentro del contenido de la página actual."
 
 #: src/Admin/Pages/CheckoutPage.php:104
 #: src/Admin/Pages/LevelsPage.php:566
-#: src/Admin/Pages/SettingsPage.php:1582
+#: src/Admin/Pages/SettingsPage.php:1587
 msgid "Full Page Template"
 msgstr "Plantilla de página completa"
 
@@ -3840,7 +3840,7 @@ msgid "dFlip"
 msgstr "dFlip"
 
 #: src/Admin/Pages/EEditionSettingsPanel.php:95
-#: src/Admin/Pages/ExtrasPage.php:130
+#: src/Admin/Pages/ExtrasPage.php:132
 #: src/Admin/Pages/GiftsPage.php:205
 #: src/Admin/Pages/ImportWizardPanel.php:417
 #: src/Admin/Pages/ShippingPage.php:266
@@ -3931,7 +3931,7 @@ msgstr "Título"
 
 #: src/Admin/Pages/EEditionSettingsPanel.php:180
 #: src/Admin/Pages/EEditionSettingsPanel.php:191
-#: src/Admin/Pages/ExtrasPage.php:180
+#: src/Admin/Pages/ExtrasPage.php:182
 msgid "Message"
 msgstr "Mensaje"
 
@@ -3957,7 +3957,7 @@ msgstr "Iniciar sesión"
 #: src/Admin/Pages/EEditionSettingsPanel.php:203
 #: src/Admin/Pages/PaywallPage.php:535
 #: src/EEdition/AccessPage.php:180
-#: src/Frontend/AccountShortcode.php:235
+#: src/Frontend/AccountShortcode.php:237
 msgid "Upgrade"
 msgstr "Mejorar plan"
 
@@ -4320,7 +4320,7 @@ msgstr "Reenviar correo"
 #: src/Admin/Pages/GiftsPage.php:206
 #: src/Admin/Pages/SubscribersPage.php:195
 #: src/Export/ExportTemplates.php:140
-#: src/Frontend/AccountShortcode.php:1306
+#: src/Frontend/AccountShortcode.php:1308
 #: src/Migration/Sources/LeakyPaywallSource.php:369
 #: src/Migration/Sources/MemberPressSource.php:224
 #: src/Migration/Sources/RestrictContentSource.php:163
@@ -4329,7 +4329,7 @@ msgid "Expired"
 msgstr "Vencida"
 
 #: src/Admin/Pages/GiftsPage.php:207
-#: src/Frontend/AccountShortcode.php:1305
+#: src/Frontend/AccountShortcode.php:1307
 msgid "Revoked"
 msgstr "Revocado"
 
@@ -4376,7 +4376,7 @@ msgstr "%1$s de %2$s"
 #: src/Admin/Pages/GiftsPage.php:264
 #: src/Admin/Pages/McpSettingsPanel.php:219
 #: src/Admin/Pages/McpSettingsPanel.php:320
-#: src/Frontend/AccountShortcode.php:1364
+#: src/Frontend/AccountShortcode.php:1366
 msgid "Revoke"
 msgstr "Revocar"
 
@@ -4550,7 +4550,7 @@ msgstr "Nombre del grupo"
 
 #: src/Admin/Pages/GroupAccountsPage.php:289
 #: src/Admin/Pages/GroupAccountsPage.php:358
-#: src/Frontend/AccountShortcode.php:1556
+#: src/Frontend/AccountShortcode.php:1558
 msgid "Owner"
 msgstr "Propietario"
 
@@ -4582,7 +4582,7 @@ msgid "Update seats"
 msgstr "Actualizar plazas"
 
 #: src/Admin/Pages/GroupAccountsPage.php:394
-#: src/Frontend/AccountShortcode.php:1548
+#: src/Frontend/AccountShortcode.php:1550
 msgid "Members"
 msgstr "Miembros"
 
@@ -4605,20 +4605,20 @@ msgstr "¿Quitar a este miembro?"
 #: src/Admin/Pages/GroupAccountsPage.php:433
 #: src/Admin/Pages/PaywallPage.php:1093
 #: src/Admin/Pages/SettingsPage.php:404
-#: src/Frontend/AccountShortcode.php:1084
-#: src/Frontend/AccountShortcode.php:1565
-#: src/Frontend/GroupDashboardShortcode.php:129
+#: src/Frontend/AccountShortcode.php:1086
+#: src/Frontend/AccountShortcode.php:1567
+#: src/Frontend/GroupDashboardShortcode.php:134
 msgid "Remove"
 msgstr "Quitar"
 
 #: src/Admin/Pages/GroupAccountsPage.php:441
-#: src/Frontend/AccountShortcode.php:1562
+#: src/Frontend/AccountShortcode.php:1564
 msgid "Resend invite"
 msgstr "Reenviar invitación"
 
 #: src/Admin/Pages/GroupAccountsPage.php:458
 #: src/Admin/Pages/GroupAccountsPage.php:483
-#: src/Frontend/GroupDashboardShortcode.php:160
+#: src/Frontend/GroupDashboardShortcode.php:165
 msgid "Add Member"
 msgstr "Añadir miembro"
 
@@ -4627,11 +4627,11 @@ msgstr "Añadir miembro"
 #: src/Admin/Pages/SubscriberDetailPage.php:161
 #: src/Admin/Pages/SubscribersPage.php:169
 #: src/Export/ExportTemplates.php:96
-#: src/Frontend/AccountShortcode.php:1106
-#: src/Frontend/AccountShortcode.php:1592
+#: src/Frontend/AccountShortcode.php:1108
+#: src/Frontend/AccountShortcode.php:1594
 #: src/Frontend/CheckoutRenderer.php:322
 #: src/Frontend/GiftShortcodes.php:486
-#: src/Frontend/GroupDashboardShortcode.php:149
+#: src/Frontend/GroupDashboardShortcode.php:154
 #: src/Subscriptions/FormFields.php:40
 msgid "First name"
 msgstr "Nombre"
@@ -4642,22 +4642,22 @@ msgstr "Nombre"
 #: src/Admin/Pages/SubscribersPage.php:173
 #: src/Admin/Pages/ToolsPage.php:959
 #: src/Export/ExportTemplates.php:97
-#: src/Frontend/AccountShortcode.php:1107
-#: src/Frontend/AccountShortcode.php:1593
+#: src/Frontend/AccountShortcode.php:1109
+#: src/Frontend/AccountShortcode.php:1595
 #: src/Frontend/CheckoutRenderer.php:328
 #: src/Frontend/GiftShortcodes.php:487
-#: src/Frontend/GroupDashboardShortcode.php:153
+#: src/Frontend/GroupDashboardShortcode.php:158
 #: src/Subscriptions/FormFields.php:45
 msgid "Last name"
 msgstr "Apellido"
 
 #: src/Admin/Pages/GroupAccountsPage.php:469
 #: src/Admin/Pages/SettingsPage.php:1053
-#: src/Frontend/AccountShortcode.php:962
-#: src/Frontend/AccountShortcode.php:1092
-#: src/Frontend/AccountShortcode.php:1112
-#: src/Frontend/AccountShortcode.php:1594
-#: src/Frontend/GroupDashboardShortcode.php:157
+#: src/Frontend/AccountShortcode.php:964
+#: src/Frontend/AccountShortcode.php:1094
+#: src/Frontend/AccountShortcode.php:1114
+#: src/Frontend/AccountShortcode.php:1596
+#: src/Frontend/GroupDashboardShortcode.php:162
 msgid "Email address"
 msgstr "Dirección de correo electrónico"
 
@@ -4712,7 +4712,7 @@ msgid "Add your export file"
 msgstr "Añade tu archivo de exportación"
 
 #: src/Admin/Pages/ImportWizardPanel.php:105
-#: src/Admin/Pages/SettingsPage.php:1184
+#: src/Admin/Pages/SettingsPage.php:1189
 msgid "API key"
 msgstr "Clave de API"
 
@@ -5170,10 +5170,10 @@ msgid "Create"
 msgstr "Crear"
 
 #: src/Admin/Pages/ImportWizardPanel.php:428
-#: src/Frontend/AccountShortcode.php:1089
-#: src/Frontend/AccountShortcode.php:1093
-#: src/Frontend/AccountShortcode.php:1097
-#: src/Frontend/AccountShortcode.php:1165
+#: src/Frontend/AccountShortcode.php:1091
+#: src/Frontend/AccountShortcode.php:1095
+#: src/Frontend/AccountShortcode.php:1099
+#: src/Frontend/AccountShortcode.php:1167
 msgid "Update"
 msgstr "Actualizar"
 
@@ -5983,7 +5983,7 @@ msgstr "Crea tu primer nivel de suscripción para empezar a restringir contenido
 msgid "ID"
 msgstr "ID"
 
-#: src/Admin/Pages/ExtrasPage.php:98
+#: src/Admin/Pages/ExtrasPage.php:100
 #: src/Admin/Pages/LevelsPage.php:125
 #: src/Admin/Pages/LevelsPage.php:309
 msgid "Price"
@@ -6608,7 +6608,7 @@ msgid "Optional"
 msgstr "Opcional"
 
 #: src/Admin/Pages/LevelsPage.php:1511
-#: src/Admin/Pages/SettingsPage.php:1921
+#: src/Admin/Pages/SettingsPage.php:1926
 msgid "Required"
 msgstr "Obligatorio"
 
@@ -6630,8 +6630,8 @@ msgstr "Siempre obligatorio"
 msgid "Required because shipping address is required"
 msgstr "Obligatorio porque la dirección de envío es obligatoria"
 
-#: src/Admin/Pages/ExtrasPage.php:129
-#: src/Admin/Pages/ExtrasPage.php:386
+#: src/Admin/Pages/ExtrasPage.php:131
+#: src/Admin/Pages/ExtrasPage.php:388
 #: src/Admin/Pages/LevelsPage.php:1843
 msgid "Unlimited"
 msgstr "Ilimitado"
@@ -6935,8 +6935,8 @@ msgid "Any client that speaks MCP over Streamable HTTP can connect with this URL
 msgstr "Cualquier cliente que hable MCP por Streamable HTTP puede conectarse con esta URL y esta cabecera."
 
 #: src/Admin/Pages/McpSettingsPanel.php:362
-#: src/Admin/Pages/SettingsPage.php:1432
-#: src/Admin/Pages/SettingsPage.php:1454
+#: src/Admin/Pages/SettingsPage.php:1437
+#: src/Admin/Pages/SettingsPage.php:1459
 #: src/Insights/ReadingHistoryPrivacy.php:115
 msgid "URL"
 msgstr "URL"
@@ -7150,7 +7150,7 @@ msgid "Captcha is configured."
 msgstr "El captcha está configurado."
 
 #: src/Admin/Pages/OnboardingPage.php:472
-#: src/Admin/Pages/SettingsPage.php:1250
+#: src/Admin/Pages/SettingsPage.php:1255
 msgid "Provider"
 msgstr "Proveedor"
 
@@ -7171,12 +7171,12 @@ msgid "Google reCAPTCHA v2"
 msgstr "Google reCAPTCHA v2"
 
 #: src/Admin/Pages/OnboardingPage.php:483
-#: src/Admin/Pages/SettingsPage.php:1261
+#: src/Admin/Pages/SettingsPage.php:1266
 msgid "Site key"
 msgstr "Clave del sitio"
 
 #: src/Admin/Pages/OnboardingPage.php:487
-#: src/Admin/Pages/SettingsPage.php:1265
+#: src/Admin/Pages/SettingsPage.php:1270
 msgid "Secret key"
 msgstr "Clave secreta"
 
@@ -8061,7 +8061,7 @@ msgid "From name"
 msgstr "Nombre del remitente"
 
 #: src/Admin/Pages/SettingsPage.php:620
-#: src/Admin/Pages/SettingsPage.php:1624
+#: src/Admin/Pages/SettingsPage.php:1629
 msgid "From email"
 msgstr "Correo del remitente"
 
@@ -8141,11 +8141,11 @@ msgstr "Página de términos"
 msgid "Map plugin destinations to WordPress pages. When you select an empty page, the matching shortcode is appended automatically so visitors see the right form."
 msgstr "Asigna los destinos del plugin a páginas de WordPress. Si seleccionas una página vacía, se le añade automáticamente el shortcode correspondiente para que los visitantes vean el formulario correcto."
 
-#: src/Admin/Pages/ExtrasPage.php:313
+#: src/Admin/Pages/ExtrasPage.php:315
 #: src/Admin/Pages/LevelsPage.php:514
 #: src/Admin/Pages/SettingsPage.php:714
-#: src/Admin/Pages/SettingsPage.php:1253
-#: src/Admin/Pages/SettingsPage.php:1561
+#: src/Admin/Pages/SettingsPage.php:1258
+#: src/Admin/Pages/SettingsPage.php:1566
 #: src/Admin/Pages/SubscribersPage.php:180
 #: src/Rest/Routes/PublicAuthController.php:962
 msgid "None"
@@ -8184,7 +8184,7 @@ msgid "PaywallProject payments"
 msgstr "Pagos de PaywallProject"
 
 #: src/Admin/Pages/SettingsPage.php:875
-#: src/Admin/Pages/SettingsPage.php:1123
+#: src/Admin/Pages/SettingsPage.php:1126
 msgid "Connected"
 msgstr "Conectado"
 
@@ -8330,506 +8330,506 @@ msgstr "Asignación de productos"
 msgid "Edit a level under Paywall Project → Levels and select the WooCommerce products or variations that grant it. If an order contains multiple mapped items, the first matching item is used because a subscriber has one current level."
 msgstr "Edita un nivel en Paywall Project → Niveles y selecciona los productos o variaciones de WooCommerce que lo otorgan. Si un pedido contiene varios artículos asignados, se usa el primero que coincida, porque un suscriptor tiene un solo nivel actual."
 
-#: src/Admin/Pages/SettingsPage.php:1113
+#: src/Admin/Pages/SettingsPage.php:1116
 msgid "Add your subscribers to a Newsletter Glue list and keep their subscription details up to date there, so you can send to paying readers, lapsed readers, or a single level. Works with Newsletter Glue's own sending engine."
 msgstr "Añade tus suscriptores a una lista de Newsletter Glue y mantén allí al día los datos de su suscripción, para poder enviar a lectores de pago, a lectores vencidos o a un solo nivel. Funciona con el motor de envío propio de Newsletter Glue."
 
-#: src/Admin/Pages/SettingsPage.php:1115
+#: src/Admin/Pages/SettingsPage.php:1118
 msgid "Sync subscribers"
 msgstr "Sincronizar suscriptores"
 
-#: src/Admin/Pages/SettingsPage.php:1117
+#: src/Admin/Pages/SettingsPage.php:1120
 msgid "Sync subscribers to Newsletter Glue"
 msgstr "Sincronizar suscriptores con Newsletter Glue"
 
-#: src/Admin/Pages/SettingsPage.php:1121
+#: src/Admin/Pages/SettingsPage.php:1124
 msgid "Connection"
 msgstr "Conexión"
 
-#: src/Admin/Pages/SettingsPage.php:1123
+#: src/Admin/Pages/SettingsPage.php:1126
 msgid "Not connected"
 msgstr "No conectado"
 
-#: src/Admin/Pages/SettingsPage.php:1125
+#: src/Admin/Pages/SettingsPage.php:1130
 msgid "Install and activate Newsletter Glue Pro, then connect it to the Newsletter Glue sending engine under Newsletter Glue → Settings → Connections."
 msgstr "Instala y activa Newsletter Glue Pro y luego conéctalo al motor de envío de Newsletter Glue en Newsletter Glue → Settings → Connections."
 
-#: src/Admin/Pages/SettingsPage.php:1131
+#: src/Admin/Pages/SettingsPage.php:1136
 msgid "List"
 msgstr "Lista"
 
-#: src/Admin/Pages/SettingsPage.php:1134
+#: src/Admin/Pages/SettingsPage.php:1139
 msgid "— Choose a list —"
 msgstr "— Elige una lista —"
 
-#: src/Admin/Pages/SettingsPage.php:1139
+#: src/Admin/Pages/SettingsPage.php:1144
 msgid "Saving adds the PP Status, PP Access, PP Level and PP Expires fields to this list, plus two segments: \"PaywallProject: has access\" and \"PaywallProject: no access\". Existing fields and segments with those names are left as they are. Leave this empty to offer newsletter preferences on My Account without syncing."
 msgstr "Al guardar se añaden a esta lista los campos PP Status, PP Access, PP Level y PP Expires, además de dos segmentos: \"PaywallProject: has access\" y \"PaywallProject: no access\". Los campos y segmentos existentes con esos nombres no se tocan. Déjalo vacío para ofrecer preferencias de boletines en Mi cuenta sin sincronizar."
 
-#: src/Admin/Pages/SettingsPage.php:1145
-#: src/Admin/Pages/SettingsPage.php:1198
+#: src/Admin/Pages/SettingsPage.php:1150
+#: src/Admin/Pages/SettingsPage.php:1203
 msgid "How it works"
 msgstr "Cómo funciona"
 
-#: src/Admin/Pages/SettingsPage.php:1147
+#: src/Admin/Pages/SettingsPage.php:1152
 msgid "People are added once they become subscribers — after payment for paid levels, after confirming for double opt-in. Changes to their status, level, expiry date, name or email are sent within a minute or so, in the background."
 msgstr "Las personas se añaden cuando se convierten en suscriptores: después del pago en los niveles de pago y después de confirmar en el doble opt-in. Los cambios en su estado, nivel, fecha de vencimiento, nombre o correo se envían en un minuto aproximadamente, en segundo plano."
 
-#: src/Admin/Pages/SettingsPage.php:1148
+#: src/Admin/Pages/SettingsPage.php:1153
 msgid "PaywallProject never unsubscribes or resubscribes anyone. When a subscription lapses, PP Access changes to \"no\" and the reader stays on the list, so they can still get your free newsletters. Anyone you remove from the list in Newsletter Glue is not added back."
 msgstr "PaywallProject nunca da de baja ni vuelve a suscribir a nadie. Cuando una suscripción vence, PP Access cambia a \"no\" y el lector sigue en la lista, así que puede seguir recibiendo tus boletines gratuitos. A quien quites de la lista en Newsletter Glue no se le vuelve a añadir."
 
-#: src/Admin/Pages/SettingsPage.php:1149
+#: src/Admin/Pages/SettingsPage.php:1154
 msgid "To add the subscribers you already have, use Sync to Newsletter Glue under Paywall Project → Tools."
 msgstr "Para añadir los suscriptores que ya tienes, usa Sincronizar con Newsletter Glue en Paywall Project → Herramientas."
 
-#: src/Admin/Pages/SettingsPage.php:1162
+#: src/Admin/Pages/SettingsPage.php:1167
 msgid "Send your payments to Minilytics, the self-hosted analytics app, so you can see which articles, campaigns and referrers bring in paying readers."
 msgstr "Envía tus pagos a Minilytics, la app de analítica autoalojada, para ver qué artículos, campañas y referentes traen lectores que pagan."
 
-#: src/Admin/Pages/SettingsPage.php:1164
+#: src/Admin/Pages/SettingsPage.php:1169
 msgid "Enable Minilytics"
 msgstr "Activar Minilytics"
 
-#: src/Admin/Pages/SettingsPage.php:1166
+#: src/Admin/Pages/SettingsPage.php:1171
 msgid "Send payments and refunds to Minilytics"
 msgstr "Enviar pagos y reembolsos a Minilytics"
 
-#: src/Admin/Pages/SettingsPage.php:1170
+#: src/Admin/Pages/SettingsPage.php:1175
 msgid "Minilytics address"
 msgstr "Dirección de Minilytics"
 
-#: src/Admin/Pages/SettingsPage.php:1173
+#: src/Admin/Pages/SettingsPage.php:1178
 msgid "Where your Minilytics dashboard runs."
 msgstr "Dónde funciona tu panel de Minilytics."
 
-#: src/Admin/Pages/SettingsPage.php:1177
+#: src/Admin/Pages/SettingsPage.php:1182
 msgid "Website ID"
 msgstr "ID del sitio web"
 
-#: src/Admin/Pages/SettingsPage.php:1180
+#: src/Admin/Pages/SettingsPage.php:1185
 msgid "The data-website-id in the tracking script Minilytics shows for this site."
 msgstr "El data-website-id del script de seguimiento que Minilytics muestra para este sitio."
 
-#: src/Admin/Pages/SettingsPage.php:1187
+#: src/Admin/Pages/SettingsPage.php:1192
 msgid "Found in Minilytics under the site's Settings, \"Other payment providers / server-side API\"."
 msgstr "Está en Minilytics, en los ajustes del sitio, en \"Other payment providers / server-side API\"."
 
-#: src/Admin/Pages/SettingsPage.php:1191
+#: src/Admin/Pages/SettingsPage.php:1196
 msgid "Tracking script"
 msgstr "Script de seguimiento"
 
-#: src/Admin/Pages/SettingsPage.php:1193
+#: src/Admin/Pages/SettingsPage.php:1198
 msgid "Add the Minilytics tracking script to every page"
 msgstr "Añadir el script de seguimiento de Minilytics a todas las páginas"
 
-#: src/Admin/Pages/SettingsPage.php:1194
+#: src/Admin/Pages/SettingsPage.php:1199
 msgid "Untick this if your theme or another plugin already adds it, so visits are not counted twice."
 msgstr "Desmarca esta opción si tu tema u otro plugin ya lo añade, para que las visitas no se cuenten dos veces."
 
-#: src/Admin/Pages/SettingsPage.php:1200
+#: src/Admin/Pages/SettingsPage.php:1205
 msgid "Every paid checkout, renewal and gift purchase is sent to Minilytics in the background, with the reader's email address and name, and credited to the visit that brought them in. Refunds are sent too and taken off your revenue. Imported Leaky Paywall payments are not sent."
 msgstr "Cada pago, renovación y compra de regalo se envía a Minilytics en segundo plano, con el correo electrónico y el nombre del lector, y se atribuye a la visita que lo trajo. Los reembolsos también se envían y se restan de tus ingresos. Los pagos importados de Leaky Paywall no se envían."
 
-#: src/Admin/Pages/SettingsPage.php:1201
+#: src/Admin/Pages/SettingsPage.php:1206
 msgid "The script also tells Minilytics the email address and name of logged-in readers, so you can see who a visitor is."
 msgstr "El script también comunica a Minilytics el correo electrónico y el nombre de los lectores con sesión iniciada, para que puedas ver quién es cada visitante."
 
-#: src/Admin/Pages/SettingsPage.php:1222
+#: src/Admin/Pages/SettingsPage.php:1227
 msgid "My Account preferences"
 msgstr "Preferencias en Mi cuenta"
 
-#: src/Admin/Pages/SettingsPage.php:1225
+#: src/Admin/Pages/SettingsPage.php:1230
 msgid "No lists found in Newsletter Glue yet."
 msgstr "Todavía no hay listas en Newsletter Glue."
 
-#: src/Admin/Pages/SettingsPage.php:1232
+#: src/Admin/Pages/SettingsPage.php:1237
 msgid "Optional description, e.g. \"Our best stories, every Friday\""
 msgstr "Descripción opcional, p. ej., \"Nuestras mejores historias, cada viernes\""
 
-#: src/Admin/Pages/SettingsPage.php:1236
+#: src/Admin/Pages/SettingsPage.php:1241
 msgid "Ticked lists appear in a Newsletters card on My Account, where logged-in readers can subscribe and unsubscribe. Segments you have made manageable by subscribers in Newsletter Glue show as topics under their list."
 msgstr "Las listas marcadas aparecen en una tarjeta Boletines en Mi cuenta, donde los lectores con sesión iniciada pueden suscribirse y darse de baja. Los segmentos que hayas hecho gestionables por los suscriptores en Newsletter Glue aparecen como temas bajo su lista."
 
-#: src/Admin/Pages/SettingsPage.php:1269
+#: src/Admin/Pages/SettingsPage.php:1274
 msgid "reCAPTCHA v3 threshold"
 msgstr "Umbral de reCAPTCHA v3"
 
-#: src/Admin/Pages/SettingsPage.php:1272
+#: src/Admin/Pages/SettingsPage.php:1277
 msgid "Only applies to reCAPTCHA v3. Scores below this value fail verification."
 msgstr "Solo se aplica a reCAPTCHA v3. Las puntuaciones por debajo de este valor no superan la verificación."
 
-#: src/Admin/Pages/SettingsPage.php:1286
+#: src/Admin/Pages/SettingsPage.php:1291
 msgid "Enable Slack notifications"
 msgstr "Activar notificaciones de Slack"
 
-#: src/Admin/Pages/SettingsPage.php:1287
+#: src/Admin/Pages/SettingsPage.php:1292
 msgid "Post key events to a Slack channel."
 msgstr "Publica los eventos clave en un canal de Slack."
 
-#: src/Admin/Pages/SettingsPage.php:1290
+#: src/Admin/Pages/SettingsPage.php:1295
 msgid "Incoming webhook URL"
 msgstr "URL del webhook entrante"
 
-#: src/Admin/Pages/SettingsPage.php:1294
+#: src/Admin/Pages/SettingsPage.php:1299
 msgid "Events to send"
 msgstr "Eventos que enviar"
 
-#: src/Admin/Pages/SettingsPage.php:1341
+#: src/Admin/Pages/SettingsPage.php:1346
 msgid "Events"
 msgstr "Eventos"
 
-#: src/Admin/Pages/SettingsPage.php:1346
+#: src/Admin/Pages/SettingsPage.php:1351
 #: src/Admin/Pages/ToolsPage.php:198
 msgid "All events"
 msgstr "Todos los eventos"
 
-#: src/Admin/Pages/SettingsPage.php:1348
+#: src/Admin/Pages/SettingsPage.php:1353
 msgid "Includes any event added in a future release."
 msgstr "Incluye cualquier evento añadido en una versión futura."
 
-#: src/Admin/Pages/SettingsPage.php:1370
+#: src/Admin/Pages/SettingsPage.php:1375
 msgid "custom — not a built-in event"
 msgstr "personalizado: no es un evento integrado"
 
-#: src/Admin/Pages/SettingsPage.php:1375
+#: src/Admin/Pages/SettingsPage.php:1380
 msgid "Select nothing to receive every event, same as \"All events\"."
 msgstr "No selecciones nada para recibir todos los eventos, igual que con \"Todos los eventos\"."
 
-#: src/Admin/Pages/SettingsPage.php:1401
+#: src/Admin/Pages/SettingsPage.php:1406
 msgid "Send a test"
 msgstr "Enviar una prueba"
 
-#: src/Admin/Pages/SettingsPage.php:1409
+#: src/Admin/Pages/SettingsPage.php:1414
 msgid "Save and send test"
 msgstr "Guardar y enviar prueba"
 
-#: src/Admin/Pages/SettingsPage.php:1412
+#: src/Admin/Pages/SettingsPage.php:1417
 msgid "Saves the tab, then sends a sample payload to this endpoint only — regardless of which events it is subscribed to, so you can check it works before deciding what it should listen to."
 msgstr "Guarda la pestaña y luego envía un contenido de ejemplo solo a este endpoint, sin importar a qué eventos esté suscrito, para que compruebes que funciona antes de decidir qué debe escuchar."
 
-#: src/Admin/Pages/SettingsPage.php:1427
+#: src/Admin/Pages/SettingsPage.php:1432
 msgid "Outgoing webhooks fire on subscriber events. Useful for Zapier, Make, Pabbly, or your own integrations. Each one has its own \"send a test\" button below."
 msgstr "Los webhooks salientes se activan con los eventos de suscriptores. Útiles para Zapier, Make, Pabbly o tus propias integraciones. Cada uno tiene su propio botón \"Enviar una prueba\" abajo."
 
-#: src/Admin/Pages/SettingsPage.php:1437
-#: src/Admin/Pages/SettingsPage.php:1459
+#: src/Admin/Pages/SettingsPage.php:1442
+#: src/Admin/Pages/SettingsPage.php:1464
 msgid "Signing secret"
 msgstr "Secreto de firma"
 
-#: src/Admin/Pages/SettingsPage.php:1444
-#: src/Admin/Pages/SettingsPage.php:1529
+#: src/Admin/Pages/SettingsPage.php:1449
+#: src/Admin/Pages/SettingsPage.php:1534
 msgid "Remove webhook"
 msgstr "Quitar webhook"
 
-#: src/Admin/Pages/SettingsPage.php:1445
+#: src/Admin/Pages/SettingsPage.php:1450
 msgid "Marked for removal — click Save changes to confirm."
 msgstr "Marcado para quitar: haz clic en Guardar cambios para confirmar."
 
-#: src/Admin/Pages/SettingsPage.php:1451
+#: src/Admin/Pages/SettingsPage.php:1456
 msgid "Add a new webhook"
 msgstr "Añadir un webhook nuevo"
 
-#: src/Admin/Pages/SettingsPage.php:1530
+#: src/Admin/Pages/SettingsPage.php:1535
 msgid "Undo remove"
 msgstr "Deshacer quitar"
 
-#: src/Admin/Pages/SettingsPage.php:1551
+#: src/Admin/Pages/SettingsPage.php:1556
 msgid "Gift purchase page"
 msgstr "Página de compra de regalos"
 
-#: src/Admin/Pages/SettingsPage.php:1551
+#: src/Admin/Pages/SettingsPage.php:1556
 msgid "Auto-inserts [ppaccess_gift_subscriptions] when first selected."
 msgstr "Inserta [ppaccess_gift_subscriptions] automáticamente la primera vez que se selecciona."
 
-#: src/Admin/Pages/SettingsPage.php:1552
+#: src/Admin/Pages/SettingsPage.php:1557
 msgid "Gift redemption page"
 msgstr "Página de canje de regalos"
 
-#: src/Admin/Pages/SettingsPage.php:1552
+#: src/Admin/Pages/SettingsPage.php:1557
 msgid "Auto-inserts [ppaccess_gift_redemptions] when first selected."
 msgstr "Inserta [ppaccess_gift_redemptions] automáticamente la primera vez que se selecciona."
 
-#: src/Admin/Pages/SettingsPage.php:1555
+#: src/Admin/Pages/SettingsPage.php:1560
 msgid "Configure the public gift purchase and redemption flow. Gifts are one-time prepaid access periods based on existing paid levels."
 msgstr "Configura el flujo público de compra y canje de regalos. Los regalos son periodos de acceso prepagados de un solo pago, basados en niveles de pago existentes."
 
-#: src/Admin/Pages/SettingsPage.php:1573
+#: src/Admin/Pages/SettingsPage.php:1578
 msgid "Gift checkout template"
 msgstr "Plantilla de pago de regalos"
 
-#: src/Admin/Pages/SettingsPage.php:1581
+#: src/Admin/Pages/SettingsPage.php:1586
 msgid "Renders the gift checkout inside the current page content."
 msgstr "Muestra el pago del regalo dentro del contenido de la página actual."
 
-#: src/Admin/Pages/SettingsPage.php:1582
+#: src/Admin/Pages/SettingsPage.php:1587
 msgid "Uses the two-column checkout and order summary layout."
 msgstr "Usa el diseño de pago a dos columnas con el resumen del pedido."
 
-#: src/Admin/Pages/SettingsPage.php:1594
+#: src/Admin/Pages/SettingsPage.php:1599
 #: src/Frontend/GiftShortcodes.php:318
 msgid "Gift message"
 msgstr "Mensaje de regalo"
 
-#: src/Admin/Pages/SettingsPage.php:1596
+#: src/Admin/Pages/SettingsPage.php:1601
 msgid "Allow buyers to include a custom recipient message."
 msgstr "Permite a los compradores incluir un mensaje personalizado para el destinatario."
 
-#: src/Admin/Pages/SettingsPage.php:1600
+#: src/Admin/Pages/SettingsPage.php:1605
 msgid "Recipient reminder"
 msgstr "Recordatorio al destinatario"
 
-#: src/Admin/Pages/SettingsPage.php:1602
+#: src/Admin/Pages/SettingsPage.php:1607
 msgid "Send one reminder for delivered gifts that remain unredeemed."
 msgstr "Envía un recordatorio para los regalos entregados que sigan sin canjearse."
 
-#: src/Admin/Pages/SettingsPage.php:1605
+#: src/Admin/Pages/SettingsPage.php:1610
 msgid "Reminder delay"
 msgstr "Retraso del recordatorio"
 
-#: src/Admin/Pages/SettingsPage.php:1607
+#: src/Admin/Pages/SettingsPage.php:1612
 msgid "days after delivery"
 msgstr "días después de la entrega"
 
-#: src/Admin/Pages/SettingsPage.php:1622
+#: src/Admin/Pages/SettingsPage.php:1627
 msgid "Default email-related settings. Per-template content is edited under the Emails tab."
 msgstr "Ajustes predeterminados relacionados con el correo. El contenido de cada plantilla se edita en la pestaña Correos."
 
-#: src/Admin/Pages/SettingsPage.php:1660
+#: src/Admin/Pages/SettingsPage.php:1665
 msgid "Search engine access"
 msgstr "Acceso de los buscadores"
 
-#: src/Admin/Pages/SettingsPage.php:1662
+#: src/Admin/Pages/SettingsPage.php:1667
 msgid "Let known search crawlers index restricted articles."
 msgstr "Permite que los rastreadores de buscadores conocidos indexen los artículos restringidos."
 
-#: src/Admin/Pages/SettingsPage.php:1663
+#: src/Admin/Pages/SettingsPage.php:1668
 msgid "Verify crawler identity with reverse DNS."
 msgstr "Verificar la identidad del rastreador con DNS inverso."
 
-#: src/Admin/Pages/SettingsPage.php:1664
+#: src/Admin/Pages/SettingsPage.php:1669
 msgid "These SEO controls only affect recognized search engine bots. Regular readers still follow the restriction rules."
 msgstr "Estos controles de SEO solo afectan a los bots de buscadores reconocidos. Los lectores normales siguen sujetos a las reglas de restricción."
 
-#: src/Admin/Pages/SettingsPage.php:1668
+#: src/Admin/Pages/SettingsPage.php:1673
 msgid "Debug logging"
 msgstr "Registro de depuración"
 
-#: src/Admin/Pages/SettingsPage.php:1669
+#: src/Admin/Pages/SettingsPage.php:1674
 msgid "Record verbose events in the event log."
 msgstr "Registra eventos detallados en el registro de eventos."
 
-#: src/Admin/Pages/SettingsPage.php:1672
+#: src/Admin/Pages/SettingsPage.php:1677
 msgid "Event log retention (days)"
 msgstr "Conservación del registro de eventos (días)"
 
-#: src/Admin/Pages/SettingsPage.php:1676
+#: src/Admin/Pages/SettingsPage.php:1681
 msgid "Subscriber RSS feed"
 msgstr "Feed RSS para suscriptores"
 
-#: src/Admin/Pages/SettingsPage.php:1678
+#: src/Admin/Pages/SettingsPage.php:1683
 msgid "Let active subscribers add a personal, full-content RSS feed link from My Account."
 msgstr "Permite que los suscriptores activos añadan desde Mi cuenta un enlace personal a un feed RSS con el contenido completo."
 
-#: src/Admin/Pages/SettingsPage.php:1690
+#: src/Admin/Pages/SettingsPage.php:1695
 msgid "Let editors create free links to paywalled articles."
 msgstr "Permitir que los editores creen enlaces gratuitos a artículos con muro de pago."
 
-#: src/Admin/Pages/SettingsPage.php:1691
+#: src/Admin/Pages/SettingsPage.php:1696
 msgid "Off by default. When on, staff who can edit posts get a “Share free link” box in the post editor and a “Share free link” action in the post list. Anyone with a link can read that one article. Turning this off stops new links. Links already sent keep working until they expire or you revoke them under Gifts → Staff share links."
 msgstr "Desactivado de forma predeterminada. Si está activado, los miembros del equipo que pueden editar entradas tienen un cuadro “Compartir enlace gratuito” en el editor de entradas y una acción “Compartir enlace gratuito” en la lista de entradas. Cualquiera que tenga un enlace puede leer ese artículo. Si lo desactivas, ya no se pueden crear enlaces nuevos. Los enlaces ya enviados siguen funcionando hasta que vencen o los revocas en Regalos → Enlaces para compartir del equipo."
 
-#: src/Admin/Pages/SettingsPage.php:1695
+#: src/Admin/Pages/SettingsPage.php:1700
 msgid "Stripe reconciliation"
 msgstr "Conciliación con Stripe"
 
-#: src/Admin/Pages/SettingsPage.php:1697
+#: src/Admin/Pages/SettingsPage.php:1702
 msgid "Show the Stripe reconciliation report on the Tools page."
 msgstr "Mostrar el informe de conciliación con Stripe en la página Herramientas."
 
-#: src/Admin/Pages/SettingsPage.php:1698
+#: src/Admin/Pages/SettingsPage.php:1703
 msgid "Off by default. Covers both Stripe reconcile tools: the payments report (changes nothing) with its expiry-date repair, and the canceled-subscriptions scan with Mark canceled and undo. Enable it while checking or fixing a drift, then switch it back off."
 msgstr "Desactivado de forma predeterminada. Abarca las dos herramientas de conciliación con Stripe: el informe de pagos (no cambia nada) con su reparación de fechas de vencimiento, y la revisión de suscripciones canceladas con Marcar como cancelada y deshacer. Actívalo mientras revisas o corriges un desajuste y luego vuelve a desactivarlo."
 
-#: src/Admin/Pages/SettingsPage.php:1702
+#: src/Admin/Pages/SettingsPage.php:1707
 #: src/Admin/Pages/SubscriberDetailPage.php:727
 msgid "Reading history"
 msgstr "Historial de lectura"
 
-#: src/Admin/Pages/SettingsPage.php:1704
+#: src/Admin/Pages/SettingsPage.php:1709
 msgid "Record which articles each subscriber opens."
 msgstr "Registrar qué artículos abre cada suscriptor."
 
 #. translators: %d: number of days reading history is kept.
-#: src/Admin/Pages/SettingsPage.php:1709
+#: src/Admin/Pages/SettingsPage.php:1714
 #, php-format
 msgid "Off by default. Kept for %d days, and used to evidence that a subscription was actually used when a payment is disputed. Because this records named people's reading, check your privacy policy before enabling it. Entries are included in the personal-data export and erase tools."
 msgstr "Desactivado de forma predeterminada. Se guarda durante %d días y sirve para demostrar que una suscripción se usó realmente cuando se disputa un pago. Como registra lo que leen personas con nombre, revisa tu política de privacidad antes de activarlo. Las entradas se incluyen en las herramientas de exportación y borrado de datos personales."
 
-#: src/Admin/Pages/SettingsPage.php:1737
+#: src/Admin/Pages/SettingsPage.php:1742
 msgid "AI training crawlers"
 msgstr "Rastreadores de entrenamiento de IA"
 
-#: src/Admin/Pages/SettingsPage.php:1738
+#: src/Admin/Pages/SettingsPage.php:1743
 msgid "Collect pages to train AI models. Google-Extended and Applebot-Extended keep your stories out of Gemini and Apple Intelligence; Google and Apple search are unaffected. Nothing here stops Google AI Overviews, which use Google's search crawler."
 msgstr "Recopilan páginas para entrenar modelos de IA. Google-Extended y Applebot-Extended mantienen tus noticias fuera de Gemini y Apple Intelligence; la búsqueda de Google y Apple no se ve afectada. Nada de esto detiene las AI Overviews de Google, que usan el rastreador de búsqueda de Google."
 
-#: src/Admin/Pages/SettingsPage.php:1741
+#: src/Admin/Pages/SettingsPage.php:1746
 msgid "AI search and assistant fetchers"
 msgstr "Lectores de búsqueda y asistentes de IA"
 
-#: src/Admin/Pages/SettingsPage.php:1742
+#: src/Admin/Pages/SettingsPage.php:1747
 msgid "Fetch a story when someone asks an AI assistant or AI search engine. Blocking them keeps your stories out of those answers, so those tools will not link readers to them either."
 msgstr "Obtienen una noticia cuando alguien pregunta a un asistente o buscador de IA. Bloquearlos mantiene tus noticias fuera de esas respuestas, así que esas herramientas tampoco enviarán lectores a ellas."
 
-#: src/Admin/Pages/SettingsPage.php:1747
+#: src/Admin/Pages/SettingsPage.php:1752
 msgid "Keep AI companies from crawling your stories, while Google, Bing and other search engines keep indexing your site as before. Googlebot, Bingbot, Applebot and DuckDuckBot are never blocked."
 msgstr "Impide que las empresas de IA rastreen tus noticias, mientras Google, Bing y otros buscadores siguen indexando tu sitio como antes. Googlebot, Bingbot, Applebot y DuckDuckBot nunca se bloquean."
 
-#: src/Admin/Pages/SettingsPage.php:1751
+#: src/Admin/Pages/SettingsPage.php:1756
 msgid "Tell the AI crawlers ticked below to stay away, in robots.txt."
 msgstr "Pide en robots.txt a los rastreadores de IA marcados abajo que no entren."
 
-#: src/Admin/Pages/SettingsPage.php:1752
+#: src/Admin/Pages/SettingsPage.php:1757
 msgid "robots.txt only stops crawlers that respect it. The major AI companies say theirs do; for the ones that do not, add the Cloudflare rule further down."
 msgstr "robots.txt solo detiene a los rastreadores que lo respetan. Las grandes empresas de IA dicen que los suyos lo hacen; para los que no, añade la regla de Cloudflare que está más abajo."
 
-#: src/Admin/Pages/SettingsPage.php:1769
+#: src/Admin/Pages/SettingsPage.php:1774
 msgid "(robots.txt only)"
 msgstr "(solo robots.txt)"
 
-#: src/Admin/Pages/SettingsPage.php:1778
+#: src/Admin/Pages/SettingsPage.php:1783
 msgid "robots.txt"
 msgstr "robots.txt"
 
 #. translators: %s: path of the robots.txt file on disk.
-#: src/Admin/Pages/SettingsPage.php:1786
+#: src/Admin/Pages/SettingsPage.php:1791
 #, php-format
 msgid "This site has a robots.txt file on disk (%s), which web servers send instead of the one WordPress builds. It already keeps out every crawler ticked here, but changes saved here do not reach it: after changing them, copy the rules below to the top of that file."
 msgstr "Este sitio tiene un archivo robots.txt en el disco (%s), que los servidores web envían en lugar del que genera WordPress. Ya bloquea a todos los rastreadores marcados aquí, pero los cambios que guardes aquí no llegan a él: después de cambiarlos, copia las reglas de abajo al principio de ese archivo."
 
 #. translators: %s: path of the robots.txt file on disk.
-#: src/Admin/Pages/SettingsPage.php:1798
+#: src/Admin/Pages/SettingsPage.php:1803
 #, php-format
 msgid "This site has a robots.txt file on disk (%s). Web servers send it instead of the one WordPress builds, so the rules below are not being served. Copy them to the top of that file, or delete the file so WordPress serves its own."
 msgstr "Este sitio tiene un archivo robots.txt en el disco (%s). Los servidores web lo envían en lugar del que genera WordPress, así que las reglas de abajo no se están sirviendo. Cópialas al principio de ese archivo o elimina el archivo para que WordPress sirva el suyo."
 
-#: src/Admin/Pages/SettingsPage.php:1809
+#: src/Admin/Pages/SettingsPage.php:1814
 msgid "# No crawlers are ticked, so AI Shield adds nothing."
 msgstr "# No hay rastreadores marcados, así que AI Shield no añade nada."
 
-#: src/Admin/Pages/SettingsPage.php:1811
+#: src/Admin/Pages/SettingsPage.php:1816
 msgid "What AI Shield adds to the top of robots.txt while it is on, for the crawlers saved above. Your existing rules and sitemap line stay as they are."
 msgstr "Lo que AI Shield añade al principio de robots.txt mientras está activado, para los rastreadores guardados arriba. Tus reglas actuales y la línea del sitemap no cambian."
 
-#: src/Admin/Pages/SettingsPage.php:1812
+#: src/Admin/Pages/SettingsPage.php:1817
 msgid "View robots.txt"
 msgstr "Ver robots.txt"
 
-#: src/Admin/Pages/SettingsPage.php:1817
+#: src/Admin/Pages/SettingsPage.php:1822
 msgid "Cloudflare rule"
 msgstr "Regla de Cloudflare"
 
-#: src/Admin/Pages/SettingsPage.php:1820
+#: src/Admin/Pages/SettingsPage.php:1825
 msgid "This rule blocks the crawlers ticked above at Cloudflare's edge, whether or not they respect robots.txt. It runs before any page cache, so it works with full-page caching, where a cached page never reaches WordPress. It is built from the crawlers saved above, whether or not the AI Shield switch is on."
 msgstr "Esta regla bloquea en el borde de Cloudflare a los rastreadores marcados arriba, respeten o no robots.txt. Se ejecuta antes de cualquier caché de página, así que funciona con caché de página completa, donde una página en caché nunca llega a WordPress. Se genera a partir de los rastreadores guardados arriba, esté o no activado el interruptor de AI Shield."
 
-#: src/Admin/Pages/SettingsPage.php:1823
+#: src/Admin/Pages/SettingsPage.php:1828
 msgid "No crawler that sends its name as a user agent is ticked, so there is no rule to add."
 msgstr "No hay marcado ningún rastreador que envíe su nombre como agente de usuario, así que no hay ninguna regla que añadir."
 
 #. translators: 1: number of rules, 2: Cloudflare's character limit for one rule.
-#: src/Admin/Pages/SettingsPage.php:1830
+#: src/Admin/Pages/SettingsPage.php:1835
 #, php-format
 msgid "Cloudflare allows %2$s characters in one rule, so the crawlers are split across %1$d rules. Create one rule for each."
 msgstr "Cloudflare permite %2$s caracteres por regla, así que los rastreadores se reparten en %1$d reglas. Crea una regla para cada una."
 
 #. translators: 1: rule number, 2: number of rules.
-#: src/Admin/Pages/SettingsPage.php:1842
+#: src/Admin/Pages/SettingsPage.php:1847
 #, php-format
 msgid "Rule %1$d of %2$d"
 msgstr "Regla %1$d de %2$d"
 
-#: src/Admin/Pages/SettingsPage.php:1859
-#: src/Admin/Pages/SettingsPage.php:1862
+#: src/Admin/Pages/SettingsPage.php:1864
+#: src/Admin/Pages/SettingsPage.php:1867
 msgid "Copy rule"
 msgstr "Copiar regla"
 
-#: src/Admin/Pages/SettingsPage.php:1861
+#: src/Admin/Pages/SettingsPage.php:1866
 msgid "Copy Cloudflare rule expression"
 msgstr "Copiar la expresión de la regla de Cloudflare"
 
-#: src/Admin/Pages/SettingsPage.php:1867
+#: src/Admin/Pages/SettingsPage.php:1872
 msgid "In the Cloudflare dashboard, open your site and go to Security → WAF → Custom rules (Security → Security rules in the newer dashboard)."
 msgstr "En el panel de Cloudflare, abre tu sitio y ve a Security → WAF → Custom rules (Security → Security rules en el panel más reciente)."
 
-#: src/Admin/Pages/SettingsPage.php:1868
+#: src/Admin/Pages/SettingsPage.php:1873
 msgid "Choose Create rule and give it a name, such as \"Block AI crawlers\"."
 msgstr "Elige Create rule y dale un nombre, como \"Bloquear rastreadores de IA\"."
 
-#: src/Admin/Pages/SettingsPage.php:1869
+#: src/Admin/Pages/SettingsPage.php:1874
 msgid "Choose Edit expression and paste the rule."
 msgstr "Elige Edit expression y pega la regla."
 
-#: src/Admin/Pages/SettingsPage.php:1870
+#: src/Admin/Pages/SettingsPage.php:1875
 msgid "Under \"Then take action\", choose Block, then Deploy."
 msgstr "En \"Then take action\", elige Block y luego Deploy."
 
-#: src/Admin/Pages/SettingsPage.php:1872
+#: src/Admin/Pages/SettingsPage.php:1877
 msgid "If your host runs Cloudflare for you, send them the rule instead. Google-Extended and Applebot-Extended are left out: no crawler sends them as a user agent, so a rule naming them could only block Googlebot and Applebot. Save this tab after changing the ticked crawlers, then update the rule in Cloudflare."
 msgstr "Si tu alojamiento gestiona Cloudflare por ti, envíales la regla. Google-Extended y Applebot-Extended se omiten: ningún rastreador los envía como agente de usuario, así que una regla que los nombre solo podría bloquear a Googlebot y Applebot. Guarda esta pestaña después de cambiar los rastreadores marcados y luego actualiza la regla en Cloudflare."
 
-#: src/Admin/Pages/SettingsPage.php:1875
+#: src/Admin/Pages/SettingsPage.php:1880
 msgid "Never set Cloudflare's AI \"Training\" control (Security → Settings) to \"Block\". Cloudflare counts Googlebot and Bingbot as training crawlers too, so it blocks search engines as well. \"Disallow AI Training\" is safe."
 msgstr "Nunca pongas en \"Block\" el control de \"Training\" de IA de Cloudflare (Security → Settings). Cloudflare también cuenta a Googlebot y Bingbot como rastreadores de entrenamiento, así que también bloquea a los buscadores. \"Disallow AI Training\" es seguro."
 
-#: src/Admin/Pages/SettingsPage.php:1880
+#: src/Admin/Pages/SettingsPage.php:1885
 msgid "Bots that hide who they are"
 msgstr "Bots que ocultan quiénes son"
 
-#: src/Admin/Pages/SettingsPage.php:1883
+#: src/Admin/Pages/SettingsPage.php:1888
 msgid "robots.txt and the Cloudflare rule only stop crawlers that identify themselves. A free registration wall asks readers for an email address after the opening of each story, and bots do not create accounts."
 msgstr "robots.txt y la regla de Cloudflare solo detienen a los rastreadores que se identifican. Un muro de registro gratuito pide a los lectores una dirección de correo tras el inicio de cada noticia, y los bots no crean cuentas."
 
-#: src/Admin/Pages/SettingsPage.php:1884
+#: src/Admin/Pages/SettingsPage.php:1889
 msgid "Set up free registration on the Paywall page"
 msgstr "Configura el registro gratuito en la página Muro de pago"
 
-#: src/Admin/Pages/SettingsPage.php:1898
+#: src/Admin/Pages/SettingsPage.php:1903
 msgid "Custom registration fields"
 msgstr "Campos de registro personalizados"
 
-#: src/Admin/Pages/SettingsPage.php:1903
+#: src/Admin/Pages/SettingsPage.php:1908
 msgid "Label"
 msgstr "Etiqueta"
 
-#: src/Admin/Pages/SettingsPage.php:1907
+#: src/Admin/Pages/SettingsPage.php:1912
 msgid "Meta key"
 msgstr "Clave meta"
 
-#: src/Admin/Pages/SettingsPage.php:1911
+#: src/Admin/Pages/SettingsPage.php:1916
 msgid "Field type"
 msgstr "Tipo de campo"
 
-#: src/Admin/Pages/ExtrasPage.php:120
-#: src/Admin/Pages/SettingsPage.php:1922
+#: src/Admin/Pages/ExtrasPage.php:122
+#: src/Admin/Pages/SettingsPage.php:1927
 #: src/Subscriptions/CheckoutLeads.php:469
 msgid "Yes"
 msgstr "Sí"
 
-#: src/Admin/Pages/SettingsPage.php:1925
+#: src/Admin/Pages/SettingsPage.php:1930
 msgid "Where"
 msgstr "Dónde"
 
-#: src/Admin/Pages/SettingsPage.php:1927
+#: src/Admin/Pages/SettingsPage.php:1932
 msgid "Registration"
 msgstr "Registro"
 
-#: src/Admin/Pages/SettingsPage.php:1931
+#: src/Admin/Pages/SettingsPage.php:1936
 msgid "Add field"
 msgstr "Añadir campo"
 
-#: src/Admin/Pages/SettingsPage.php:1934
+#: src/Admin/Pages/SettingsPage.php:1939
 msgid "Configured fields"
 msgstr "Campos configurados"
 
@@ -8893,7 +8893,7 @@ msgstr "Déjalo vacío para suscripciones no recurrentes o para desvincular la s
 #: src/Admin/Pages/SettingsPage.php:1047
 #: src/Admin/Pages/SubscriberDetailPage.php:224
 #: src/Admin/Pages/TransactionDetailPage.php:167
-#: src/Frontend/AccountShortcode.php:1162
+#: src/Frontend/AccountShortcode.php:1164
 #: src/Frontend/CheckoutRenderer.php:1484
 #: src/Frontend/ExtrasView.php:107
 #: src/Frontend/ExtrasView.php:388
@@ -8989,8 +8989,8 @@ msgstr "Esta suscripción se gestiona en WooCommerce. Modifícala en WooCommerce
 #: src/Admin/Pages/SubscriberDetailPage.php:507
 #: src/Admin/Pages/SubscriberDetailPage.php:555
 #: src/Admin/Pages/SubscriberDetailPage.php:681
-#: src/Frontend/AccountShortcode.php:223
-#: src/Frontend/AccountShortcode.php:1486
+#: src/Frontend/AccountShortcode.php:225
+#: src/Frontend/AccountShortcode.php:1488
 #: src/Frontend/ExtrasView.php:344
 #: src/Frontend/ExtrasView.php:890
 msgid "Resume"
@@ -10797,65 +10797,65 @@ msgstr "Lista de correo postal"
 msgid "Subscriber export"
 msgstr "Exportación de suscriptores"
 
-#: src/Frontend/AccountShortcode.php:99
+#: src/Frontend/AccountShortcode.php:101
 msgid "Your group membership has ended. Please subscribe to regain access."
 msgstr "Tu membresía en el grupo terminó. Suscríbete para recuperar el acceso."
 
-#: src/Frontend/AccountShortcode.php:182
+#: src/Frontend/AccountShortcode.php:184
 msgid "Your subscription was canceled."
 msgstr "Tu suscripción se canceló."
 
-#: src/Frontend/AccountShortcode.php:183
+#: src/Frontend/AccountShortcode.php:185
 msgid "Your subscription has expired."
 msgstr "Tu suscripción venció."
 
-#: src/Frontend/AccountShortcode.php:229
+#: src/Frontend/AccountShortcode.php:231
 msgid "Renew subscription"
 msgstr "Renovar suscripción"
 
-#: src/Frontend/AccountShortcode.php:241
+#: src/Frontend/AccountShortcode.php:243
 msgid "Start new subscription"
 msgstr "Empezar una nueva suscripción"
 
-#: src/Frontend/AccountShortcode.php:255
+#: src/Frontend/AccountShortcode.php:257
 msgid "Manage subscription"
 msgstr "Gestionar suscripción"
 
-#: src/Frontend/AccountShortcode.php:442
-#: src/Frontend/AccountShortcode.php:859
-#: src/Frontend/AccountShortcode.php:901
+#: src/Frontend/AccountShortcode.php:444
+#: src/Frontend/AccountShortcode.php:861
+#: src/Frontend/AccountShortcode.php:903
 msgid "My account"
 msgstr "Mi cuenta"
 
-#: src/Frontend/AccountShortcode.php:280
+#: src/Frontend/AccountShortcode.php:282
 msgid "Your subscription is set to cancel at the end of the current billing period."
 msgstr "Tu suscripción se cancelará al final del periodo de facturación actual."
 
-#: src/Frontend/AccountShortcode.php:311
+#: src/Frontend/AccountShortcode.php:313
 msgid "No active subscription"
 msgstr "No hay ninguna suscripción activa"
 
-#: src/Frontend/AccountShortcode.php:611
+#: src/Frontend/AccountShortcode.php:613
 msgctxt "account page plan status"
 msgid "Active"
 msgstr "Activo"
 
-#: src/Frontend/AccountShortcode.php:613
+#: src/Frontend/AccountShortcode.php:615
 msgctxt "account page plan status"
 msgid "Past due"
 msgstr "Pago atrasado"
 
-#: src/Frontend/AccountShortcode.php:614
+#: src/Frontend/AccountShortcode.php:616
 msgctxt "account page plan status"
 msgid "Canceled"
 msgstr "Cancelado"
 
-#: src/Frontend/AccountShortcode.php:615
+#: src/Frontend/AccountShortcode.php:617
 msgctxt "account page plan status"
 msgid "Expired"
 msgstr "Vencido"
 
-#: src/Frontend/AccountShortcode.php:616
+#: src/Frontend/AccountShortcode.php:618
 msgctxt "account page plan status"
 msgid "Pending confirmation"
 msgstr "Confirmación pendiente"
@@ -10885,80 +10885,80 @@ msgstr "¿Cancelar el complemento?"
 msgid "Keep add-on"
 msgstr "Mantener el complemento"
 
-#: src/Frontend/AccountShortcode.php:1442
+#: src/Frontend/AccountShortcode.php:1444
 #: src/Frontend/ExtrasView.php:929
 msgid "Yes, cancel"
 msgstr "Sí, cancelar"
 
-#: src/Frontend/AccountShortcode.php:347
-#: src/Frontend/AccountShortcode.php:430
-#: src/Frontend/AccountShortcode.php:566
-#: src/Frontend/AccountShortcode.php:696
+#: src/Frontend/AccountShortcode.php:349
+#: src/Frontend/AccountShortcode.php:432
+#: src/Frontend/AccountShortcode.php:568
+#: src/Frontend/AccountShortcode.php:698
 msgid "Billing history"
 msgstr "Historial de facturación"
 
-#: src/Frontend/AccountShortcode.php:761
+#: src/Frontend/AccountShortcode.php:763
 msgid "Billed daily"
 msgstr "Facturación diaria"
 
-#: src/Frontend/AccountShortcode.php:762
+#: src/Frontend/AccountShortcode.php:764
 msgid "Billed weekly"
 msgstr "Facturación semanal"
 
-#: src/Frontend/AccountShortcode.php:763
+#: src/Frontend/AccountShortcode.php:765
 msgid "Billed annually"
 msgstr "Facturación anual"
 
-#: src/Frontend/AccountShortcode.php:764
+#: src/Frontend/AccountShortcode.php:766
 msgid "Billed monthly"
 msgstr "Facturación mensual"
 
-#: src/Frontend/AccountShortcode.php:769
+#: src/Frontend/AccountShortcode.php:771
 msgid "days"
 msgstr "días"
 
-#: src/Frontend/AccountShortcode.php:770
+#: src/Frontend/AccountShortcode.php:772
 msgid "weeks"
 msgstr "semanas"
 
-#: src/Frontend/AccountShortcode.php:771
+#: src/Frontend/AccountShortcode.php:773
 msgid "years"
 msgstr "años"
 
-#: src/Frontend/AccountShortcode.php:772
+#: src/Frontend/AccountShortcode.php:774
 msgid "months"
 msgstr "meses"
 
 #. translators: 1: billing interval count, 2: billing interval unit.
-#: src/Frontend/AccountShortcode.php:777
+#: src/Frontend/AccountShortcode.php:779
 #, php-format
 msgid "Billed every %1$d %2$s"
 msgstr "Facturación cada %1$d %2$s"
 
-#: src/Frontend/AccountShortcode.php:862
+#: src/Frontend/AccountShortcode.php:864
 msgid "You’re already signed in."
 msgstr "Ya iniciaste sesión."
 
-#: src/Frontend/AccountShortcode.php:865
+#: src/Frontend/AccountShortcode.php:867
 #: src/Frontend/SubscribeShortcode.php:244
 msgid "Go to my account"
 msgstr "Ir a mi cuenta"
 
-#: src/Frontend/AccountShortcode.php:867
-#: src/Frontend/AccountShortcode.php:1391
+#: src/Frontend/AccountShortcode.php:869
+#: src/Frontend/AccountShortcode.php:1393
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
-#: src/Frontend/AccountShortcode.php:902
+#: src/Frontend/AccountShortcode.php:904
 msgid "Sign in to manage your subscription and account details."
 msgstr "Inicia sesión para gestionar tu suscripción y los datos de tu cuenta."
 
-#: src/Frontend/AccountShortcode.php:906
+#: src/Frontend/AccountShortcode.php:908
 msgid "Your password has been reset. Please sign in with your new password."
 msgstr "Se restableció tu contraseña. Inicia sesión con tu nueva contraseña."
 
-#: src/Frontend/AccountShortcode.php:908
-#: src/Frontend/AccountShortcode.php:922
+#: src/Frontend/AccountShortcode.php:910
+#: src/Frontend/AccountShortcode.php:924
 #: src/Frontend/SubscribeShortcode.php:240
 #: templates/paywall-card-modal.php:52
 #: assets/frontend/js/paywall.js:448
@@ -10968,12 +10968,12 @@ msgstr "Se restableció tu contraseña. Inicia sesión con tu nueva contraseña.
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
-#: src/Frontend/AccountShortcode.php:913
+#: src/Frontend/AccountShortcode.php:915
 msgid "Email or username"
 msgstr "Correo electrónico o nombre de usuario"
 
-#: src/Frontend/AccountShortcode.php:917
-#: src/Frontend/AccountShortcode.php:1096
+#: src/Frontend/AccountShortcode.php:919
+#: src/Frontend/AccountShortcode.php:1098
 #: src/Frontend/CheckoutRenderer.php:340
 #: src/Frontend/CheckoutRenderer.php:504
 #: src/Frontend/CheckoutRenderer.php:915
@@ -10983,93 +10983,93 @@ msgstr "Correo electrónico o nombre de usuario"
 msgid "Password"
 msgstr "Contraseña"
 
-#: src/Frontend/AccountShortcode.php:923
+#: src/Frontend/AccountShortcode.php:925
 msgid "Forgot password?"
 msgstr "¿Olvidaste tu contraseña?"
 
-#: src/Frontend/AccountShortcode.php:953
-#: src/Frontend/AccountShortcode.php:1003
+#: src/Frontend/AccountShortcode.php:955
+#: src/Frontend/AccountShortcode.php:1005
 msgid "Reset password"
 msgstr "Restablecer contraseña"
 
-#: src/Frontend/AccountShortcode.php:954
+#: src/Frontend/AccountShortcode.php:956
 msgid "Enter your email and we’ll send you a link to reset your password."
 msgstr "Introduce tu correo y te enviaremos un enlace para restablecer tu contraseña."
 
-#: src/Frontend/AccountShortcode.php:957
+#: src/Frontend/AccountShortcode.php:959
 msgid "Forgot password"
 msgstr "Contraseña olvidada"
 
-#: src/Frontend/AccountShortcode.php:967
+#: src/Frontend/AccountShortcode.php:969
 msgid "Send reset link"
 msgstr "Enviar enlace"
 
-#: src/Frontend/AccountShortcode.php:968
-#: src/Frontend/AccountShortcode.php:1030
+#: src/Frontend/AccountShortcode.php:970
+#: src/Frontend/AccountShortcode.php:1032
 msgid "Back to sign in"
 msgstr "Volver a iniciar sesión"
 
-#: src/Frontend/AccountShortcode.php:1007
+#: src/Frontend/AccountShortcode.php:1009
 msgid "Link expired"
 msgstr "El enlace venció"
 
-#: src/Frontend/AccountShortcode.php:1008
+#: src/Frontend/AccountShortcode.php:1010
 msgid "This password reset link is invalid or has expired. Request a new one to continue."
 msgstr "Este enlace para restablecer la contraseña no es válido o ya venció. Solicita uno nuevo para continuar."
 
-#: src/Frontend/AccountShortcode.php:1010
+#: src/Frontend/AccountShortcode.php:1012
 msgid "Request a new link"
 msgstr "Solicitar un enlace nuevo"
 
-#: src/Frontend/AccountShortcode.php:1013
+#: src/Frontend/AccountShortcode.php:1015
 msgid "Choose a new password"
 msgstr "Elige una contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:1020
-#: src/Frontend/AccountShortcode.php:1125
+#: src/Frontend/AccountShortcode.php:1022
+#: src/Frontend/AccountShortcode.php:1127
 msgid "New password"
 msgstr "Contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:1024
-#: src/Frontend/AccountShortcode.php:1126
+#: src/Frontend/AccountShortcode.php:1026
+#: src/Frontend/AccountShortcode.php:1128
 msgid "Confirm new password"
 msgstr "Confirma la contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:1029
+#: src/Frontend/AccountShortcode.php:1031
 msgid "Save new password"
 msgstr "Guardar contraseña nueva"
 
-#: src/Frontend/AccountShortcode.php:355
-#: src/Frontend/AccountShortcode.php:699
+#: src/Frontend/AccountShortcode.php:357
+#: src/Frontend/AccountShortcode.php:701
 msgid "Profile"
 msgstr "Perfil"
 
-#: src/Frontend/AccountShortcode.php:1080
+#: src/Frontend/AccountShortcode.php:1082
 msgid "Upload photo"
 msgstr "Subir foto"
 
-#: src/Frontend/AccountShortcode.php:1081
+#: src/Frontend/AccountShortcode.php:1083
 msgid "Change photo"
 msgstr "Cambiar foto"
 
-#: src/Frontend/AccountShortcode.php:1074
+#: src/Frontend/AccountShortcode.php:1076
 msgid "JPG, PNG, GIF or WebP, up to 2 MB."
 msgstr "JPG, PNG, GIF o WebP, hasta 2 MB."
 
-#: src/Frontend/AccountShortcode.php:1259
+#: src/Frontend/AccountShortcode.php:1261
 msgid "Your feed URL"
 msgstr "URL de tu feed"
 
-#: src/Frontend/AccountShortcode.php:1303
+#: src/Frontend/AccountShortcode.php:1305
 msgid "Not opened yet"
 msgstr "Sin abrir todavía"
 
-#: src/Frontend/AccountShortcode.php:1304
+#: src/Frontend/AccountShortcode.php:1306
 msgid "Read"
 msgstr "Leído"
 
 #. translators: %d: monthly gift allowance
-#: src/Frontend/AccountShortcode.php:1326
+#: src/Frontend/AccountShortcode.php:1328
 #, php-format
 msgid "gift left of %d this month"
 msgid_plural "gifts left of %d this month"
@@ -11077,32 +11077,32 @@ msgstr[0] "regalo restante de %d este mes"
 msgstr[1] "regalos restantes de %d este mes"
 
 #. translators: %s: date the allowance resets
-#: src/Frontend/AccountShortcode.php:1335
+#: src/Frontend/AccountShortcode.php:1337
 #, php-format
 msgid "Resets %s"
 msgstr "Se reinicia %s"
 
-#: src/Frontend/AccountShortcode.php:1343
+#: src/Frontend/AccountShortcode.php:1345
 msgid "Open any article and choose “Gift this article” to send one. Each gift unlocks that article for one person, once — to share with several people, send each of them their own."
 msgstr "Abre cualquier artículo y elige “Regalar este artículo” para enviar uno. Cada regalo desbloquea ese artículo para una persona, una sola vez; para compartirlo con varias personas, envía un regalo a cada una."
 
-#: src/Frontend/AccountShortcode.php:1346
+#: src/Frontend/AccountShortcode.php:1348
 msgid "You haven’t sent any gifts this month."
 msgstr "No has enviado ningún regalo este mes."
 
-#: src/Frontend/AccountShortcode.php:1359
+#: src/Frontend/AccountShortcode.php:1361
 msgid "Shared by link"
 msgstr "Compartido por enlace"
 
-#: src/Frontend/AccountShortcode.php:1427
+#: src/Frontend/AccountShortcode.php:1429
 msgid "Cancel subscription?"
 msgstr "¿Cancelar la suscripción?"
 
-#: src/Frontend/AccountShortcode.php:1428
+#: src/Frontend/AccountShortcode.php:1430
 msgid "Your access stays active until the end of the current billing period, then your subscription won't renew. You can resubscribe anytime."
 msgstr "Tu acceso sigue activo hasta el final del periodo de facturación actual; después, tu suscripción no se renovará. Puedes volver a suscribirte cuando quieras."
 
-#: src/Frontend/AccountShortcode.php:1441
+#: src/Frontend/AccountShortcode.php:1443
 msgid "Keep subscription"
 msgstr "Mantener la suscripción"
 
@@ -11111,27 +11111,27 @@ msgid "Group Account"
 msgstr "Cuenta de grupo"
 
 #. translators: 1: used seats, 2: total seats
-#: src/Frontend/AccountShortcode.php:1543
-#: src/Frontend/GroupDashboardShortcode.php:100
+#: src/Frontend/AccountShortcode.php:1545
+#: src/Frontend/GroupDashboardShortcode.php:105
 #, php-format
 msgid "Using %1$d of %2$d seats."
 msgstr "Usando %1$d de %2$d plazas."
 
-#: src/Frontend/GroupDashboardShortcode.php:145
+#: src/Frontend/GroupDashboardShortcode.php:150
 msgid "Add a Member"
 msgstr "Añadir un miembro"
 
-#: src/Frontend/AccountShortcode.php:1578
+#: src/Frontend/AccountShortcode.php:1580
 msgid "All seats are filled."
 msgstr "Todas las plazas están ocupadas."
 
 #. translators: %s: group name
-#: src/Frontend/GroupDashboardShortcode.php:182
+#: src/Frontend/GroupDashboardShortcode.php:187
 #, php-format
 msgid "You are a member of %s."
 msgstr "Eres miembro de %s."
 
-#: src/Frontend/GroupDashboardShortcode.php:188
+#: src/Frontend/GroupDashboardShortcode.php:193
 msgid "Group owner:"
 msgstr "Propietario del grupo:"
 
@@ -11220,7 +11220,7 @@ msgstr "Comprobar"
 msgid "Delivering to"
 msgstr "Entrega en"
 
-#: src/Frontend/AccountShortcode.php:529
+#: src/Frontend/AccountShortcode.php:531
 #: src/Frontend/CheckoutRenderer.php:257
 msgid "Change"
 msgstr "Cambiar"
@@ -11563,42 +11563,42 @@ msgid_plural "%1$d %2$s access"
 msgstr[0] "Acceso de %1$d %2$s"
 msgstr[1] "Acceso de %1$d %2$s"
 
-#: src/Frontend/GroupDashboardShortcode.php:50
+#: src/Frontend/GroupDashboardShortcode.php:55
 msgid "Please sign in to view your group account."
 msgstr "Inicia sesión para ver tu cuenta de grupo."
 
-#: src/Frontend/GroupDashboardShortcode.php:57
+#: src/Frontend/GroupDashboardShortcode.php:62
 msgid "No group account found. If you purchased a group plan, please contact the site administrator."
 msgstr "No se encontró ninguna cuenta de grupo. Si compraste un plan de grupo, comunícate con el administrador del sitio."
 
-#: src/Frontend/GroupDashboardShortcode.php:95
-#: src/Frontend/GroupDashboardShortcode.php:177
+#: src/Frontend/GroupDashboardShortcode.php:100
+#: src/Frontend/GroupDashboardShortcode.php:182
 msgid "My Group Account"
 msgstr "Mi cuenta de grupo"
 
-#: src/Frontend/GroupDashboardShortcode.php:135
+#: src/Frontend/GroupDashboardShortcode.php:140
 msgid "Resend Invite"
 msgstr "Reenviar invitación"
 
-#: src/Frontend/GroupDashboardShortcode.php:163
+#: src/Frontend/GroupDashboardShortcode.php:168
 msgid "All seats are filled. Contact us to add more."
 msgstr "Todas las plazas están ocupadas. Contáctanos para añadir más."
 
-#: src/Frontend/GroupDashboardShortcode.php:203
-#: src/Frontend/GroupDashboardShortcode.php:237
-#: src/Frontend/GroupDashboardShortcode.php:268
+#: src/Frontend/GroupDashboardShortcode.php:208
+#: src/Frontend/GroupDashboardShortcode.php:242
+#: src/Frontend/GroupDashboardShortcode.php:273
 msgid "Security check failed. Please try again."
 msgstr "Falló la comprobación de seguridad. Inténtalo de nuevo."
 
-#: src/Frontend/GroupDashboardShortcode.php:210
+#: src/Frontend/GroupDashboardShortcode.php:215
 msgid "Group account not found. Please contact support."
 msgstr "No se encontró la cuenta de grupo. Comunícate con el soporte."
 
-#: src/Frontend/GroupDashboardShortcode.php:310
+#: src/Frontend/GroupDashboardShortcode.php:316
 msgid "Invalid or expired invitation link."
 msgstr "El enlace de invitación no es válido o venció."
 
-#: src/Frontend/GroupDashboardShortcode.php:322
+#: src/Frontend/GroupDashboardShortcode.php:328
 msgid "You have joined the group. Welcome!"
 msgstr "Te uniste al grupo. ¡Bienvenido!"
 
@@ -11726,7 +11726,7 @@ msgstr "Enlace gratuito"
 msgid "Current plan"
 msgstr "Plan actual"
 
-#: src/Admin/Pages/ExtrasPage.php:213
+#: src/Admin/Pages/ExtrasPage.php:215
 #: src/Frontend/PromoBar.php:169
 #: src/Frontend/SubscribeShortcode.php:248
 msgid "See plans"
@@ -11832,18 +11832,18 @@ msgid "This user is not a member of the group."
 msgstr "Este usuario no es miembro del grupo."
 
 #. translators: 1: requested seats, 2: people in the group.
-#: src/Groups/GroupService.php:509
+#: src/Groups/GroupService.php:514
 #, php-format
 msgid "This group has %2$d people in it, so it needs at least %2$d seats. %1$d is too few. Remove members first."
 msgstr "Este grupo tiene %2$d personas, así que necesita al menos %2$d plazas. %1$d no es suficiente. Quita miembros primero."
 
 #. translators: %s: group name.
-#: src/Groups/GroupService.php:547
+#: src/Groups/GroupService.php:552
 #, php-format
 msgid "This person is a member of the group \"%s\". Remove them from it before making them the owner of a new group."
 msgstr "Esta persona es miembro del grupo \"%s\". Quítala de ese grupo antes de hacerla propietaria de un grupo nuevo."
 
-#: src/Groups/GroupService.php:589
+#: src/Groups/GroupService.php:594
 msgid "This person already belongs to a group. Remove them from it first."
 msgstr "Esta persona ya pertenece a un grupo. Quítala de ese grupo primero."
 
@@ -13656,7 +13656,7 @@ msgstr "Usa el código %s para obtener un descuento. Ya está aplicado si usas e
 msgid "Unsubscribe from these reminders"
 msgstr "Dejar de recibir estos recordatorios"
 
-#: src/Admin/Pages/ExtrasPage.php:299
+#: src/Admin/Pages/ExtrasPage.php:301
 #: src/Subscriptions/AbandonedCheckouts.php:1154
 msgid "Monthly"
 msgstr "Mensual"
@@ -15672,8 +15672,8 @@ msgid "How do readers pay?"
 msgstr "¿Cómo pagan los lectores?"
 
 #: src/Admin/Pages/OnboardingPage.php:221
-#: src/Frontend/AccountShortcode.php:337
-#: src/Frontend/AccountShortcode.php:689
+#: src/Frontend/AccountShortcode.php:339
+#: src/Frontend/AccountShortcode.php:691
 msgid "Subscriptions"
 msgstr "Suscripciones"
 
@@ -15838,94 +15838,94 @@ msgstr "Marcado como enviado. Se avisó al lector por correo."
 msgid "Marked shipped."
 msgstr "Marcado como enviado."
 
-#: src/Admin/Pages/ExtrasPage.php:96
-#: src/Frontend/AccountShortcode.php:1073
+#: src/Admin/Pages/ExtrasPage.php:98
+#: src/Frontend/AccountShortcode.php:1075
 msgid "Photo"
 msgstr "Foto"
 
-#: src/Admin/Pages/ExtrasPage.php:99
+#: src/Admin/Pages/ExtrasPage.php:101
 #: src/Frontend/ExtrasView.php:239
 msgid "Ships"
 msgstr "Se envía"
 
-#: src/Admin/Pages/ExtrasPage.php:101
-#: src/Admin/Pages/ExtrasPage.php:384
+#: src/Admin/Pages/ExtrasPage.php:103
+#: src/Admin/Pages/ExtrasPage.php:386
 msgid "Stock"
 msgstr "Existencias"
 
-#: src/Admin/Pages/ExtrasPage.php:130
+#: src/Admin/Pages/ExtrasPage.php:132
 msgid "Archived"
 msgstr "Archivado"
 
-#: src/Admin/Pages/ExtrasPage.php:274
+#: src/Admin/Pages/ExtrasPage.php:276
 msgid "1. What is it?"
 msgstr "1. ¿Qué es?"
 
-#: src/Admin/Pages/ExtrasPage.php:276
+#: src/Admin/Pages/ExtrasPage.php:278
 msgid "Print edition, Logo mug, Supporter…"
 msgstr "Edición impresa, taza con logo, apoyo…"
 
-#: src/Admin/Pages/ExtrasPage.php:277
+#: src/Admin/Pages/ExtrasPage.php:279
 msgid "One line readers see under the name (optional)"
 msgstr "Una línea que los lectores ven bajo el nombre (opcional)"
 
-#: src/Admin/Pages/ExtrasPage.php:283
+#: src/Admin/Pages/ExtrasPage.php:285
 msgid "Remove photo"
 msgstr "Quitar foto"
 
-#: src/Admin/Pages/ExtrasPage.php:286
+#: src/Admin/Pages/ExtrasPage.php:288
 msgid "Add photo"
 msgstr "Añadir foto"
 
-#: src/Admin/Pages/ExtrasPage.php:288
+#: src/Admin/Pages/ExtrasPage.php:290
 msgid "Photos are optional. The first one shows at checkout, in My Account and on the Shipping page."
 msgstr "Las fotos son opcionales. La primera se muestra al pagar, en Mi cuenta y en la página de Envíos."
 
-#: src/Admin/Pages/ExtrasPage.php:293
+#: src/Admin/Pages/ExtrasPage.php:295
 msgid "2. Price"
 msgstr "2. Precio"
 
-#: src/Admin/Pages/ExtrasPage.php:297
+#: src/Admin/Pages/ExtrasPage.php:299
 msgid "How often"
 msgstr "Con qué frecuencia"
 
-#: src/Admin/Pages/ExtrasPage.php:298
+#: src/Admin/Pages/ExtrasPage.php:300
 msgid "Once"
 msgstr "Una vez"
 
-#: src/Admin/Pages/ExtrasPage.php:300
+#: src/Admin/Pages/ExtrasPage.php:302
 msgid "Yearly"
 msgstr "Anual"
 
-#: src/Admin/Pages/ExtrasPage.php:337
+#: src/Admin/Pages/ExtrasPage.php:339
 msgid "3. What does it give?"
 msgstr "3. ¿Qué ofrece?"
 
-#: src/Admin/Pages/ExtrasPage.php:340
+#: src/Admin/Pages/ExtrasPage.php:342
 msgid "What does it give?"
 msgstr "¿Qué ofrece?"
 
-#: src/Admin/Pages/ExtrasPage.php:341
+#: src/Admin/Pages/ExtrasPage.php:343
 msgid "A physical item I mail to the reader"
 msgstr "Un artículo físico que envío al lector por correo"
 
-#: src/Admin/Pages/ExtrasPage.php:342
+#: src/Admin/Pages/ExtrasPage.php:344
 msgid "Nothing extra (a contribution)"
 msgstr "Nada más (una aportación)"
 
-#: src/Admin/Pages/ExtrasPage.php:344
+#: src/Admin/Pages/ExtrasPage.php:346
 msgid "Readers are asked for an address. One-time items appear under Shipping → Orders to ship. Monthly or yearly ones can be picked for Shipping → Print mailing list."
 msgstr "Se pide una dirección a los lectores. Los artículos de pago único aparecen en Envíos → Pedidos por enviar. Los mensuales o anuales se pueden elegir en Envíos → Lista de envío de la edición impresa."
 
-#: src/Admin/Pages/ExtrasPage.php:377
+#: src/Admin/Pages/ExtrasPage.php:379
 msgid "Options"
 msgstr "Opciones"
 
-#: src/Admin/Pages/ExtrasPage.php:380
+#: src/Admin/Pages/ExtrasPage.php:382
 msgid "Comma-separated, for sizes or colours. Leave empty for none."
 msgstr "Separadas por comas, para tallas o colores. Déjalo vacío si no hay."
 
-#: src/Admin/Pages/ExtrasPage.php:412
+#: src/Admin/Pages/ExtrasPage.php:414
 msgid "Archived: stop offering it. Readers who have it keep it."
 msgstr "Archivado: deja de ofrecerse. Los lectores que lo tienen lo conservan."
 
@@ -16308,24 +16308,24 @@ msgstr "Complementos en el pago: ids de otros niveles que puede añadir quien co
 msgid "Sell a print edition, merch or a supporter contribution beside your plans. Then tick it on each level that offers it, under “Add-ons at checkout”."
 msgstr "Vende una edición impresa, artículos promocionales o una aportación de apoyo junto a tus planes. Después márcalo en cada nivel que lo ofrezca, en «Complementos en el pago»."
 
-#: src/Admin/Pages/ExtrasPage.php:100
+#: src/Admin/Pages/ExtrasPage.php:102
 msgid "Offered with"
 msgstr "Se ofrece con"
 
-#: src/Admin/Pages/ExtrasPage.php:124
+#: src/Admin/Pages/ExtrasPage.php:126
 msgid "Not offered yet"
 msgstr "Aún no se ofrece"
 
-#: src/Admin/Pages/ExtrasPage.php:393
+#: src/Admin/Pages/ExtrasPage.php:395
 msgid "4. Offered with"
 msgstr "4. Se ofrece con"
 
-#: src/Admin/Pages/ExtrasPage.php:396
+#: src/Admin/Pages/ExtrasPage.php:398
 msgid "No level yet."
 msgstr "Ningún nivel todavía."
 
 #. translators: %s: link to the Levels screen.
-#: src/Admin/Pages/ExtrasPage.php:401
+#: src/Admin/Pages/ExtrasPage.php:403
 #, php-format
 msgid "Readers see it only with the levels that offer it. Tick it on each level under “Add-ons at checkout” on %s."
 msgstr "Los lectores solo lo ven con los niveles que lo ofrecen. Márcalo en cada nivel, en «Complementos en el pago» de %s."
@@ -16340,7 +16340,7 @@ msgstr "Lo que pueden añadir quienes compran este nivel, en el pago o más tard
 
 #: src/Admin/AdminPageRegistry.php:70
 #: src/Admin/AdminPageText.php:31
-#: src/Admin/Pages/ExtrasPage.php:270
+#: src/Admin/Pages/ExtrasPage.php:272
 #: src/Admin/Pages/LevelsPage.php:1669
 #: src/Admin/Pages/LevelsPage.php:1677
 #: src/Admin/Pages/LevelsPage.php:1692
@@ -16478,18 +16478,18 @@ msgstr "Añadir producto"
 msgid "No products yet"
 msgstr "Aún no hay productos"
 
-#: src/Admin/Pages/ExtrasPage.php:97
+#: src/Admin/Pages/ExtrasPage.php:99
 #: src/Admin/Pages/ShippingPage.php:284
 #: src/Admin/Pages/SubscriberDetailPage.php:429
 #: src/Extras/MailingList.php:81
 msgid "Product"
 msgstr "Producto"
 
-#: src/Admin/Pages/ExtrasPage.php:387
+#: src/Admin/Pages/ExtrasPage.php:389
 msgid "Leave empty for unlimited. At 0 the product stops being offered."
 msgstr "Déjalo vacío para que sea ilimitado. En 0 el producto deja de ofrecerse."
 
-#: src/Admin/Pages/ExtrasPage.php:418
+#: src/Admin/Pages/ExtrasPage.php:420
 msgid "Save product"
 msgstr "Guardar producto"
 
@@ -16565,32 +16565,32 @@ msgstr "Solo se puede reanudar un complemento que vaya a terminar."
 msgid "This add-on does not renew."
 msgstr "Este complemento no se renueva."
 
-#: src/Frontend/AccountShortcode.php:202
+#: src/Frontend/AccountShortcode.php:204
 msgid "Your add-ons aren’t affected."
 msgstr "Tus complementos no se ven afectados."
 
 #. translators: 1: plan name, 2: date it ended.
-#: src/Frontend/AccountShortcode.php:210
+#: src/Frontend/AccountShortcode.php:212
 #, php-format
 msgid "Your %1$s plan ended on %2$s. Your add-ons below are still active."
 msgstr "Tu plan %1$s terminó el %2$s. Tus complementos de abajo siguen activos."
 
 #. translators: %s: plan name.
-#: src/Frontend/AccountShortcode.php:212
+#: src/Frontend/AccountShortcode.php:214
 #, php-format
 msgid "Your %s plan has ended. Your add-ons below are still active."
 msgstr "Tu plan %s ha terminado. Tus complementos de abajo siguen activos."
 
-#: src/Frontend/AccountShortcode.php:241
+#: src/Frontend/AccountShortcode.php:243
 msgid "Choose a plan"
 msgstr "Elige un plan"
 
-#: src/Frontend/AccountShortcode.php:311
+#: src/Frontend/AccountShortcode.php:313
 msgid "No active plan"
 msgstr "Ningún plan activo"
 
 #. translators: %s: the reader's add-ons, comma separated.
-#: src/Frontend/AccountShortcode.php:1435
+#: src/Frontend/AccountShortcode.php:1437
 #, php-format
 msgid "Also cancel my add-ons (%s). Each one stays until the end of the period you paid for."
 msgstr "Cancelar también mis complementos (%s). Cada uno sigue hasta el final del periodo que pagaste."
@@ -16678,7 +16678,7 @@ msgid "List product orders. to_ship is the Shipping screen's \"Orders to ship\":
 msgstr "Lista los pedidos de productos. to_ship es \"Pedidos por enviar\" de la pantalla Envíos: artículos de pago único pagados con dirección, primero los más antiguos. shipped es la pestaña \"Enviados\", primero los más recientes. Indica user_id para ver todos los pedidos de un lector, incluidos los recurrentes. Los pedidos comprados con un regalo llevan gift_id y el correo de quien lo compró."
 
 #. translators: 1: plan name, 2: date its access ends.
-#: src/Frontend/AccountShortcode.php:206
+#: src/Frontend/AccountShortcode.php:208
 #, php-format
 msgid "Your %1$s plan was canceled. You keep what it includes until %2$s. Your add-ons below are still active."
 msgstr "Tu plan %1$s se canceló. Conservas lo que incluye hasta el %2$s. Tus complementos de abajo siguen activos."
@@ -16691,9 +16691,9 @@ msgstr "El lector cuya renovación falló."
 msgid "When a renewal of their plan, an add-on level or a recurring product cannot be charged. Once per renewal, at the first failed attempt."
 msgstr "Cuando no se puede cobrar la renovación de su plan, de un nivel complementario o de un producto recurrente. Una vez por renovación, en el primer intento fallido."
 
-#: src/Frontend/AccountShortcode.php:1231
-#: src/Frontend/AccountShortcode.php:1485
-#: src/Frontend/AccountShortcode.php:1607
+#: src/Frontend/AccountShortcode.php:1233
+#: src/Frontend/AccountShortcode.php:1487
+#: src/Frontend/AccountShortcode.php:1609
 #: src/Frontend/ExtrasView.php:424
 #: src/Frontend/PastDueNotice.php:104
 msgid "Not now"
@@ -16803,25 +16803,25 @@ msgstr "Cuenta bancaria"
 msgid "Link"
 msgstr "Link"
 
-#: src/Frontend/AccountShortcode.php:344
-#: src/Frontend/AccountShortcode.php:692
+#: src/Frontend/AccountShortcode.php:346
+#: src/Frontend/AccountShortcode.php:694
 #: src/Frontend/ExtrasView.php:470
 msgid "Orders & delivery"
 msgstr "Pedidos y envíos"
 
-#: src/Frontend/AccountShortcode.php:338
+#: src/Frontend/AccountShortcode.php:340
 msgid "Your subscriptions"
 msgstr "Tus suscripciones"
 
-#: src/Frontend/AccountShortcode.php:534
+#: src/Frontend/AccountShortcode.php:536
 msgid "View billing history"
 msgstr "Ver historial de facturación"
 
-#: src/Frontend/AccountShortcode.php:528
+#: src/Frontend/AccountShortcode.php:530
 msgid "None on file"
 msgstr "Ninguno guardado"
 
-#: src/Frontend/AccountShortcode.php:594
+#: src/Frontend/AccountShortcode.php:596
 msgid "Receipt"
 msgstr "Recibo"
 
@@ -16879,43 +16879,43 @@ msgstr "Stripe no tiene un recibo para este pago."
 msgid "That payment method is not available here. Please use a card."
 msgstr "Ese método de pago no está disponible aquí. Usa una tarjeta."
 
-#: src/Frontend/AccountShortcode.php:353
-#: src/Frontend/AccountShortcode.php:687
-#: src/Frontend/AccountShortcode.php:1525
-#: src/Frontend/AccountShortcode.php:1539
+#: src/Frontend/AccountShortcode.php:355
+#: src/Frontend/AccountShortcode.php:689
+#: src/Frontend/AccountShortcode.php:1527
+#: src/Frontend/AccountShortcode.php:1541
 msgid "Group account"
 msgstr "Cuenta de grupo"
 
-#: src/Frontend/AccountShortcode.php:1064
+#: src/Frontend/AccountShortcode.php:1066
 msgid "Your profile"
 msgstr "Tu perfil"
 
-#: src/Frontend/AccountShortcode.php:1088
-#: src/Frontend/AccountShortcode.php:1163
+#: src/Frontend/AccountShortcode.php:1090
+#: src/Frontend/AccountShortcode.php:1165
 msgid "Not set"
 msgstr "Sin indicar"
 
-#: src/Frontend/AccountShortcode.php:1105
+#: src/Frontend/AccountShortcode.php:1107
 msgid "Update your name"
 msgstr "Actualiza tu nombre"
 
-#: src/Frontend/AccountShortcode.php:1111
+#: src/Frontend/AccountShortcode.php:1113
 msgid "Update your email address"
 msgstr "Actualiza tu correo electrónico"
 
-#: src/Frontend/AccountShortcode.php:1124
+#: src/Frontend/AccountShortcode.php:1126
 msgid "Update your password"
 msgstr "Actualiza tu contraseña"
 
-#: src/Frontend/AccountShortcode.php:1257
+#: src/Frontend/AccountShortcode.php:1259
 msgid "Personal RSS feed"
 msgstr "Feed RSS personal"
 
-#: src/Frontend/AccountShortcode.php:1258
+#: src/Frontend/AccountShortcode.php:1260
 msgid "Full articles, including subscriber-only ones, in your feed reader."
 msgstr "Artículos completos, incluidos los exclusivos para suscriptores, en tu lector de feeds."
 
-#: src/Frontend/AccountShortcode.php:1264
+#: src/Frontend/AccountShortcode.php:1266
 msgid "Reset link"
 msgstr "Restablecer enlace"
 
@@ -16925,27 +16925,27 @@ msgid "Ending"
 msgstr "Finaliza"
 
 #. translators: %s: reader's first name.
-#: src/Frontend/AccountShortcode.php:466
+#: src/Frontend/AccountShortcode.php:468
 #, php-format
 msgid "Hi, %s"
 msgstr "Hola, %s"
 
 #. translators: %s: reader's first name.
-#: src/Frontend/AccountShortcode.php:466
+#: src/Frontend/AccountShortcode.php:468
 msgid "Hi there"
 msgstr "Hola"
 
 #. translators: %s: month and year the reader joined.
-#: src/Frontend/AccountShortcode.php:472
+#: src/Frontend/AccountShortcode.php:474
 #, php-format
 msgid "Member since %s"
 msgstr "Miembro desde %s"
 
-#: src/Frontend/AccountShortcode.php:488
+#: src/Frontend/AccountShortcode.php:490
 msgid "Used for all your subscriptions"
 msgstr "Se usa para todas tus suscripciones"
 
-#: src/Frontend/AccountShortcode.php:533
+#: src/Frontend/AccountShortcode.php:535
 msgid "Next payment"
 msgstr "Próximo pago"
 
@@ -16986,15 +16986,15 @@ msgstr "al año"
 msgid "per month"
 msgstr "al mes"
 
-#: src/Frontend/AccountShortcode.php:200
+#: src/Frontend/AccountShortcode.php:202
 msgid "Your add-ons keep renewing until you cancel them."
 msgstr "Tus complementos se siguen renovando hasta que los canceles."
 
-#: src/Frontend/AccountShortcode.php:201
+#: src/Frontend/AccountShortcode.php:203
 msgid "Your add-ons end on their own dates."
 msgstr "Tus complementos terminan en sus propias fechas."
 
-#: src/Frontend/AccountShortcode.php:397
+#: src/Frontend/AccountShortcode.php:399
 msgid "Your plan"
 msgstr "Tu plan"
 
@@ -17007,7 +17007,7 @@ msgstr "Termina el %s. No se te volverá a cobrar."
 
 #: src/Admin/Pages/PaywallPage.php:155
 #: src/Admin/Pages/PaywallPage.php:970
-#: src/Frontend/AccountShortcode.php:269
+#: src/Frontend/AccountShortcode.php:271
 #: src/Frontend/ExtrasView.php:348
 #: src/Frontend/ExtrasView.php:885
 #: src/Frontend/PastDueNotice.php:103
@@ -17016,22 +17016,22 @@ msgid "Update card"
 msgstr "Actualizar tarjeta"
 
 #. translators: %s: date the renewal was due.
-#: src/Frontend/AccountShortcode.php:289
+#: src/Frontend/AccountShortcode.php:291
 #, php-format
 msgid "Your renewal on %s didn’t go through. Update your card to keep reading."
 msgstr "Tu renovación del %s no se pudo cobrar. Actualiza tu tarjeta para seguir leyendo."
 
-#: src/Frontend/AccountShortcode.php:290
+#: src/Frontend/AccountShortcode.php:292
 msgid "Your last payment didn’t go through. Update your card to keep reading."
 msgstr "Tu último pago no se pudo cobrar. Actualiza tu tarjeta para seguir leyendo."
 
 #. translators: %s: date the card was declined.
-#: src/Frontend/AccountShortcode.php:492
+#: src/Frontend/AccountShortcode.php:494
 #, php-format
 msgid "Declined on %s"
 msgstr "Rechazada el %s"
 
-#: src/Frontend/AccountShortcode.php:494
+#: src/Frontend/AccountShortcode.php:496
 msgid "A payment on this card was declined"
 msgstr "Se rechazó un pago con esta tarjeta"
 
@@ -17079,16 +17079,16 @@ msgstr "Tu próximo pago del %1$s usará %2$s."
 msgid "Your payments will use %s from now on."
 msgstr "A partir de ahora tus pagos usarán %s."
 
-#: src/Frontend/AccountShortcode.php:1473
+#: src/Frontend/AccountShortcode.php:1475
 msgid "Resume your subscription?"
 msgstr "¿Reanudar tu suscripción?"
 
-#: src/Frontend/AccountShortcode.php:1474
+#: src/Frontend/AccountShortcode.php:1476
 msgid "It will renew as usual at the end of the current period."
 msgstr "Se renovará como siempre al final del periodo actual."
 
 #. translators: %s: the reader's add-ons that are set to end, comma separated.
-#: src/Frontend/AccountShortcode.php:1480
+#: src/Frontend/AccountShortcode.php:1482
 #, php-format
 msgid "Also keep my add-ons (%s). They renew as usual too."
 msgstr "Mantener también mis complementos (%s). También se renuevan como siempre."
@@ -17226,23 +17226,23 @@ msgstr "Nuevo enlace del feed creado. El enlace anterior ya no funciona."
 msgid "Unknown RSS feed action."
 msgstr "Acción del feed RSS desconocida."
 
-#: src/Admin/Pages/SettingsPage.php:1640
+#: src/Admin/Pages/SettingsPage.php:1645
 msgid "No subscribers have the feed yet. Grant it from a subscriber's page under Subscribers."
 msgstr "Ningún suscriptor tiene el feed todavía. Concédelo desde la página de un suscriptor en Suscriptores."
 
-#: src/Admin/Pages/SettingsPage.php:1643
+#: src/Admin/Pages/SettingsPage.php:1648
 msgid "Subscribers with the feed:"
 msgstr "Suscriptores con el feed:"
 
-#: src/Admin/Pages/SettingsPage.php:1680
+#: src/Admin/Pages/SettingsPage.php:1685
 msgid "Who gets the feed"
 msgstr "Quién recibe el feed"
 
-#: src/Admin/Pages/SettingsPage.php:1681
+#: src/Admin/Pages/SettingsPage.php:1686
 msgid "All active subscribers"
 msgstr "Todos los suscriptores activos"
 
-#: src/Admin/Pages/SettingsPage.php:1682
+#: src/Admin/Pages/SettingsPage.php:1687
 msgid "Only subscribers you choose"
 msgstr "Solo los suscriptores que elijas"
 
@@ -17282,7 +17282,7 @@ msgstr "Retirar acceso al feed"
 msgid "Your account does not have access to the subscriber RSS feed."
 msgstr "Tu cuenta no tiene acceso al feed RSS para suscriptores."
 
-#: src/Frontend/AccountShortcode.php:273
+#: src/Frontend/AccountShortcode.php:275
 msgid "Update payment method"
 msgstr "Actualizar método de pago"
 
@@ -17320,7 +17320,7 @@ msgstr "%1$s y %2$s"
 msgid "Includes %s at no extra cost"
 msgstr "Incluye %s sin costo adicional"
 
-#: src/Frontend/AccountShortcode.php:612
+#: src/Frontend/AccountShortcode.php:614
 msgctxt "account page plan status"
 msgid "Ending"
 msgstr "Finaliza"
@@ -17367,11 +17367,11 @@ msgstr ""
 "\n"
 "Ver suscriptor: {subscriber_url}"
 
-#: src/Frontend/AccountShortcode.php:1117
+#: src/Frontend/AccountShortcode.php:1119
 msgid "Update your shipping address"
 msgstr "Actualiza tu dirección de envío"
 
-#: src/Frontend/AccountShortcode.php:1186
+#: src/Frontend/AccountShortcode.php:1188
 #: src/Rest/Routes/PublicAuthController.php:904
 msgid "To change your shipping address, contact us."
 msgstr "Para cambiar tu dirección de envío, contáctanos."
@@ -17420,7 +17420,7 @@ msgstr "Correo electrónico para {email}"
 msgid "Leave the note empty to use the text shown. {email} becomes a link to the address you enter here."
 msgstr "Deja la nota vacía para usar el texto que se muestra. {email} se convierte en un enlace a la dirección que escribas aquí."
 
-#: src/Frontend/AccountShortcode.php:1198
+#: src/Frontend/AccountShortcode.php:1200
 msgid "To change your shipping address, email us at {email}."
 msgstr "Para cambiar tu dirección de envío, escríbenos a {email}."
 
@@ -17492,84 +17492,84 @@ msgid "Promo bar saved."
 msgstr "Barra promocional guardada."
 
 #. translators: %s: level name.
-#: src/Admin/Pages/ExtrasPage.php:166
+#: src/Admin/Pages/ExtrasPage.php:168
 #, php-format
 msgid "%s (add-on level)"
 msgstr "%s (nivel adicional)"
 
-#: src/Admin/Pages/ExtrasPage.php:173
+#: src/Admin/Pages/ExtrasPage.php:175
 msgid "Promo bar"
 msgstr "Barra promocional"
 
-#: src/Admin/Pages/ExtrasPage.php:174
+#: src/Admin/Pages/ExtrasPage.php:176
 msgid "A bar at the top of every page for signed-in subscribers, such as for Black Friday. It names the add-ons their level offers that they don’t have yet, and its button opens My Account with them ready to add on the card they already pay with. Readers with nothing left to add don’t see it."
 msgstr "Una barra en la parte superior de cada página para los suscriptores que han iniciado sesión, por ejemplo para el Black Friday. Nombra los complementos que ofrece su nivel y que aún no tienen, y su botón abre Mi cuenta con ellos listos para añadir con la tarjeta con la que ya pagan. Los lectores que no tienen nada más que añadir no la ven."
 
-#: src/Admin/Pages/ExtrasPage.php:176
+#: src/Admin/Pages/ExtrasPage.php:178
 msgid "Show it"
 msgstr "Mostrarla"
 
-#: src/Admin/Pages/ExtrasPage.php:177
+#: src/Admin/Pages/ExtrasPage.php:179
 msgid "Show the promo bar"
 msgstr "Mostrar la barra promocional"
 
-#: src/Admin/Pages/ExtrasPage.php:182
+#: src/Admin/Pages/ExtrasPage.php:184
 msgid "Black Friday: {items} are on sale for subscribers."
 msgstr "Black Friday: {items} en oferta para suscriptores."
 
-#: src/Admin/Pages/ExtrasPage.php:183
+#: src/Admin/Pages/ExtrasPage.php:185
 msgid "{items} becomes the names of what the reader can add. Leave empty for a standard message that lists them."
 msgstr "{items} se convierte en los nombres de lo que el lector puede añadir. Déjelo vacío para un mensaje estándar que los enumera."
 
-#: src/Admin/Pages/ExtrasPage.php:187
+#: src/Admin/Pages/ExtrasPage.php:189
 msgid "Button"
 msgstr "Botón"
 
-#: src/Admin/Pages/ExtrasPage.php:188
+#: src/Admin/Pages/ExtrasPage.php:190
 #: src/Frontend/PromoBar.php:143
 msgid "See add-ons"
 msgstr "Ver complementos"
 
-#: src/Admin/Pages/ExtrasPage.php:191
+#: src/Admin/Pages/ExtrasPage.php:193
 msgid "Dates"
 msgstr "Fechas"
 
-#: src/Admin/Pages/ExtrasPage.php:194
-#: src/Admin/Pages/ExtrasPage.php:315
+#: src/Admin/Pages/ExtrasPage.php:196
+#: src/Admin/Pages/ExtrasPage.php:317
 #: src/Admin/Pages/LevelsPage.php:516
 msgid "Starts"
 msgstr "Empieza"
 
-#: src/Admin/Pages/ExtrasPage.php:195
-#: src/Admin/Pages/ExtrasPage.php:316
+#: src/Admin/Pages/ExtrasPage.php:197
+#: src/Admin/Pages/ExtrasPage.php:318
 #: src/Admin/Pages/LevelsPage.php:517
 msgid "Ends"
 msgstr "Termina"
 
 #. translators: %s: the site's timezone, such as America/New_York.
-#: src/Admin/Pages/ExtrasPage.php:201
+#: src/Admin/Pages/ExtrasPage.php:203
 #, php-format
 msgid "Optional. Leave Starts empty to show it now and Ends empty to show it until you turn it off. Times are in %s."
 msgstr "Opcional. Deje Empieza vacío para mostrarla ahora y Termina vacío para mostrarla hasta que la desactive. Las horas están en %s."
 
-#: src/Admin/Pages/ExtrasPage.php:219
-#: src/Admin/Pages/ExtrasPage.php:222
+#: src/Admin/Pages/ExtrasPage.php:221
+#: src/Admin/Pages/ExtrasPage.php:224
 msgid "Feature"
 msgstr "Destacar"
 
-#: src/Admin/Pages/ExtrasPage.php:227
+#: src/Admin/Pages/ExtrasPage.php:229
 msgid "Leave all unticked to feature everything each reader’s level offers. Tick some to feature only those."
 msgstr "Deje todo sin marcar para destacar todo lo que ofrece el nivel de cada lector. Marque algunos para destacar solo esos."
 
-#: src/Admin/Pages/ExtrasPage.php:231
+#: src/Admin/Pages/ExtrasPage.php:233
 msgid "Save promo bar"
 msgstr "Guardar barra promocional"
 
-#: src/Admin/Pages/ExtrasPage.php:311
+#: src/Admin/Pages/ExtrasPage.php:313
 msgid "Sale price"
 msgstr "Precio de oferta"
 
-#: src/Admin/Pages/ExtrasPage.php:328
+#: src/Admin/Pages/ExtrasPage.php:330
 msgid "On sale now"
 msgstr "En oferta ahora"
 
@@ -17662,12 +17662,12 @@ msgid_plural "%1$s and %2$d more"
 msgstr[0] "%1$s y %2$d más"
 msgstr[1] "%1$s y %2$d más"
 
-#: src/Admin/Pages/ExtrasPage.php:302
+#: src/Admin/Pages/ExtrasPage.php:304
 msgid "Monthly and yearly products are their own subscription on the reader’s card, renewing on the day they were bought. Each recurring product pays the platform fee; one-time physical items do not."
 msgstr "Los productos mensuales y anuales son su propia suscripción en la tarjeta del lector y se renuevan el día en que se compraron. Cada producto recurrente paga la comisión de la plataforma; los artículos físicos de pago único no."
 
 #. translators: %s: the site's timezone, such as America/New_York.
-#: src/Admin/Pages/ExtrasPage.php:322
+#: src/Admin/Pages/ExtrasPage.php:324
 #, php-format
 msgid "Optional, for a sale such as Black Friday. Readers see the regular price crossed out and pay the sale price while it runs. Only one-time products go on sale. Leave Starts empty to start now and Ends empty to run until you clear it. Times are in %s."
 msgstr "Opcional, para una oferta como el Black Friday. Los lectores ven el precio normal tachado y pagan el precio de oferta mientras dura. Solo los productos de pago único entran en oferta. Deje Empieza vacío para empezar ahora y Termina vacío para que dure hasta que lo borre. Las horas están en %s."
@@ -17680,28 +17680,28 @@ msgstr "No pudimos configurar sus datos de pago. Inténtelo de nuevo."
 msgid "We don’t have a card on file for you yet. It’s saved for these add-ons and their renewals."
 msgstr "Aún no tenemos una tarjeta suya registrada. Se guarda para estos complementos y sus renovaciones."
 
-#: src/Admin/Pages/ExtrasPage.php:209
+#: src/Admin/Pages/ExtrasPage.php:211
 msgid "Signed-out visitors"
 msgstr "Visitantes sin sesión iniciada"
 
-#: src/Admin/Pages/ExtrasPage.php:211
+#: src/Admin/Pages/ExtrasPage.php:213
 msgid "Also show a bar to visitors who aren’t signed in"
 msgstr "Mostrar también una barra a los visitantes que no han iniciado sesión"
 
-#: src/Admin/Pages/ExtrasPage.php:212
+#: src/Admin/Pages/ExtrasPage.php:214
 #: src/Frontend/PromoBar.php:167
 msgid "Our sale is on. Subscribe today and add extras for less."
 msgstr "Nuestra oferta ya empezó. Suscríbase hoy y añada extras por menos."
 
-#: src/Admin/Pages/ExtrasPage.php:212
+#: src/Admin/Pages/ExtrasPage.php:214
 msgid "Message for signed-out visitors"
 msgstr "Mensaje para visitantes sin sesión iniciada"
 
-#: src/Admin/Pages/ExtrasPage.php:213
+#: src/Admin/Pages/ExtrasPage.php:215
 msgid "Button for signed-out visitors"
 msgstr "Botón para visitantes sin sesión iniciada"
 
-#: src/Admin/Pages/ExtrasPage.php:214
+#: src/Admin/Pages/ExtrasPage.php:216
 msgid "Its button goes to your subscribe page, where checkout shows the sale prices. It also links “Already a subscriber? Sign in”, which signs subscribers in and opens My Account with their add-ons ready to add. It uses the same dates."
 msgstr "Su botón lleva a su página de suscripción, donde el pago muestra los precios de oferta. También enlaza «¿Ya es suscriptor? Inicie sesión», que inicia la sesión de los suscriptores y abre Mi cuenta con sus complementos listos para añadir. Usa las mismas fechas."
 
@@ -17741,32 +17741,32 @@ msgstr "Cuando marcas su pedido como enviado en la página Envíos con la casill
 msgid "Quote what moving a subscriber to another level charges or credits today, using the plan-change billing set on the subscriber’s current level (or the site default when it has none), and return the quote_id that change-plan needs. The quote expires after 10 minutes and works once. A one-time level quotes zero: committing it cancels the Stripe subscription immediately and charges nothing. Nothing changes until change-plan runs."
 msgstr "Calcula el cobro o crédito de hoy al cambiar de nivel según la facturación de cambios de plan del nivel actual del suscriptor (o la del sitio si el nivel no tiene una) y devuelve el quote_id que necesita change-plan. La cotización vence en 10 minutos y solo se puede usar una vez. Un nivel de pago único cotiza cero: al confirmarlo se cancela la suscripción de Stripe de inmediato sin cobrar nada. Nada cambia hasta ejecutar change-plan."
 
-#: src/Frontend/AccountShortcode.php:1528
+#: src/Frontend/AccountShortcode.php:1530
 msgid "Your access comes with this group."
 msgstr "Tu acceso viene incluido con este grupo."
 
-#: src/Frontend/AccountShortcode.php:1531
+#: src/Frontend/AccountShortcode.php:1533
 msgid "Group owner"
 msgstr "Propietario del grupo"
 
-#: src/Frontend/AccountShortcode.php:1541
+#: src/Frontend/AccountShortcode.php:1543
 msgid "Your group"
 msgstr "Tu grupo"
 
-#: src/Frontend/AccountShortcode.php:1558
+#: src/Frontend/AccountShortcode.php:1560
 msgid "Invited"
 msgstr "Invitado"
 
-#: src/Frontend/AccountShortcode.php:1575
-#: src/Frontend/AccountShortcode.php:1590
+#: src/Frontend/AccountShortcode.php:1577
+#: src/Frontend/AccountShortcode.php:1592
 msgid "Add a member"
 msgstr "Añadir un miembro"
 
-#: src/Frontend/AccountShortcode.php:1605
+#: src/Frontend/AccountShortcode.php:1607
 msgid "We’ll email them an invitation to join."
 msgstr "Le enviaremos una invitación por correo electrónico para unirse."
 
-#: src/Frontend/AccountShortcode.php:1608
+#: src/Frontend/AccountShortcode.php:1610
 msgid "Add member"
 msgstr "Añadir miembro"
 
@@ -17827,3 +17827,15 @@ msgstr ""
 "\n"
 "Gracias por tu apoyo,\n"
 "{site_name}"
+
+#: src/Admin/FormHandlers/AdminResendGroupInviteHandler.php:51
+msgid "The invitation was not sent. This person may have already joined, or the email could not be sent."
+msgstr "No se envió la invitación. Puede que esta persona ya se haya unido o que no se haya podido enviar el correo."
+
+#: src/Admin/Pages/SettingsPage.php:1126
+msgid "Connected to Newsletter Glue ESP (Beta)"
+msgstr "Conectado a Newsletter Glue ESP (Beta)"
+
+#: src/Admin/Pages/SettingsPage.php:1128
+msgid "Each reader's status (free, active, payment failed, expired, canceled), plan and expiry date are kept on their Newsletter Glue profile. Newsletter Glue adds paying members to \"Paying members only\" newsletters and takes them off when they stop paying, and you can filter any send by status. No list or segments to set up."
+msgstr "El estado de cada lector (gratuito, activo, pago fallido, vencido, cancelado), su plan y su fecha de vencimiento se guardan en su perfil de Newsletter Glue. Newsletter Glue añade a los miembros que pagan a los boletines «Solo para miembros que pagan» y los quita cuando dejan de pagar, y puedes filtrar cualquier envío por estado. No hay que configurar ninguna lista ni segmento."

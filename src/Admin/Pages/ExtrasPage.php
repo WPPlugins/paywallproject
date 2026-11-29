@@ -88,6 +88,8 @@ final class ExtrasPage extends BasePage {
 				<p class="description" style="margin:0"><?php esc_html_e( 'Sell a print edition, merch or a supporter contribution beside your plans. Then tick it on each level that offers it, under “Add-ons at checkout”.', 'paywallproject' ); ?></p>
 			</div>
 			<?php
+			// The promo bar can feature add-on levels too, so a site with no products still needs it.
+			$this->render_promo_bar( $extras );
 			return;
 		endif;
 		?>

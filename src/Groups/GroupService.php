@@ -444,11 +444,16 @@ final class GroupService {
 	 *
 	 * @param GroupAccount $group   Group.
 	 * @param int          $user_id Member user ID.
-	 * @return bool Whether the mail provider accepted the email.
+	 * @return bool Whether the mail provider accepted the email. False, with nothing sent, when
+	 *              the user has no pending invitation to this group.
 	 */
 	public function resend_invitation( GroupAccount $group, int $user_id ): bool {
 		$user = get_user_by( 'id', $user_id );
 		if ( ! $user ) {
+			return false;
+		}
+		if ( (int) get_user_meta( $user_id, GroupAccount::USER_META_GROUP_ID, true ) !== $group->id
+			|| GroupAccount::MEMBER_STATUS_PENDING !== get_user_meta( $user_id, GroupAccount::USER_META_STATUS, true ) ) {
 			return false;
 		}
 

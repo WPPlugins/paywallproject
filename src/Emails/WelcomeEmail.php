@@ -252,7 +252,7 @@ final class WelcomeEmail {
 	 * @return string
 	 */
 	private function get_account_url(): string {
-		$account_page = (int) get_option( 'ppaccess_page_for_account', 0 );
+		$account_page = (int) $this->settings->get( 'page_for_account', 0 );
 		if ( $account_page > 0 ) {
 			return (string) get_permalink( $account_page );
 		}
