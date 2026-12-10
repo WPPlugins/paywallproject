@@ -62,7 +62,7 @@ final class SubscriberFields {
 	 * status and expiry are the group owner's and their level is the group's.
 	 *
 	 * @param WP_User $user User.
-	 * @return array{profile:array{status:?string,plan:string,expires:string},fields:array<string,string>,eligible:bool}
+	 * @return array{profile:array{status:?string,plan:string,expires:string},fields:array<string,string>,eligible:bool,level_id:int}
 	 */
 	public function for_user( WP_User $user ): array {
 		$subscriber = new Subscriber( $user );
@@ -94,6 +94,7 @@ final class SubscriberFields {
 				self::EXPIRES => $expires > 0 ? wp_date( 'Y-m-d', $expires ) : '',
 			),
 			'eligible' => null !== $group || ! in_array( $status, self::NOT_YET_SUBSCRIBED, true ),
+			'level_id' => null !== $level ? $level_id : 0,
 		);
 	}
 

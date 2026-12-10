@@ -13,6 +13,9 @@ namespace PaywallProjectAccess\Subscriptions;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\AuthorizeNet\ArbSchedule;
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\OneOffTax;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Gateways\Stripe\SubscriptionPeriod;
@@ -41,6 +44,7 @@ final class SubscriptionCheckoutService {
 	 * @param ShippingSurchargeService $surcharge    Shipping surcharge service.
 	 * @param CheckoutResume           $resume       Resume links for unfinished checkouts.
 	 * @param AddOns                   $addons       Add-on records.
+	 * @param AuthorizeNetGateway|null $authorizenet Authorize.net gateway (optional).
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
@@ -51,8 +55,18 @@ final class SubscriptionCheckoutService {
 		private readonly Settings $settings,
 		private readonly ShippingSurchargeService $surcharge,
 		private readonly CheckoutResume $resume,
-		private readonly AddOns $addons
+		private readonly AddOns $addons,
+		private readonly ?AuthorizeNetGateway $authorizenet = null
 	) {}
+
+	/**
+	 * Resolve Authorize.net gateway lazily.
+	 *
+	 * @return AuthorizeNetGateway
+	 */
+	private function authorizenet(): AuthorizeNetGateway {
+		return $this->authorizenet ?? new AuthorizeNetGateway( $this->settings );
+	}
 
 	/**
 	 * User the last inline checkout created, or 0. Lets the REST layer hand
@@ -396,6 +410,12 @@ final class SubscriptionCheckoutService {
 	public function create_inline_intent( array $command ): array {
 		$this->created_user_id = 0;
 		$this->assert_checkout_allowed( get_current_user_id() );
+		$raw_pm = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
+		if ( AuthorizeNetGateway::ID === GatewayResolver::active_id_from_settings( $this->settings )
+			|| null !== AuthorizeNetGateway::parse_opaque_token( $raw_pm )
+		) {
+			return $this->create_authorizenet_inline_intent( $command );
+		}
 		if ( ! $this->stripe->is_configured() ) {
 			throw new OperationException( 'ppaccess_stripe_unconfigured', __( 'Stripe is not configured.', 'paywallproject' ), 503 );
 		}
@@ -498,6 +518,694 @@ final class SubscriptionCheckoutService {
 
 		$shipping_postal_code = sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) );
 		return $this->create_recurring_subscription( $user_id, $level, $coupon, $customer_id, $payment_method, $source_post_id, $shipping_postal_code, $custom_amount );
+	}
+
+	/**
+	 * Process an inline checkout through Authorize.net (Accept.js + CIM + ARB).
+	 *
+	 * @param array<string,mixed> $command Checkout command payload.
+	 * @return array<string,mixed>
+	 * @throws OperationException When validation fails or Authorize.net declines.
+	 */
+	private function create_authorizenet_inline_intent( array $command ): array {
+		$gateway = $this->authorizenet();
+		if ( ! $gateway->is_configured() ) {
+			throw new OperationException( 'ppaccess_authorizenet_unconfigured', __( 'Authorize.net is not configured.', 'paywallproject' ), 503 );
+		}
+
+		$level = $this->level_from_slug( (string) ( $command['level'] ?? '' ) );
+		if ( $level->recurring ) {
+			// Throws before any card is charged when ARB cannot bill this cadence.
+			AuthorizeNetGateway::arb_interval_for_level( $level );
+		}
+		if ( $level->addon ) {
+			return $this->addon_authorizenet_inline_intent( $level, $command );
+		}
+
+		$coupon_code = sanitize_text_field( (string) ( $command['coupon'] ?? '' ) );
+		$coupon      = $this->coupon_for_level( $coupon_code, $level );
+		$this->assert_postal_code_eligible( $level, (string) ( $command['shipping_postal_code'] ?? '' ) );
+
+		$payment_method = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
+		$opaque         = AuthorizeNetGateway::parse_opaque_token( $payment_method );
+		if ( null === $opaque ) {
+			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Missing payment method.', 'paywallproject' ), 400 );
+		}
+
+		$profile        = $this->profile_from_command( $command );
+		$address        = $this->address_from_command( $command );
+		$form_fields    = (array) $level->form_fields;
+		$has_address    = FormFields::is_visible( $form_fields, 'address' ) && '' !== trim( implode( '', $address ) );
+		$shipping       = $this->shipping_from_command( $command, $form_fields );
+		$has_shipping   = FormFields::is_visible( $form_fields, 'shipping' ) && '' !== trim( implode( '', $shipping ) );
+		$missing_fields = $this->required_field_violations( $form_fields, $profile, $address, $shipping );
+		if ( ! empty( $missing_fields ) ) {
+			throw new OperationException(
+				'ppaccess_missing_required',
+				__( 'Please fill in all required fields.', 'paywallproject' ),
+				400,
+				array( 'fields' => $missing_fields )
+			);
+		}
+
+		$this->assert_not_already_subscribed( get_current_user_id(), $level );
+		$user_id        = $this->current_or_new_inline_user( $profile, $level );
+		$email          = $this->email_for_user( $user_id, $profile['email'] );
+		$source_post_id = (int) ( $command['source_post_id'] ?? 0 );
+
+		if ( $has_address ) {
+			update_user_meta( $user_id, '_ppaccess_address', array_filter( $address ) );
+		}
+		if ( $has_shipping ) {
+			update_user_meta( $user_id, '_ppaccess_shipping_address', array_filter( $shipping ) );
+		}
+
+		$bill_to = array_merge(
+			array(
+				'first_name' => $profile['first_name'] ?? '',
+				'last_name'  => $profile['last_name'] ?? '',
+				'company'    => $profile['company'] ?? '',
+				'phone'      => $profile['phone'] ?? '',
+			),
+			$address
+		);
+		if ( empty( $bill_to['postal_code'] ) && ! empty( $command['card_postal_code'] ) ) {
+			$bill_to['postal_code'] = sanitize_text_field( (string) $command['card_postal_code'] );
+		}
+
+		list( $customer_profile_id, $payment_profile_id ) = $this->ensure_authorizenet_profile(
+			$user_id,
+			$email,
+			$opaque['data_descriptor'],
+			$opaque['data_value'],
+			$bill_to
+		);
+
+		do_action(
+			'ppaccess_checkout_email_captured',
+			$user_id,
+			$level->id,
+			array(
+				'path'       => 'inline',
+				'coupon'     => $coupon ? $coupon_code : '',
+				'session_id' => '',
+				'return_url' => (string) ( $command['return_url'] ?? '' ),
+			)
+		);
+
+		$this->analytics->subscribe_intent(
+			$user_id,
+			$level->id,
+			array(
+				'mode'           => 'inline',
+				'gateway'        => AuthorizeNetGateway::ID,
+				'recurring'      => (bool) $level->recurring,
+				'source_post_id' => $source_post_id,
+			)
+		);
+
+		$custom_amount = isset( $command['custom_amount'] ) && '' !== $command['custom_amount']
+			? (float) $command['custom_amount']
+			: null;
+		$base_cents    = $level->custom_amount_active()
+			? $level->resolve_amount_cents( $custom_amount )
+			: (int) round( (float) $level->price * 100 );
+
+		$surcharge_cents      = 0;
+		$shipping_postal_code = sanitize_text_field( (string) ( $command['shipping_postal_code'] ?? '' ) );
+		if ( $level->surcharge_enabled && $level->surcharge_amount_cents > 0 && '' !== $shipping_postal_code ) {
+			if ( empty( $level->surcharge_postal_codes ) || in_array( $shipping_postal_code, $level->surcharge_postal_codes, true ) ) {
+				$surcharge_cents = (int) $level->surcharge_amount_cents;
+			}
+		}
+
+		$discounted_cents = is_array( $coupon )
+			? $this->subscriptions->discounted_amount_cents( $coupon, $base_cents, $level->currency )
+			: $base_cents;
+		$upfront_cents    = max( 0, $discounted_cents + $surcharge_cents );
+		$recurring_cents  = max( 0, ( ( is_array( $coupon ) && 'forever' === (string) ( $coupon['duration'] ?? '' ) ) ? $discounted_cents : $base_cents ) + $surcharge_cents );
+
+		$currency    = strtoupper( (string) $level->currency );
+		$old_sub     = Subscriber::for_user( $user_id );
+		$old_gw      = $old_sub ? $old_sub->gateway() : '';
+		$old_sub_id  = $old_sub ? $old_sub->subscription_id() : '';
+		$tx_id       = '';
+		$sub_id      = '';
+		$expires     = null;
+		$is_trialing = false;
+		$charged_amt = 0.0;
+
+		if ( ! $level->recurring ) {
+			if ( $upfront_cents > 0 ) {
+				$charge = $gateway->charge_profile(
+					$upfront_cents,
+					$currency,
+					$customer_profile_id,
+					$payment_profile_id,
+					array(
+						'ref_id'         => 'PP-U' . $user_id . '-L' . $level->id,
+						'invoice_number' => 'PP-' . $user_id . '-' . time(),
+						'description'    => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+						'customer_id'    => (string) $user_id,
+						'email'          => $email,
+						'ship_to'        => $has_shipping ? $shipping : array(),
+					)
+				);
+				AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+				$tx_id       = (string) $charge['id'];
+				$charged_amt = (float) $upfront_cents / 100;
+			}
+
+			if ( (int) $level->interval_count > 0 ) {
+				$base    = ( $old_sub && $old_sub->expires_at() > time() ) ? $old_sub->expires_at() : time();
+				$expires = AuthorizeNetGateway::compute_period_end( $level, $base );
+			}
+
+			// Cancel any previous recurring subscription (ARB or Stripe) and clear obsolete metadata.
+			if ( '' !== $old_sub_id ) {
+				$cancel_res = AuthorizeNetGateway::ID === $old_gw
+					? $gateway->cancel_subscription( $old_sub_id, false )
+					: $this->stripe->cancel_subscription( $old_sub_id, false );
+				if ( ! empty( $cancel_res['error'] ) ) {
+					$this->analytics->status_changed( $user_id, 'cancel_old_failed', $old_sub_id, 'authorizenet' );
+				}
+			}
+
+			$this->subscriptions->activate( $user_id, $level->id, is_int( $expires ) && $expires > 0 ? $expires : null, null, $customer_profile_id, AuthorizeNetGateway::ID );
+			delete_user_meta( $user_id, Subscriber::META_SUBSCRIPTION );
+			if ( null === $expires ) {
+				delete_user_meta( $user_id, Subscriber::META_EXPIRES );
+			}
+			update_user_meta( $user_id, '_ppaccess_payment_type', 'one_time' );
+		} else {
+			$is_paid_delay = 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0;
+			$is_free_trial = ! $is_paid_delay && (int) $level->trial_days > 0;
+
+			if ( $is_paid_delay ) {
+				$trial_cents = max( 0, (int) round( (float) $level->trial_amount * 100 ) );
+				if ( is_array( $coupon ) ) {
+					$trial_cents = $this->subscriptions->discounted_amount_cents( $coupon, $trial_cents, $level->currency );
+				}
+				if ( $trial_cents > 0 ) {
+					$charge = $gateway->charge_profile(
+						$trial_cents,
+						$currency,
+						$customer_profile_id,
+						$payment_profile_id,
+						array(
+							'ref_id'         => 'PP-T' . $user_id . '-L' . $level->id,
+							'invoice_number' => 'PP-' . $user_id . '-' . time(),
+							'description'    => sprintf( '%s - %s (Intro)', get_bloginfo( 'name' ), $level->name ),
+							'customer_id'    => (string) $user_id,
+							'email'          => $email,
+						)
+					);
+					AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+					$tx_id       = (string) $charge['id'];
+					$charged_amt = (float) $trial_cents / 100;
+				}
+				$trial_end   = strtotime( '+' . (int) $level->trial_period_count . ' ' . $level->trial_period_unit );
+				$expires     = false !== $trial_end ? $trial_end : AuthorizeNetGateway::compute_period_end( $level );
+				$is_trialing = true;
+			} elseif ( $is_free_trial ) {
+				$trial_end   = strtotime( '+' . (int) $level->trial_days . ' days' );
+				$expires     = false !== $trial_end ? $trial_end : ( time() + (int) $level->trial_days * DAY_IN_SECONDS );
+				$is_trialing = true;
+			} else {
+				// Standard recurring: charge the first period immediately for instant card verification,
+				// then schedule ARB starting at the next billing cycle.
+				$switch_credit = $this->authorizenet_switch_credit_cents( $user_id, $level );
+				$full_upfront  = $upfront_cents;
+				$upfront_cents = max( 0, $upfront_cents - $switch_credit );
+				if ( $upfront_cents > 0 ) {
+					$charge = $gateway->charge_profile(
+						$upfront_cents,
+						$currency,
+						$customer_profile_id,
+						$payment_profile_id,
+						array(
+							'ref_id'         => 'PP-U' . $user_id . '-L' . $level->id,
+							'invoice_number' => 'PP-' . $user_id . '-' . time(),
+							'description'    => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+							'customer_id'    => (string) $user_id,
+							'email'          => $email,
+							'ship_to'        => $has_shipping ? $shipping : array(),
+						)
+					);
+					AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+					$tx_id       = (string) $charge['id'];
+					$charged_amt = (float) $upfront_cents / 100;
+				}
+				$expires = AuthorizeNetGateway::compute_period_end( $level );
+				// Credit larger than the first payment becomes extra time on the new plan.
+				$leftover = $switch_credit - $full_upfront;
+				if ( $leftover > 0 && $full_upfront > 0 ) {
+					$period   = max( 1, $expires - time() );
+					$expires += (int) floor( $period * $leftover / $full_upfront );
+				}
+			}
+
+			$coupon_duration = is_array( $coupon ) ? (string) ( $coupon['duration'] ?? '' ) : '';
+			$is_free_forever = 'forever' === $coupon_duration && 0 === $recurring_cents;
+
+			if ( $is_free_forever ) {
+				$expires = null;
+			} else {
+				$interval  = AuthorizeNetGateway::arb_interval_for_level( $level );
+				$arb_start = $expires > time() ? $expires : ( time() + DAY_IN_SECONDS );
+				$arb_terms = ArbSchedule::for_checkout(
+					is_array( $coupon ) ? $coupon : null,
+					$base_cents + $surcharge_cents,
+					$discounted_cents + $surcharge_cents,
+					$is_paid_delay ? (float) $level->trial_amount > 0 : ! $is_free_trial,
+					time(),
+					$arb_start,
+					$interval
+				);
+				$arb_args  = ArbSchedule::apply(
+					array(
+						'name'            => $level->name,
+						'interval_length' => $interval['length'],
+						'interval_unit'   => $interval['unit'],
+						'start_date'      => gmdate( 'Y-m-d', $arb_start ),
+						'invoice_number'  => 'PP-' . $user_id . '-' . $level->id,
+						'description'     => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+						'ref_id'          => 'ARB-U' . $user_id . '-L' . $level->id,
+					),
+					$arb_terms
+				);
+				$arb       = $gateway->create_subscription( $customer_profile_id, $payment_profile_id, $arb_args );
+				if ( ! empty( $arb['error'] ) || empty( $arb['id'] ) ) {
+					// Reverse the initial capture; if reversal fails, record the capture so staff can reconcile/refund.
+					if ( '' !== $tx_id ) {
+						$reversed = $gateway->void_transaction( $tx_id );
+						if ( ! empty( $reversed['error'] ) ) {
+							$reversed = $gateway->refund_transaction( $tx_id, (int) round( $charged_amt * 100 ), '', true );
+						}
+						if ( ! empty( $reversed['error'] ) ) {
+							$this->transactions->record(
+								array(
+									'user_id'        => $user_id,
+									'level_id'       => $level->id,
+									'gateway'        => AuthorizeNetGateway::ID,
+									'gateway_txn_id' => $tx_id,
+									'amount'         => $charged_amt,
+									'currency'       => $currency,
+									'status'         => 'succeeded',
+									'metadata'       => array(
+										'source'          => 'arb_setup_failed',
+										'reversal_failed' => true,
+										'gateway'         => AuthorizeNetGateway::ID,
+									),
+								)
+							);
+						}
+					}
+					AuthorizeNetGateway::assert_ok( $arb, __( 'Could not start recurring billing with Authorize.net.', 'paywallproject' ), 502 );
+				}
+				$sub_id = (string) $arb['id'];
+				ArbSchedule::save( $user_id, $arb_terms );
+			}
+
+			if ( '' !== $old_sub_id && $old_sub_id !== $sub_id ) {
+				$cancel_res = AuthorizeNetGateway::ID === $old_gw
+					? $gateway->cancel_subscription( $old_sub_id, false )
+					: $this->stripe->cancel_subscription( $old_sub_id, false );
+				if ( ! empty( $cancel_res['error'] ) ) {
+					$this->analytics->status_changed( $user_id, 'cancel_old_failed', $old_sub_id, 'authorizenet' );
+				}
+			}
+
+			$this->subscriptions->activate( $user_id, $level->id, is_int( $expires ) && $expires > 0 ? $expires : null, '' !== $sub_id ? $sub_id : null, $customer_profile_id, AuthorizeNetGateway::ID );
+			if ( '' === $sub_id ) {
+				delete_user_meta( $user_id, Subscriber::META_SUBSCRIPTION );
+			}
+			if ( null === $expires ) {
+				delete_user_meta( $user_id, Subscriber::META_EXPIRES );
+			}
+			if ( $is_trialing ) {
+				$sub_obj = Subscriber::for_user( $user_id );
+				if ( $sub_obj ) {
+					$sub_obj->set_status( Subscriber::STATUS_TRIALING, 'gateway' );
+				}
+			}
+		}
+
+		$metadata = array(
+			'source'  => $level->recurring ? 'subscription' : 'one_time',
+			'gateway' => AuthorizeNetGateway::ID,
+		);
+		if ( '' !== $sub_id ) {
+			$metadata['subscription_id'] = $sub_id;
+		}
+		if ( $source_post_id > 0 ) {
+			$metadata['source_post_id'] = $source_post_id;
+		}
+		if ( is_array( $coupon ) ) {
+			$metadata['coupon_id']   = (int) $coupon['id'];
+			$metadata['coupon_code'] = (string) $coupon['code'];
+		}
+
+		$this->transactions->record(
+			array(
+				'user_id'        => $user_id,
+				'level_id'       => $level->id,
+				'gateway'        => AuthorizeNetGateway::ID,
+				'gateway_txn_id' => '' !== $tx_id ? $tx_id : null,
+				'amount'         => $charged_amt,
+				'currency'       => $currency,
+				'status'         => 'succeeded',
+				'metadata'       => $metadata,
+			)
+		);
+
+		if ( is_array( $coupon ) ) {
+			$this->subscriptions->increment_coupon_redemption_from_metadata( $metadata );
+		}
+
+		do_action(
+			'ppaccess_subscription_activated',
+			$user_id,
+			$level->id,
+			array(
+				'id'      => $sub_id,
+				'gateway' => AuthorizeNetGateway::ID,
+			)
+		);
+		$this->analytics->subscription_activated(
+			$user_id,
+			$level->id,
+			array(
+				'source'               => 'inline_authorizenet',
+				'gateway'              => AuthorizeNetGateway::ID,
+				'subscription_id'      => $sub_id,
+				'transaction_recorded' => true,
+				'source_post_id'       => $source_post_id,
+			)
+		);
+
+		return $this->with_login_token(
+			array(
+				'status'          => 'succeeded',
+				'gateway'         => AuthorizeNetGateway::ID,
+				'subscription_id' => $sub_id,
+				'transaction_id'  => $tx_id,
+			),
+			$user_id
+		);
+	}
+
+	/**
+	 * Credit, in cents, for the unused part of the reader's current Authorize.net plan.
+	 *
+	 * Authorize.net has no customer balance or proration, so a plan change is a new
+	 * checkout that cancels the old ARB subscription at once. Without this credit the
+	 * reader would pay twice for the time left on the old plan. Only standard
+	 * recurring targets take it: a level with a trial starts over, as on Stripe.
+	 *
+	 * @param int   $user_id   Reader.
+	 * @param Level $new_level Level being bought.
+	 * @return int
+	 */
+	public function authorizenet_switch_credit_cents( int $user_id, Level $new_level ): int {
+		if ( $user_id <= 0 || ! $new_level->recurring || $new_level->addon || UpgradePathResolver::level_has_trial( $new_level ) ) {
+			return 0;
+		}
+		$subscriber = Subscriber::for_user( $user_id );
+		if ( ! $subscriber || AuthorizeNetGateway::ID !== $subscriber->gateway() || $subscriber->level_id() === $new_level->id ) {
+			return 0;
+		}
+		if ( ! in_array( $subscriber->status(), array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_PENDING_CANCEL ), true ) ) {
+			return 0;
+		}
+		$old_level = $this->levels->find( $subscriber->level_id() );
+		$now       = time();
+		$ends      = (int) $subscriber->expires_at();
+		if ( ! $old_level || $ends <= $now || (int) $old_level->interval_count < 1 ) {
+			return 0;
+		}
+		$unit   = array(
+			'day'   => 'days',
+			'week'  => 'weeks',
+			'month' => 'months',
+			'year'  => 'years',
+		)[ strtolower( (string) $old_level->interval ) ] ?? 'months';
+		$starts = strtotime( '-' . (int) $old_level->interval_count . ' ' . $unit, $ends );
+		if ( false === $starts || $starts >= $ends ) {
+			return 0;
+		}
+
+		// What the reader paid for this period: the saved ARB amount (discounted
+		// while a coupon window covered the period), else the list price.
+		$stored = $old_level->recurring ? ArbSchedule::stored( $user_id ) : array();
+		$paid   = isset( $stored['amount_cents'] ) ? (int) $stored['amount_cents'] : (int) round( (float) $old_level->price * 100 );
+		if ( ! empty( $stored['discount_ends_at'] ) && (int) $stored['discount_ends_at'] > $starts ) {
+			$paid = (int) ( $stored['discount_amount_cents'] ?? $paid );
+		}
+		if ( $paid <= 0 ) {
+			return 0;
+		}
+
+		$remaining = min( $ends - $now, $ends - $starts );
+		return (int) floor( $paid * $remaining / ( $ends - $starts ) );
+	}
+
+	/**
+	 * Ensure an Authorize.net CIM customer profile and payment profile exist for a user.
+	 *
+	 * @param int                 $user_id         WordPress user ID.
+	 * @param string              $email           Customer email.
+	 * @param string              $data_descriptor Accept.js dataDescriptor.
+	 * @param string              $data_value      Accept.js dataValue.
+	 * @param array<string,mixed> $bill_to         Billing address fields.
+	 * @return array{0:string,1:string} `[customer_profile_id, payment_profile_id]`.
+	 * @throws OperationException When profile creation fails.
+	 */
+	private function ensure_authorizenet_profile( int $user_id, string $email, string $data_descriptor, string $data_value, array $bill_to ): array {
+		$gateway          = $this->authorizenet();
+		$existing_gateway = (string) get_user_meta( $user_id, Subscriber::META_PAYMENT_GATEWAY, true );
+		$existing_cust    = AuthorizeNetGateway::ID === $existing_gateway
+			? (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true )
+			: '';
+
+		if ( '' !== $existing_cust && ctype_digit( $existing_cust ) ) {
+			$added = $gateway->create_customer_payment_profile( $existing_cust, $data_descriptor, $data_value, $bill_to, true );
+			if ( empty( $added['error'] ) && ! empty( $added['payment_profile_id'] ) ) {
+				update_user_meta( $user_id, AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, (string) $added['payment_profile_id'] );
+				return array( $existing_cust, (string) $added['payment_profile_id'] );
+			}
+		}
+
+		$created = $gateway->create_customer_profile( $email, 'user_' . $user_id, $data_descriptor, $data_value, $bill_to );
+		AuthorizeNetGateway::assert_ok( $created, __( 'Could not save payment details with Authorize.net.', 'paywallproject' ), 502 );
+
+		$customer_profile_id = (string) $created['customer_profile_id'];
+		$payment_profile_id  = (string) $created['payment_profile_id'];
+		update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $customer_profile_id );
+		update_user_meta( $user_id, AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, $payment_profile_id );
+
+		return array( $customer_profile_id, $payment_profile_id );
+	}
+
+	/**
+	 * Purchase an add-on level via Authorize.net inline Accept.js checkout.
+	 *
+	 * @param Level               $level   Add-on level.
+	 * @param array<string,mixed> $command Checkout command.
+	 * @return array<string,mixed>
+	 * @throws OperationException When purchase is refused or payment fails.
+	 */
+	private function addon_authorizenet_inline_intent( Level $level, array $command ): array {
+		$user_id = get_current_user_id();
+		$refusal = AddOns::purchase_refusal( $user_id, $level );
+		if ( null !== $refusal ) {
+			throw $refusal;
+		}
+		$existing_customer = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		if ( str_starts_with( $existing_customer, 'cus_' ) ) {
+			throw new OperationException( 'ppaccess_gateway_mismatch', __( 'Your subscription is managed through Stripe. Please reload the page to update your card.', 'paywallproject' ), 409 );
+		}
+		$payment_method = sanitize_text_field( (string) ( $command['payment_method'] ?? '' ) );
+		$opaque         = AuthorizeNetGateway::parse_opaque_token( $payment_method );
+		if ( null === $opaque ) {
+			throw new OperationException( 'ppaccess_missing_payment_method', __( 'Missing payment method.', 'paywallproject' ), 400 );
+		}
+		$email = $this->email_for_user( $user_id, sanitize_email( (string) ( $command['email'] ?? '' ) ) );
+		$this->ensure_authorizenet_profile( $user_id, $email, $opaque['data_descriptor'], $opaque['data_value'], array() );
+		return $this->buy_addon_authorizenet( $user_id, $level, '' );
+	}
+
+	/**
+	 * Buy an add-on level for a reader using their Authorize.net CIM profile.
+	 *
+	 * @param int    $user_id        Reader ID.
+	 * @param Level  $level          Add-on level.
+	 * @param string $payment_method Optional Accept.js token (or saved profile ID).
+	 * @return array<string,mixed>
+	 * @throws OperationException When no payment profile exists or Authorize.net declines.
+	 */
+	private function buy_addon_authorizenet( int $user_id, Level $level, string $payment_method ): array {
+		if ( $level->recurring ) {
+			// Throws before the card is charged when ARB cannot bill this cadence.
+			AuthorizeNetGateway::arb_interval_for_level( $level );
+		}
+		$gateway             = $this->authorizenet();
+		$customer_profile_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		$payment_profile_id  = (string) get_user_meta( $user_id, AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
+
+		$opaque = AuthorizeNetGateway::parse_opaque_token( $payment_method );
+		if ( ( '' === $customer_profile_id || '' === $payment_profile_id ) && null !== $opaque ) {
+			list( $customer_profile_id, $payment_profile_id ) = $this->ensure_authorizenet_profile(
+				$user_id,
+				$this->email_for_user( $user_id ),
+				$opaque['data_descriptor'],
+				$opaque['data_value'],
+				array()
+			);
+		}
+		if ( '' === $customer_profile_id || '' === $payment_profile_id ) {
+			throw new OperationException( 'ppaccess_addon_no_card', __( 'We could not find a payment method on your account. Update it first.', 'paywallproject' ), 409 );
+		}
+
+		$amount_cents    = $level->addon_sale()->cents();
+		$recurring_cents = (int) round( (float) $level->price * 100 );
+		$currency        = strtoupper( (string) $level->currency );
+		$tx_id           = '';
+		if ( $amount_cents > 0 ) {
+			$charge = $gateway->charge_profile(
+				$amount_cents,
+				$currency,
+				$customer_profile_id,
+				$payment_profile_id,
+				array(
+					'ref_id'         => 'ADDON-U' . $user_id . '-L' . $level->id,
+					'invoice_number' => 'ADD-' . $user_id . '-' . time(),
+					'description'    => sprintf( '%s - Add-on: %s', get_bloginfo( 'name' ), $level->name ),
+					'customer_id'    => (string) $user_id,
+					'email'          => $this->email_for_user( $user_id ),
+				)
+			);
+			AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+			$tx_id = (string) $charge['id'];
+		}
+
+		$expires = AuthorizeNetGateway::compute_period_end( $level );
+		$sub_id  = '';
+		if ( $level->recurring && $recurring_cents > 0 ) {
+			$interval = AuthorizeNetGateway::arb_interval_for_level( $level );
+			$arb      = $gateway->create_subscription(
+				$customer_profile_id,
+				$payment_profile_id,
+				array(
+					'name'            => $level->name,
+					'amount_cents'    => $recurring_cents,
+					'interval_length' => $interval['length'],
+					'interval_unit'   => $interval['unit'],
+					'start_date'      => gmdate( 'Y-m-d', $expires > time() ? $expires : ( time() + DAY_IN_SECONDS ) ),
+					'invoice_number'  => 'ADD-' . $user_id . '-' . $level->id,
+					'description'     => sprintf( '%s - Add-on: %s', get_bloginfo( 'name' ), $level->name ),
+				)
+			);
+			if ( ! empty( $arb['error'] ) || empty( $arb['id'] ) ) {
+				if ( '' !== $tx_id ) {
+					$rev = $gateway->void_transaction( $tx_id );
+					if ( ! empty( $rev['error'] ) ) {
+						$rev = $gateway->refund_transaction( $tx_id, $amount_cents, '', true );
+					}
+					if ( ! empty( $rev['error'] ) ) {
+						$this->transactions->record(
+							array(
+								'user_id'        => $user_id,
+								'level_id'       => $level->id,
+								'gateway'        => AuthorizeNetGateway::ID,
+								'gateway_txn_id' => $tx_id,
+								'amount'         => (float) $amount_cents / 100,
+								'currency'       => $currency,
+								'status'         => 'succeeded',
+								'metadata'       => array(
+									'source'          => 'addon_arb_failed',
+									'reversal_failed' => true,
+								),
+							)
+						);
+					}
+				}
+				AuthorizeNetGateway::assert_ok( $arb, __( 'Could not start recurring add-on billing.', 'paywallproject' ), 502 );
+			}
+			$sub_id = (string) $arb['id'];
+		}
+
+		global $wpdb;
+		$table    = $wpdb->prefix . \PaywallProjectAccess\Database\TableRegistry::ADDONS;
+		$now      = current_time( 'mysql', true );
+		$existing = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table lookup.
+			$wpdb->prepare( 'SELECT id FROM %i WHERE user_id = %d AND level_id = %d LIMIT 1', $table, $user_id, $level->id )
+		);
+		if ( ! empty( $existing ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table update.
+			$saved = $wpdb->update(
+				$table,
+				array(
+					'subscription_id' => '' !== $sub_id ? $sub_id : null,
+					'customer_id'     => $customer_profile_id,
+					'status'          => Subscriber::STATUS_ACTIVE,
+					'expires_at'      => $expires,
+					'updated_at'      => $now,
+				),
+				array( 'id' => (int) $existing )
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table write.
+			$saved = $wpdb->insert(
+				$table,
+				array(
+					'user_id'         => $user_id,
+					'level_id'        => $level->id,
+					'subscription_id' => '' !== $sub_id ? $sub_id : null,
+					'customer_id'     => $customer_profile_id,
+					'status'          => Subscriber::STATUS_ACTIVE,
+					'expires_at'      => $expires,
+					'created_at'      => $now,
+					'updated_at'      => $now,
+				)
+			);
+		}
+		if ( false === $saved ) {
+			if ( '' !== $sub_id ) {
+				$gateway->cancel_subscription( $sub_id, false );
+			}
+			if ( '' !== $tx_id ) {
+				$rev = $gateway->void_transaction( $tx_id );
+				if ( ! empty( $rev['error'] ) ) {
+					$gateway->refund_transaction( $tx_id, $amount_cents, '', true );
+				}
+			}
+			throw new OperationException( 'ppaccess_addon_save_failed', __( 'Could not activate the add-on. Please contact support.', 'paywallproject' ), 500 );
+		}
+
+		$this->transactions->record(
+			array(
+				'user_id'        => $user_id,
+				'level_id'       => $level->id,
+				'gateway'        => AuthorizeNetGateway::ID,
+				'gateway_txn_id' => '' !== $tx_id ? $tx_id : null,
+				'amount'         => (float) $amount_cents / 100,
+				'currency'       => $currency,
+				'status'         => 'succeeded',
+				'metadata'       => array(
+					'source'          => 'addon',
+					'gateway'         => AuthorizeNetGateway::ID,
+					'subscription_id' => $sub_id,
+				),
+			)
+		);
+
+		return array(
+			'status'          => 'succeeded',
+			'gateway'         => AuthorizeNetGateway::ID,
+			'subscription_id' => $sub_id,
+			'transaction_id'  => $tx_id,
+		);
 	}
 
 	/**
@@ -661,7 +1369,17 @@ final class SubscriptionCheckoutService {
 		if ( null !== $refusal ) {
 			throw $refusal;
 		}
+		$subscriber  = Subscriber::for_user( $user_id );
 		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+		$has_opaque  = null !== AuthorizeNetGateway::parse_opaque_token( $payment_method );
+		if ( str_starts_with( $customer_id, 'cus_' ) && $has_opaque ) {
+			throw new OperationException( 'ppaccess_gateway_mismatch', __( 'Your subscription is managed through Stripe. Please reload the page to update your card.', 'paywallproject' ), 409 );
+		}
+		$is_anet_sub = ( $subscriber && AuthorizeNetGateway::ID === $subscriber->gateway() )
+			|| ( ! str_starts_with( $customer_id, 'cus_' ) && $has_opaque );
+		if ( $is_anet_sub ) {
+			return $this->buy_addon_authorizenet( $user_id, $level, $payment_method );
+		}
 		if ( '' === $customer_id || '' === $payment_method ) {
 			throw new OperationException( 'ppaccess_addon_no_card', __( 'We could not find a payment method on your account. Update it first.', 'paywallproject' ), 409 );
 		}

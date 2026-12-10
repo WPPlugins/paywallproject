@@ -194,6 +194,7 @@ final class OrderProcessor {
 						'variation_id'    => $matched['variation_id'],
 						'subscription_id' => $subscription_id,
 						'customer_id'     => $customer_id,
+						'renewal'         => $is_renewal_order,
 					),
 				)
 			);

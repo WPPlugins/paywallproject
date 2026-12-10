@@ -363,12 +363,7 @@ final class CheckoutRenderer {
 						</div>
 					<?php endif; ?>
 				</div>
-				<?php if ( $show_address ) : ?>
-					<?php $this->render_address_fields( $req_address ); ?>
-				<?php endif; ?>
-				<?php if ( $show_shipping ) : ?>
-					<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
-				<?php endif; ?>
+				<?php $this->render_address_sections( $ff, $show_address, $req_address, $show_shipping, $req_shipping ); ?>
 			<?php endif; ?>
 			<?php do_action( 'ppaccess_captcha_fields', 'claim_free' ); ?>
 			<button type="submit" class="ppaccess-button"<?php echo MinilyticsTracker::goal_attributes( 'free_signup_submit', array( 'plan' => (string) $level->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in goal_attributes(). ?>><?php echo $logged_in ? esc_html__( 'Activate free access', 'paywallproject' ) : esc_html__( 'Create free account', 'paywallproject' ); ?></button>
@@ -402,6 +397,10 @@ final class CheckoutRenderer {
 	 * @param string $prefill_coupon Coupon code to prefill.
 	 */
 	public function render_subscribe_form( $level, string $mode, string $layout, bool $logged_in, int $source_post_id, string $prefill_coupon = '' ): void {
+		$is_anet = 'authorizenet' === \PaywallProjectAccess\Gateways\GatewayResolver::active_id_from_settings( $this->settings );
+		if ( $is_anet ) {
+			$mode = 'inline';
+		}
 		// Nothing below this point applies to a level that costs nothing: no
 		// amount, no card, no coupon, no tax. Branching here rather than at
 		// each caller means the inline, full-page and standalone chrome all
@@ -436,7 +435,7 @@ final class CheckoutRenderer {
 		<?php
 		if ( '' !== $prefill_coupon ) :
 			?>
-			data-prefill-coupon="<?php echo esc_attr( $prefill_coupon ); ?>"<?php endif; ?> data-level-id="<?php echo esc_attr( (string) $level->id ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-layout="<?php echo esc_attr( $layout ); ?>" data-element-type="<?php echo esc_attr( (string) $this->settings->get( 'stripe_element_type', 'card' ) ); ?>" data-logged-in="<?php echo $logged_in ? '1' : '0'; ?>" data-account-complete="<?php echo $logged_in ? '1' : '0'; ?>" data-amount="<?php echo esc_attr( (string) $initial_amount_cents ); ?>" data-currency="<?php echo esc_attr( strtolower( $level->currency ) ); ?>" data-recurring="<?php echo $level->recurring ? '1' : '0'; ?>" data-has-trial="<?php echo ( ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) || (int) $level->trial_days > 0 ) ? '1' : '0'; ?>" data-tax-enabled="<?php echo (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level ) ? '1' : '0'; ?>"
+			data-prefill-coupon="<?php echo esc_attr( $prefill_coupon ); ?>"<?php endif; ?> data-level-id="<?php echo esc_attr( (string) $level->id ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-layout="<?php echo esc_attr( $layout ); ?>" data-element-type="<?php echo esc_attr( $is_anet ? 'card' : (string) $this->settings->get( 'stripe_element_type', 'card' ) ); ?>" data-logged-in="<?php echo $logged_in ? '1' : '0'; ?>" data-account-complete="<?php echo $logged_in ? '1' : '0'; ?>" data-amount="<?php echo esc_attr( (string) $initial_amount_cents ); ?>" data-currency="<?php echo esc_attr( strtolower( $level->currency ) ); ?>" data-recurring="<?php echo $level->recurring ? '1' : '0'; ?>" data-has-trial="<?php echo ( ( 'paid_delay' === $level->trial_type && (int) $level->trial_period_count > 0 ) || (int) $level->trial_days > 0 ) ? '1' : '0'; ?>" data-tax-enabled="<?php echo (bool) apply_filters( 'ppaccess_level_taxable', (bool) $this->settings->get( 'stripe_tax_enabled' ) && ! $level->custom_amount_active(), $level ) ? '1' : '0'; ?>"
 			<?php
 			if ( $level->surcharge_enabled && $level->surcharge_amount_cents > 0 ) :
 				?>
@@ -859,13 +858,7 @@ final class CheckoutRenderer {
 			<?php endif; ?>
 		</div>
 
-		<?php if ( $show_address ) : ?>
-			<?php $this->render_address_fields( $req_address ); ?>
-		<?php endif; ?>
-
-		<?php if ( $show_shipping ) : ?>
-			<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
-		<?php endif; ?>
+		<?php $this->render_address_sections( $ff, $show_address, $req_address, $show_shipping, $req_shipping ); ?>
 
 		<h3 class="ppaccess-form-section"><?php esc_html_e( 'Payment info', 'paywallproject' ); ?></h3>
 		<?php $this->render_card_element(); ?>
@@ -1085,9 +1078,7 @@ final class CheckoutRenderer {
 			</div>
 		<?php endif; ?>
 
-		<?php if ( $show_address ) : ?>
-			<?php $this->render_address_fields( $req_address ); ?>
-		<?php elseif ( $show_tax_address ) : ?>
+		<?php if ( $show_tax_address ) : ?>
 			<div class="ppaccess-form-grid">
 				<div class="ppaccess-form-field">
 					<label for="ppaccess-address-country"><?php esc_html_e( 'Country', 'paywallproject' ); ?> <span aria-hidden="true">*</span></label>
@@ -1105,9 +1096,7 @@ final class CheckoutRenderer {
 			</div>
 		<?php endif; ?>
 
-		<?php if ( $show_shipping ) : ?>
-			<?php $this->render_shipping_fields( $req_shipping, (string) ( $ff['shipping_default_state'] ?? '' ), (string) ( $ff['shipping_default_country'] ?? '' ) ); ?>
-		<?php endif; ?>
+		<?php $this->render_address_sections( $ff, $show_address, $req_address, $show_shipping, $req_shipping ); ?>
 
 		<?php $this->render_extras( $level, true ); ?>
 
@@ -1151,7 +1140,8 @@ final class CheckoutRenderer {
 	 * Render the Stripe card-element container and error placeholder.
 	 */
 	private function render_card_element(): void {
-		$element_type = (string) $this->settings->get( 'stripe_element_type', 'card' );
+		$is_anet      = 'authorizenet' === \PaywallProjectAccess\Gateways\GatewayResolver::active_id_from_settings( $this->settings );
+		$element_type = $is_anet ? 'card' : (string) $this->settings->get( 'stripe_element_type', 'card' );
 		?>
 		<div class="ppaccess-form-field">
 			<?php if ( 'payment' === $element_type ) : ?>
@@ -1409,6 +1399,150 @@ final class CheckoutRenderer {
 			}
 		}
 		return $plain;
+	}
+
+	/**
+	 * Render the billing and shipping address sections a level asks for.
+	 *
+	 * A level that asks for both chooses how (FormFields::ADDRESS_ORDER). By
+	 * default both are asked for separately, billing first, as before. It can
+	 * instead ask for one address and offer a ticked "… is the same as my …"
+	 * box: shipping first, or billing first. While the box is ticked the
+	 * second address stays hidden and a script copies the first into it, so
+	 * everything that reads either set of fields (tax, Stripe, the saved
+	 * addresses) gets the address the reader typed. Unticking it shows the
+	 * second address to fill in.
+	 *
+	 * @param array<string,mixed> $ff            Level form field configuration.
+	 * @param bool                $show_address  Whether the level shows the billing address.
+	 * @param bool                $req_address   Whether the billing address is required.
+	 * @param bool                $show_shipping Whether the level shows the shipping address.
+	 * @param bool                $req_shipping  Whether the shipping address is required.
+	 */
+	private function render_address_sections( array $ff, bool $show_address, bool $req_address, bool $show_shipping, bool $req_shipping ): void {
+		$default_state   = (string) ( $ff['shipping_default_state'] ?? '' );
+		$default_country = (string) ( $ff['shipping_default_country'] ?? '' );
+		$order           = FormFields::address_order( $ff );
+
+		if ( ! ( $show_address && $show_shipping ) || FormFields::ADDRESSES_SEPARATE === $order ) {
+			if ( $show_address ) {
+				$this->render_address_fields( $req_address );
+			}
+			if ( $show_shipping ) {
+				$this->render_shipping_fields( $req_shipping, $default_state, $default_country );
+			}
+			return;
+		}
+
+		$shipping_first = FormFields::ADDRESSES_SHIPPING_FIRST === $order;
+		if ( $shipping_first ) {
+			$this->render_shipping_fields( $req_shipping, $default_state, $default_country );
+		} else {
+			$this->render_address_fields( $req_address );
+		}
+		?>
+		<label class="ppaccess-address-same">
+			<?php if ( $shipping_first ) : ?>
+				<input type="checkbox" name="billing_same_as_shipping" value="1" checked data-ppaccess-address-same data-from="shipping" data-to="address">
+				<span><?php esc_html_e( 'Billing address is the same as my shipping address', 'paywallproject' ); ?></span>
+			<?php else : ?>
+				<input type="checkbox" name="shipping_same_as_billing" value="1" checked data-ppaccess-address-same data-from="address" data-to="shipping">
+				<span><?php esc_html_e( 'Shipping address is the same as my billing address', 'paywallproject' ); ?></span>
+			<?php endif; ?>
+		</label>
+		<div class="ppaccess-address-same-fields" data-ppaccess-address-same-fields hidden>
+			<?php
+			if ( $shipping_first ) {
+				$this->render_address_fields( $req_address );
+			} else {
+				$this->render_shipping_fields( $req_shipping, $default_state, $default_country );
+			}
+			?>
+		</div>
+		<?php
+		$this->render_address_same_script();
+	}
+
+	/**
+	 * Output the script behind the "… is the same as my …" box, once.
+	 *
+	 * While the box is ticked it hides the second address, takes its required
+	 * flags off (a hidden required field would block the form), puts those
+	 * flags on the matching fields of the first address instead, and copies
+	 * every change of the first address into the second. The box says which
+	 * is which in data-from and data-to ("shipping" or "address").
+	 */
+	private function render_address_same_script(): void {
+		static $done = false;
+		if ( $done ) {
+			return;
+		}
+		$done = true;
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+	(function () {
+		var parts = ['line1', 'line2', 'city', 'postal_code', 'country'];
+		function wire(box) {
+			var form = box.form || box.closest('form') || document;
+			var wrap = form.querySelector('[data-ppaccess-address-same-fields]');
+			var src = box.getAttribute('data-from');
+			var dst = box.getAttribute('data-to');
+			if (!wrap || !src || !dst || box.getAttribute('data-ppaccess-wired')) { return; }
+			box.setAttribute('data-ppaccess-wired', '1');
+			var srcPattern = new RegExp('^' + src + '_');
+			function field(prefix, part) { return form.querySelector('[name="' + prefix + '_' + part + '"]'); }
+			function enabled(name) {
+				var els = form.querySelectorAll('[name="' + name + '"]');
+				for (var i = 0; i < els.length; i++) { if (!els[i].disabled) { return els[i]; } }
+				return null;
+			}
+			function copy() {
+				if (!box.checked) { return; }
+				parts.forEach(function (part) {
+					var from = field(src, part);
+					var to = field(dst, part);
+					if (!from || !to || to.value === from.value) { return; }
+					to.value = from.value;
+					if (part === 'country') { to.dispatchEvent(new Event('change', { bubbles: true })); }
+				});
+				var state = enabled(src + '_state');
+				form.querySelectorAll('[name="' + dst + '_state"]').forEach(function (el) { el.value = state ? state.value : ''; });
+			}
+			function sync() {
+				var same = box.checked;
+				wrap.hidden = same;
+				parts.forEach(function (part) {
+					var hidden = field(dst, part);
+					var shown = field(src, part);
+					if (!hidden) { return; }
+					if (same && hidden.required) {
+						hidden.required = false;
+						hidden.setAttribute('data-ppaccess-was-required', '1');
+						if (shown && !shown.required) {
+							shown.required = true;
+							shown.setAttribute('data-ppaccess-made-required', '1');
+						}
+					} else if (!same && hidden.getAttribute('data-ppaccess-was-required')) {
+						hidden.required = true;
+						hidden.removeAttribute('data-ppaccess-was-required');
+						if (shown && shown.getAttribute('data-ppaccess-made-required')) {
+							shown.required = false;
+							shown.removeAttribute('data-ppaccess-made-required');
+						}
+					}
+				});
+				copy();
+			}
+			box.addEventListener('change', sync);
+			form.addEventListener('input', function (e) { if (e.target && srcPattern.test(e.target.name || '')) { copy(); } });
+			form.addEventListener('change', function (e) { if (e.target && srcPattern.test(e.target.name || '')) { copy(); } });
+			form.addEventListener('submit', copy, true);
+			sync();
+		}
+		document.querySelectorAll('[data-ppaccess-address-same]').forEach(wire);
+	}());
+	PPACCESS_JS
+		);
 	}
 
 	/**

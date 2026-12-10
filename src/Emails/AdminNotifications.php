@@ -82,7 +82,14 @@ final class AdminNotifications {
 			return;
 		}
 
-		$level_id  = (int) ( $transaction['level_id'] ?? 0 );
+		$level_id = (int) ( $transaction['level_id'] ?? 0 );
+		// A renewal of a subscription made outside our checkout (an import,
+		// for example) carries no level in Stripe, so the row has none. The
+		// reader's own level is then the best answer, not the word
+		// "Subscription".
+		if ( $level_id <= 0 && $user_id > 0 ) {
+			$level_id = (int) get_user_meta( $user_id, Subscriber::META_LEVEL_ID, true );
+		}
 		$level     = $level_id > 0 ? $this->levels->find( $level_id ) : null;
 		$currency  = (string) ( $transaction['currency'] ?? 'USD' );
 		$reference = (string) ( $transaction['gateway_txn_id'] ?? '' );
@@ -93,11 +100,29 @@ final class AdminNotifications {
 		// Customer data (name, email, phone, shipping, billing) is auto-filled by
 		// EmailService::send() from the user id; only transaction-specific vars
 		// are passed here.
+		// A payment with no account behind it (a gift purchase is recorded with
+		// user 0) gets no auto-filled customer tags, so fill them here or the
+		// email shows a literal {user_email}.
+		$customer = array();
+		if ( $user_id <= 0 || ! get_user_by( 'id', $user_id ) ) {
+			$meta     = is_array( $transaction['metadata'] ?? null ) ? $transaction['metadata'] : array();
+			$customer = array(
+				'user_email'       => (string) ( $meta['purchaser_email'] ?? $meta['email'] ?? '' ),
+				'user_name'        => '',
+				'first_name'       => '',
+				'last_name'        => '',
+				'phone'            => '',
+				'shipping_address' => '',
+				'billing_address'  => '',
+			);
+		}
+
 		$subscriber_url = $this->subscriber_admin_url( $user_id );
 		$this->dispatch(
 			'admin_payment_succeeded',
-			array(
+			$customer + array(
 				'level_name'      => $level ? $level->name : __( 'Subscription', 'paywallproject' ),
+				'payment_type'    => self::payment_type( $transaction ),
 				'amount'          => $this->format_amount( $amount, $currency ),
 				'gateway'         => (string) ( $transaction['gateway'] ?? 'stripe' ),
 				'payment_date'    => $this->format_date( (string) ( $transaction['created_at'] ?? '' ) ),
@@ -107,6 +132,36 @@ final class AdminNotifications {
 			),
 			$user_id
 		);
+	}
+
+	/**
+	 * What a payment was for, in words an admin reads at a glance: a new
+	 * subscription, a renewal or a plan change.
+	 *
+	 * Stripe says which on the invoice (billing_reason), and WooCommerce
+	 * renewal orders are flagged when they are recorded. Anything else, such
+	 * as a checkout or a one-time purchase, is a new subscription. Add-on
+	 * payments say so, so they are not mistaken for the reader's main plan.
+	 *
+	 * @param array<string,mixed> $transaction Recorded transaction row.
+	 * @return string
+	 */
+	public static function payment_type( array $transaction ): string {
+		$metadata = $transaction['metadata'] ?? array();
+		if ( is_string( $metadata ) ) {
+			$metadata = json_decode( $metadata, true );
+		}
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$reason   = (string) ( $metadata['billing_reason'] ?? '' );
+		$addon    = ! empty( $metadata['addon'] );
+
+		if ( 'subscription_cycle' === $reason || ! empty( $metadata['renewal'] ) ) {
+			return $addon ? __( 'Add-on renewal', 'paywallproject' ) : __( 'Renewal', 'paywallproject' );
+		}
+		if ( 'subscription_update' === $reason ) {
+			return __( 'Plan change', 'paywallproject' );
+		}
+		return $addon ? __( 'New add-on', 'paywallproject' ) : __( 'New subscription', 'paywallproject' );
 	}
 
 	/**

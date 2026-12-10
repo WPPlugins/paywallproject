@@ -11,10 +11,12 @@ namespace PaywallProjectAccess\Subscriptions;
 
 // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception messages are escaped at REST/admin output boundaries.
 
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
 use PaywallProjectAccess\Support\OperationException;
+use PaywallProjectAccess\Support\Settings;
 
 /**
  * Records the refund on the transaction row with the same monotonic update
@@ -41,17 +43,74 @@ final class RefundService {
 	private const ZERO_DECIMAL_CURRENCIES = array( 'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF' );
 
 	/**
-	 * @param StripeGateway         $stripe       Stripe gateway.
-	 * @param TransactionRepository $transactions Transactions table.
-	 * @param QuoteStore            $quotes       Preview quotes.
-	 * @param AuditLog              $audit        Audit log.
+	 * @param StripeGateway            $stripe       Stripe gateway.
+	 * @param TransactionRepository    $transactions Transactions table.
+	 * @param QuoteStore               $quotes       Preview quotes.
+	 * @param AuditLog                 $audit        Audit log.
+	 * @param AuthorizeNetGateway|null $authorizenet Authorize.net gateway (optional).
 	 */
 	public function __construct(
 		private readonly StripeGateway $stripe,
 		private readonly TransactionRepository $transactions,
 		private readonly QuoteStore $quotes,
-		private readonly AuditLog $audit
+		private readonly AuditLog $audit,
+		private readonly ?AuthorizeNetGateway $authorizenet = null
 	) {}
+
+	/**
+	 * Resolve Authorize.net gateway lazily.
+	 *
+	 * @return AuthorizeNetGateway
+	 */
+	private function authorizenet(): AuthorizeNetGateway {
+		return $this->authorizenet ?? new AuthorizeNetGateway( new Settings() );
+	}
+
+	/**
+	 * Atomically record refund status, cumulative amount, and processed Authorize.net
+	 * refund transaction ID in one DB row update so concurrent webhooks cannot double-count.
+	 *
+	 * @param int                 $txn_id          Local transaction row ID.
+	 * @param array<string,mixed> $txn             Existing transaction row.
+	 * @param string              $status          New transaction status.
+	 * @param float               $amount_refunded Cumulative refunded amount.
+	 * @param string              $refund_id       Authorize.net refund transaction ID.
+	 * @return void
+	 * @throws \RuntimeException When the DB update fails.
+	 */
+	private function record_authorizenet_refund_atomic( int $txn_id, array $txn, string $status, float $amount_refunded, string $refund_id ): void {
+		$fresh = $this->transactions->find( $txn_id ) ?? $txn;
+		$meta  = $fresh['metadata'] ?? array();
+		if ( is_string( $meta ) && '' !== $meta ) {
+			$decoded = json_decode( $meta, true );
+			$meta    = is_array( $decoded ) ? $decoded : array();
+		}
+		if ( ! is_array( $meta ) ) {
+			$meta = array();
+		}
+		$ids = isset( $meta['authorizenet_refund_ids'] ) && is_array( $meta['authorizenet_refund_ids'] )
+			? array_map( 'strval', $meta['authorizenet_refund_ids'] )
+			: array();
+		if ( '' !== $refund_id && ! in_array( $refund_id, $ids, true ) ) {
+			$ids[]                           = $refund_id;
+			$meta['authorizenet_refund_ids'] = $ids;
+		}
+		// Write metadata first so any concurrent webhook sees the refund ID before total advances,
+		// then delegate status/amount update + refund hook emission to TransactionRepository::update_refund().
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned transactions table.
+		$meta_saved = $wpdb->update(
+			$this->transactions->table(),
+			array( 'metadata' => wp_json_encode( $meta ) ),
+			array( 'id' => $txn_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		if ( false === $meta_saved ) {
+			throw new \RuntimeException( 'Could not persist Authorize.net refund metadata.' );
+		}
+		$this->transactions->update_refund( $txn_id, $status, $amount_refunded );
+	}
 
 	/**
 	 * Read the charge from Stripe and store a quote for refund().
@@ -61,7 +120,10 @@ final class RefundService {
 	 * @throws OperationException When the transaction cannot be refunded or Stripe is not configured. A quote that cannot be stored throws a plain RuntimeException.
 	 */
 	public function preview( int $transaction_id ): array {
-		$txn  = $this->refundable_transaction( $transaction_id );
+		$txn = $this->refundable_transaction( $transaction_id );
+		if ( AuthorizeNetGateway::ID === (string) ( $txn['gateway'] ?? '' ) ) {
+			return $this->preview_authorizenet( $txn );
+		}
 		$mode = $this->stripe->mode();
 		if ( ! $this->stripe->is_configured() ) {
 			throw new OperationException(
@@ -147,7 +209,9 @@ final class RefundService {
 	 */
 	public function refund( int $transaction_id, string $quote_id, ?int $amount, string $reason, ActorContext $actor, ?int $seen_refunded = null ): array {
 		$txn   = $this->refundable_transaction( $transaction_id );
-		$mode  = $this->stripe->mode();
+		$mode  = AuthorizeNetGateway::ID === (string) ( $txn['gateway'] ?? '' )
+			? $this->authorizenet()->mode()
+			: $this->stripe->mode();
 		$quote = $this->quotes->peek( $quote_id );
 		if ( null === $quote ) {
 			self::refuse_stale();
@@ -213,6 +277,9 @@ final class RefundService {
 	 * @throws \Throwable Whatever the local write threw, after the audit row is closed as partial.
 	 */
 	private function commit( array $txn, string $quote_id, string $charge_id, int $quoted_refunded, ?int $seen_refunded, int $amount, string $reason, string $currency, array $amounts, ActorContext $actor, string $mode, string $lock ): array {
+		if ( AuthorizeNetGateway::ID === (string) ( $txn['gateway'] ?? '' ) ) {
+			return $this->commit_authorizenet( $txn, $quote_id, $charge_id, $quoted_refunded, $seen_refunded, $amount, $reason, $currency, $amounts, $actor, $mode, $lock );
+		}
 		$charge = $this->stripe->retrieve_charge( $charge_id );
 		if ( isset( $charge['error'] ) || empty( $charge['id'] ) ) {
 			throw new OperationException(
@@ -411,7 +478,151 @@ final class RefundService {
 	}
 
 	/**
-	 * The Stripe payment reference a row can be refunded through, or '' when
+	 * Preview an Authorize.net refund.
+	 *
+	 * @param array<string,mixed> $txn Refundable transaction row with `reference`.
+	 * @return array<string,mixed>
+	 * @throws OperationException When unconfigured or nothing remains refundable.
+	 */
+	private function preview_authorizenet( array $txn ): array {
+		$gateway = $this->authorizenet();
+		$mode    = $gateway->mode();
+		if ( ! $gateway->is_configured() ) {
+			throw new OperationException(
+				'authorizenet_not_configured',
+				sprintf(
+					/* translators: %s: Authorize.net mode, sandbox or live. */
+					__( 'Authorize.net is not configured for %s mode, so nothing can be refunded.', 'paywallproject' ),
+					$mode
+				),
+				400,
+				array( 'stripe_mode' => $mode )
+			);
+		}
+		$amount   = (int) round( (float) ( $txn['amount'] ?? 0 ) * 100 );
+		$refunded = (int) round( (float) ( $txn['amount_refunded'] ?? 0 ) * 100 );
+		$max      = max( 0, $amount - $refunded );
+		if ( $max < 1 ) {
+			throw new OperationException(
+				'refund_not_available',
+				__( 'This charge has already been refunded in full.', 'paywallproject' ),
+				400,
+				array( 'stripe_mode' => $mode )
+			);
+		}
+		$amounts  = array(
+			'amount'          => $amount,
+			'amount_refunded' => $refunded,
+			'max_refundable'  => $max,
+			'currency'        => strtoupper( (string) ( $txn['currency'] ?? 'USD' ) ),
+		);
+		$quote_id = $this->quotes->put(
+			(int) $txn['user_id'],
+			array(
+				'transaction_id' => (int) $txn['id'],
+				'charge'         => (string) $txn['reference'],
+			),
+			$amounts,
+			$mode,
+			time()
+		);
+		return array(
+			'transaction_id' => (int) $txn['id'],
+			'quote_id'       => $quote_id,
+			'charge'         => (string) $txn['reference'],
+		) + $amounts + array(
+			'stripe_mode' => $mode,
+			'quote_ttl'   => QuoteStore::TTL,
+		);
+	}
+
+	/**
+	 * Execute an Authorize.net refund (or void for unsettled full refunds).
+	 *
+	 * @param array<string,mixed> $txn             Transaction row.
+	 * @param string              $quote_id        Quote ID.
+	 * @param string              $charge_id       Authorize.net transaction ID.
+	 * @param int                 $quoted_refunded Refunded total at preview time.
+	 * @param int|null            $seen_refunded   Refunded total shown in UI.
+	 * @param int                 $amount          Amount in cents to refund.
+	 * @param string              $reason          Optional reason.
+	 * @param string              $currency        Currency code.
+	 * @param array<string,mixed> $amounts         Quote amounts.
+	 * @param ActorContext        $actor           Actor issuing refund.
+	 * @param string              $mode            Gateway mode.
+	 * @param string              $lock            Lock token.
+	 * @return array<string,mixed>
+	 * @throws OperationException When quote is stale, lock lost, or Authorize.net refuses.
+	 * @throws \Throwable When local DB update fails after refund succeeds.
+	 */
+	private function commit_authorizenet( array $txn, string $quote_id, string $charge_id, int $quoted_refunded, ?int $seen_refunded, int $amount, string $reason, string $currency, array $amounts, ActorContext $actor, string $mode, string $lock ): array {
+		$current_refunded = (int) round( (float) ( $txn['amount_refunded'] ?? 0 ) * 100 );
+		if ( $current_refunded !== $quoted_refunded ) {
+			self::refuse_stale();
+		}
+		if ( null !== $seen_refunded && $current_refunded !== $seen_refunded ) {
+			throw new OperationException( 'transaction_changed', __( 'This transaction was refunded since the page loaded. Reload it and check the figures before refunding again.', 'paywallproject' ), 409 );
+		}
+		if ( null === $this->quotes->take( $quote_id ) ) {
+			self::refuse_stale();
+		}
+
+		$key = $this->audit->begin(
+			$actor,
+			'transaction',
+			(string) $txn['id'],
+			array(
+				'quote_id' => $quote_id,
+				'charge'   => $charge_id,
+				'amount'   => $amount,
+				'reason'   => $reason,
+				'gateway'  => AuthorizeNetGateway::ID,
+			),
+			$mode
+		);
+
+		if ( $this->stored_lock( (int) $txn['id'] ) !== $lock ) {
+			$message = __( 'Another refund of this transaction took over while this one waited. Nothing was refunded here; run preview-refund again.', 'paywallproject' );
+			$this->audit->fail( $key, $message );
+			throw new OperationException( 'refund_in_progress', $message, 409 );
+		}
+
+		$original_cents = (int) ( $amounts['amount'] ?? (int) round( (float) ( $txn['amount'] ?? 0 ) * 100 ) );
+		$is_full        = ( $quoted_refunded + $amount ) >= $original_cents;
+		$response       = $this->authorizenet()->refund_transaction( $charge_id, $amount, '', $is_full );
+
+		if ( ! empty( $response['error'] ) || empty( $response['id'] ) ) {
+			$message = self::error_message( $response, __( 'Authorize.net did not process the refund.', 'paywallproject' ) );
+			$this->audit->fail( $key, $message );
+			throw new OperationException( 'authorizenet_refund_failed', $message, 502 );
+		}
+
+		$refund_id = (string) $response['id'];
+		$total     = $quoted_refunded + $amount;
+		$status    = $total >= $original_cents ? 'refunded' : 'partially_refunded';
+
+		try {
+			$this->record_authorizenet_refund_atomic( (int) $txn['id'], $txn, $status, $total / 100, $refund_id );
+		} catch ( \Throwable $e ) {
+			$this->audit->partial( $key, array( $refund_id, $charge_id ), $e->getMessage() );
+			throw $e;
+		}
+
+		$this->audit->succeed( $key, array( $refund_id, $charge_id ) );
+
+		return array(
+			'transaction_id'  => (int) $txn['id'],
+			'refund_id'       => $refund_id,
+			'charge'          => $charge_id,
+			'currency'        => $currency,
+			'amount'          => $amount,
+			'amount_refunded' => $total,
+			'status'          => $status,
+		);
+	}
+
+	/**
+	 * The payment reference a row can be refunded through, or '' when
 	 * the row has nothing to refund.
 	 *
 	 * @param array<string,mixed> $txn Transaction row.
@@ -419,8 +630,10 @@ final class RefundService {
 	 */
 	public static function refundable_reference( array $txn ): string {
 		$reference = (string) ( $txn['gateway_txn_id'] ?? '' );
-		$usable    = 'stripe' === (string) ( $txn['gateway'] ?? '' )
-			&& ( str_starts_with( $reference, 'pi_' ) || str_starts_with( $reference, 'ch_' ) )
+		$gateway   = (string) ( $txn['gateway'] ?? '' );
+		$is_stripe = 'stripe' === $gateway && ( str_starts_with( $reference, 'pi_' ) || str_starts_with( $reference, 'ch_' ) );
+		$is_anet   = AuthorizeNetGateway::ID === $gateway && '' !== $reference;
+		$usable    = ( $is_stripe || $is_anet )
 			&& in_array( (string) ( $txn['status'] ?? '' ), self::REFUNDABLE_STATUSES, true )
 			&& self::local_remaining( $txn ) > 0;
 		return $usable ? $reference : '';

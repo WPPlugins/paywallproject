@@ -1479,6 +1479,22 @@ button.ppaccess-button--link:hover,
 	line-height: 1.5;
 	color: #555;
 }
+.ppaccess-address-same {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 12px 0;
+	font-size: 14px;
+	line-height: 1.5;
+	cursor: pointer;
+}
+.ppaccess-address-same input {
+	flex-shrink: 0;
+	margin-top: 3px;
+}
+.ppaccess-address-same-fields[hidden] {
+	display: none;
+}
 .ppaccess-reminder-consent {
 	display: flex;
 	gap: 8px;
@@ -3185,3 +3201,18 @@ button.ppaccess-print-button svg { width: 16px !important; height: 16px !importa
 .ppaccess-account--sections .ppaccess-account-footer-link svg { color: var(--ppa-muted); }
 .ppaccess-profile-dialog .ppaccess-extras-address-grid { margin: 4px 0 20px; }
 .ppaccess-account--sections .ppaccess-account-main { display: flow-root; }
+
+/* Authorize.net Accept.js inline card inputs */
+.ppaccess-anet-fields { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #ffffff; }
+.ppaccess-card-element .ppaccess-anet-fields { padding: 4px 0; border: 0; border-radius: 0; background: transparent; }
+.ppaccess-anet-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+.ppaccess-anet-input-wrap { position: relative; display: flex; align-items: center; }
+.ppaccess-anet-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 15px; color: #1f2937; background: #ffffff; line-height: 1.4; }
+.ppaccess-anet-input:focus { outline: none; border-color: #111827; box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.12); }
+.ppaccess-anet-number { padding-right: 88px; }
+.ppaccess-anet-brand { position: absolute; right: 10px; font-size: 12px; font-weight: 600; color: #4b5563; pointer-events: none; text-transform: uppercase; letter-spacing: 0.03em; }
+.ppaccess-anet-row--meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) {
+	.ppaccess-anet-row--meta { grid-template-columns: 1fr 1fr; }
+	.ppaccess-anet-row--meta .ppaccess-anet-col:last-child { grid-column: 1 / -1; }
+}

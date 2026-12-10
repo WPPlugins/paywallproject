@@ -125,6 +125,8 @@ final class DonationWords {
 			'Your %s plan has ended. Your add-ons below are still active.' => 'Your %s donation has ended. Your add-ons below are still active.',
 			'Choose a plan'                              => 'Give again',
 			'You keep it until the end of the period you paid for, then it won’t renew. Your plan and your other add-ons aren’t affected.' => 'You keep it until the end of the period you paid for, then it won’t renew. Your donation and your other add-ons aren’t affected.',
+			'This plan renews on a schedule our card processor cannot bill. Please choose a different plan.' => 'This donation repeats on a schedule our card processor cannot charge. Please choose a different way to give.',
+			'This subscription is billed through Authorize.net. Change plans with a new checkout on the subscribe page.' => 'This donation is charged through Authorize.net. Change your donation by giving again on the donate page.',
 
 			// The publisher's first screens: the setup notice and the pages the
 			// wizard makes. A newsroom that cannot sell access should not be

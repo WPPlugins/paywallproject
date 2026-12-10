@@ -571,6 +571,58 @@ final class SettingsDescriptors {
 					'sanitize' => 'email',
 				),
 			),
+			'authorizenet'       => array(
+				'payment_gateway'                      => array(
+					'default'  => 'stripe',
+					'sanitize' => 'key',
+					'allowed'  => array( 'stripe', 'authorizenet' ),
+				),
+				'authorizenet_mode'                    => array(
+					'default'  => 'sandbox',
+					'sanitize' => 'key',
+					'allowed'  => array( 'sandbox', 'live' ),
+				),
+				'authorizenet_sandbox_login_id'        => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_sandbox_transaction_key' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_sandbox_client_key'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_sandbox_signature_key'   => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_live_login_id'           => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_live_transaction_key'    => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_live_client_key'         => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'authorizenet_live_signature_key'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+			),
 			'captcha'            => array(
 				'captcha_provider'        => array(
 					'default'  => 'none',
@@ -683,6 +735,36 @@ final class SettingsDescriptors {
 					'secret'   => true,
 				),
 				'minilytics_add_script' => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+			),
+			'mailchimp'          => array(
+				// Off by default. Nothing is sent to Mailchimp until an
+				// administrator switches it on.
+				'mailchimp_enabled'      => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'mailchimp_api_key'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				'mailchimp_list_id'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				// Levels whose subscribers are added. Empty means every level.
+				'mailchimp_levels'       => array(
+					'default'  => array(),
+					'sanitize' => 'int_array_unique',
+				),
+				'mailchimp_double_optin' => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'mailchimp_tags'         => array(
 					'default'  => 1,
 					'sanitize' => 'bool',
 				),
@@ -836,6 +918,10 @@ final class SettingsDescriptors {
 					'default'  => 0,
 					'sanitize' => 'bool',
 				),
+				'authorizenet_enabled'     => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
 			),
 		);
 	}
@@ -892,6 +978,7 @@ final class SettingsDescriptors {
 			'checkout'           => 'checkout',
 			'abandoned-checkout' => 'abandoned_checkout',
 			'stripe'             => 'stripe',
+			'authorizenet'       => 'authorizenet',
 			'captcha'            => 'captcha',
 			'gifts'              => 'gifts',
 			'slack'              => 'slack',
@@ -899,6 +986,7 @@ final class SettingsDescriptors {
 			'newsletter'         => 'newsletter',
 			'e-edition'          => 'e_edition',
 			'minilytics'         => 'minilytics',
+			'mailchimp'          => 'mailchimp',
 			'webhooks'           => 'webhooks',
 			'ai-shield'          => 'ai_shield',
 			'advanced'           => 'advanced',

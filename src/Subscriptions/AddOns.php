@@ -684,6 +684,23 @@ final class AddOns {
 		if ( ! $row->can_cancel() ) {
 			throw new OperationException( 'ppaccess_addon_ended', __( 'This add-on has already ended.', 'paywallproject' ), 409 );
 		}
+		if ( '' !== $row->subscription_id && ctype_digit( $row->subscription_id ) ) {
+			$anet     = new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( new \PaywallProjectAccess\Support\Settings() );
+			$response = $anet->cancel_subscription( $row->subscription_id, true );
+			if ( ! empty( $response['error'] ) ) {
+				throw new OperationException( 'ppaccess_addon_cancel_failed', (string) ( $response['error']['message'] ?? __( 'Could not cancel the add-on. Please try again.', 'paywallproject' ) ), 502 );
+			}
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table update.
+			$wpdb->update(
+				$wpdb->prefix . \PaywallProjectAccess\Database\TableRegistry::ADDONS,
+				array( 'status' => Subscriber::STATUS_PENDING_CANCEL ),
+				array( 'id' => $row->id ),
+				array( '%s' ),
+				array( '%d' )
+			);
+			return self::row_by_id( $user_id, $addon_id ) ?? $row;
+		}
 		// A fresh key each time: cancel, resume and cancel again in one
 		// period must each reach Stripe, not replay the first answer.
 		$response = $this->stripe->cancel_subscription( $row->subscription_id, true, 'ppaccess-addon-cancel-' . md5( home_url() . '|' . $row->id . '|' . $row->subscription_id . '|' . wp_generate_uuid4() ) );
@@ -727,6 +744,59 @@ final class AddOns {
 		}
 		if ( ! $row->is_recurring() || Subscriber::STATUS_PENDING_CANCEL !== $row->status ) {
 			throw new OperationException( 'ppaccess_addon_not_resumable', __( 'Only an add-on set to end at the close of its period can be resumed.', 'paywallproject' ), 409 );
+		}
+		if ( '' !== $row->subscription_id && ctype_digit( $row->subscription_id ) ) {
+			$level       = $this->levels->find( $row->level_id );
+			$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+			$profile_id  = (string) get_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
+			if ( ! $level || '' === $customer_id || '' === $profile_id ) {
+				throw new OperationException( 'ppaccess_addon_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 409 );
+			}
+			$anet     = new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( new \PaywallProjectAccess\Support\Settings() );
+			$interval = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::arb_interval_for_level( $level );
+			$start_ts = max( time() + DAY_IN_SECONDS, (int) $row->expires_at );
+			$arb      = $anet->create_subscription(
+				$customer_id,
+				$profile_id,
+				array(
+					'name'            => $level->name,
+					'amount_cents'    => (int) round( (float) $level->price * 100 ),
+					'interval_length' => $interval['length'],
+					'interval_unit'   => $interval['unit'],
+					'start_date'      => gmdate( 'Y-m-d', $start_ts ),
+					'invoice_number'  => 'ADD-' . $user_id . '-' . $level->id,
+					'description'     => sprintf( '%s - Add-on: %s', get_bloginfo( 'name' ), $level->name ),
+				)
+			);
+			if ( ! empty( $arb['error'] ) || empty( $arb['id'] ) ) {
+				throw new OperationException( 'ppaccess_addon_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 502 );
+			}
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table update.
+			$saved = $wpdb->update(
+				$wpdb->prefix . \PaywallProjectAccess\Database\TableRegistry::ADDONS,
+				array(
+					'subscription_id' => (string) $arb['id'],
+					'status'          => Subscriber::STATUS_ACTIVE,
+					'updated_at'      => current_time( 'mysql', true ),
+				),
+				array( 'id' => $row->id ),
+				array( '%s', '%s', '%s' ),
+				array( '%d' )
+			);
+			if ( false === $saved || 0 === $saved ) {
+				$anet->cancel_subscription( (string) $arb['id'], false );
+				throw new OperationException( 'ppaccess_addon_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 500 );
+			}
+			$this->logger->info(
+				'addon.resumed',
+				array(
+					'addon_id' => $row->id,
+					'channel'  => $actor->channel,
+				),
+				$user_id
+			);
+			return self::row_by_id( $user_id, $addon_id ) ?? $row;
 		}
 		$response = $this->stripe->resume_subscription( $row->subscription_id, 'ppaccess-addon-resume-' . md5( home_url() . '|' . $row->id . '|' . $row->subscription_id . '|' . wp_generate_uuid4() ) );
 		if ( ! empty( $response['error'] ) || empty( $response['id'] ) ) {
@@ -1032,6 +1102,7 @@ final class AddOns {
 				'source'          => 'subscription',
 				'subscription_id' => $subscription_id,
 				'invoice_id'      => (string) ( $invoice['id'] ?? '' ),
+				'billing_reason'  => (string) ( $invoice['billing_reason'] ?? '' ),
 			),
 			// Only the first invoice redeems the coupon; renewals reuse it.
 			'subscription_create' === (string) ( $invoice['billing_reason'] ?? '' ) ? (int) ( $invoice['parent']['subscription_details']['metadata']['coupon_id'] ?? $invoice['subscription_details']['metadata']['coupon_id'] ?? 0 ) : 0

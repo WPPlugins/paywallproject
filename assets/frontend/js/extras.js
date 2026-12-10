@@ -208,6 +208,27 @@
 	 * a bank debit needs) and resolves to its id.
 	 */
 	function paymentField( mountAt, currency, type ) {
+		var extrasCfg = window.ppaccessExtras || {};
+		var activeGw = extrasCfg.payment_gateway || cfg.payment_gateway || 'stripe';
+		if ( activeGw === 'authorizenet' && window.ppaccessCore && window.ppaccessCore.authorizeNetCard ) {
+			var anetCfg = {
+				authorizenet_login_id: extrasCfg.authorizenet_login_id || cfg.authorizenet_login_id || '',
+				authorizenet_client_key: extrasCfg.authorizenet_client_key || cfg.authorizenet_client_key || ''
+			};
+			var anet = window.ppaccessCore.authorizeNetCard.create( anetCfg, mountAt, null );
+			return {
+				stripe: null,
+				element: { destroy: function () { if ( mountAt ) { mountAt.innerHTML = ''; } }, on: function () {} },
+				save: function () {
+					return anet.createPaymentMethod().then( function ( res ) {
+						if ( res.error || ! res.paymentMethod ) {
+							throw new Error( ( res.error && res.error.message ) || __( 'That payment method could not be used. Please try another.', 'paywallproject' ) );
+						}
+						return res.paymentMethod.id;
+					} );
+				}
+			};
+		}
 		var stripe = stripeClient();
 		if ( ! stripe ) { return null; }
 		var finish = function ( result ) {

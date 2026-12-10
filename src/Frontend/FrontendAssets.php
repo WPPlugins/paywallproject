@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Frontend;
 
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Rest\RestController;
 use PaywallProjectAccess\Restrictions\RestrictionEngine;
@@ -167,10 +169,18 @@ final class FrontendAssets {
 			array(),
 			PPACCESS_VERSION
 		);
-		$mode = (string) $this->settings->get( 'stripe_checkout_mode', 'redirect' );
+		$anet_enabled   = GatewayResolver::is_authorizenet_enabled( $this->settings );
+		$active_gateway = GatewayResolver::active_id_from_settings( $this->settings );
+		$is_anet        = $anet_enabled && 'authorizenet' === $active_gateway;
+		$anet           = $anet_enabled ? new AuthorizeNetGateway( $this->settings ) : null;
+		$mode           = $is_anet ? 'inline' : (string) $this->settings->get( 'stripe_checkout_mode', 'redirect' );
 		// phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Stripe requires Stripe.js to load from js.stripe.com for PCI compliance; listed under External services in readme.txt.
 		wp_register_script( 'ppaccess-stripe', 'https://js.stripe.com/v3/', array(), PPACCESS_VERSION, true );
-		$this->register_core_scripts();
+		if ( $anet_enabled && null !== $anet ) {
+			// phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Authorize.net requires Accept.js to load from authorize.net for PCI SAQ A-EP compliance.
+			wp_register_script( 'ppaccess-authorizenet', $anet->accept_js_url(), array(), PPACCESS_VERSION, true );
+		}
+		$this->register_core_scripts( $anet_enabled );
 		$deps = array(
 			'wp-i18n',
 			'ppaccess-core-api',
@@ -180,7 +190,10 @@ final class FrontendAssets {
 			'ppaccess-core-stripe-card',
 			'ppaccess-core-email-code',
 		);
-		if ( 'inline' === $mode ) {
+		if ( $is_anet ) {
+			$deps[] = 'ppaccess-core-authorizenet-card';
+			$deps[] = 'ppaccess-authorizenet';
+		} elseif ( 'inline' === $mode ) {
 			$deps[] = 'ppaccess-stripe';
 		}
 		wp_register_script(
@@ -193,7 +206,7 @@ final class FrontendAssets {
 		ScriptTranslations::attach( 'ppaccess-frontend' );
 		$account_page = (int) $this->settings->get( 'page_for_account', 0 );
 		$publishable  = '';
-		if ( 'inline' === $mode ) {
+		if ( ! $is_anet && 'inline' === $mode ) {
 			$publishable = $this->stripe->publishable_key();
 		}
 
@@ -227,36 +240,56 @@ final class FrontendAssets {
 			'ppaccess-frontend',
 			'ppaccessFrontend',
 			array(
-				'rest'             => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
-				'nonce'            => wp_create_nonce( 'wp_rest' ),
-				'account_token'    => $account_token,
-				'checkout_mode'    => $mode,
-				'publishable_key'  => $publishable,
+				'rest'                    => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
+				'nonce'                   => wp_create_nonce( 'wp_rest' ),
+				'account_token'           => $account_token,
+				'payment_gateway'         => $active_gateway,
+				'checkout_mode'           => $mode,
+				'publishable_key'         => $publishable,
 				// Empty unless the site charges through the PaywallProject
 				// platform. Stripe.js needs it there: the payment is created on
 				// the publisher's connected account, and without naming it the
 				// browser builds one for the platform's account instead.
-				'stripe_account'   => '' !== $publishable ? $this->stripe->connected_account_id() : '',
-				'currency'         => strtolower( (string) $this->settings->get( 'currency', 'USD' ) ),
-				'currency_format'  => $this->formatter()->script_config(),
-				'return_url'       => $return_url,
-				'captcha_provider' => (string) $this->settings->get( 'captcha_provider', 'none' ),
-				'captcha_site_key' => (string) $this->settings->get( 'captcha_site_key', '' ),
+				'stripe_account'          => '' !== $publishable ? $this->stripe->connected_account_id() : '',
+				'authorizenet_login_id'   => $is_anet ? $anet->api_login_id() : '',
+				'authorizenet_client_key' => $is_anet ? $anet->client_key() : '',
+				'authorizenet_sandbox'    => $is_anet && $anet->is_sandbox(),
+				'currency'                => strtolower( (string) $this->settings->get( 'currency', 'USD' ) ),
+				'currency_format'         => $this->formatter()->script_config(),
+				'return_url'              => $return_url,
+				'captcha_provider'        => (string) $this->settings->get( 'captcha_provider', 'none' ),
+				'captcha_site_key'        => (string) $this->settings->get( 'captcha_site_key', '' ),
 			)
 		);
 		wp_enqueue_style( 'ppaccess-frontend' );
-		if ( 'inline' === $mode ) {
+		if ( $is_anet ) {
+			wp_enqueue_script( 'ppaccess-authorizenet' );
+		} elseif ( 'inline' === $mode ) {
 			wp_enqueue_script( 'ppaccess-stripe' );
 		}
 		wp_enqueue_script( 'ppaccess-frontend' );
 
 		// Extras: printed (and enqueued) only where the checkout list or the
-		// My Account card appears. It confirms card checks with Stripe.js, so
-		// it carries the publishable key in redirect mode too.
+		// My Account card appears. Resolve the logged-in reader's own subscription
+		// gateway so existing Stripe readers still get Stripe Elements on My Account
+		// even after the site switches new checkouts to Authorize.net.
+		$account_gateway = $active_gateway;
+		if ( $anet_enabled && $user_id > 0 ) {
+			$sub = \PaywallProjectAccess\Domain\Subscriber::for_user( $user_id );
+			if ( $sub && '' !== $sub->gateway() ) {
+				$account_gateway = $sub->gateway();
+			} elseif ( str_starts_with( (string) get_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_CUSTOMER_ID, true ), 'cus_' ) ) {
+				$account_gateway = 'stripe';
+			}
+		}
+		$extras_is_anet = $anet_enabled && 'authorizenet' === $account_gateway && null !== $anet;
+		$extras_deps    = $extras_is_anet
+			? array( 'wp-i18n', 'ppaccess-core-authorizenet-card', 'ppaccess-authorizenet', 'ppaccess-frontend' )
+			: array( 'wp-i18n', 'ppaccess-stripe', 'ppaccess-frontend' );
 		wp_register_script(
 			'ppaccess-extras',
 			PPACCESS_PLUGIN_URL . 'assets/frontend/js/extras.js',
-			array( 'wp-i18n', 'ppaccess-stripe', 'ppaccess-frontend' ),
+			$extras_deps,
 			PPACCESS_VERSION,
 			true
 		);
@@ -266,8 +299,11 @@ final class FrontendAssets {
 			'ppaccess-extras',
 			'ppaccessExtras',
 			array(
-				'publishable_key' => $extras_key,
-				'stripe_account'  => '' !== $extras_key ? $this->stripe->connected_account_id() : '',
+				'payment_gateway'         => $account_gateway,
+				'publishable_key'         => $extras_key,
+				'stripe_account'          => '' !== $extras_key ? $this->stripe->connected_account_id() : '',
+				'authorizenet_login_id'   => $extras_is_anet ? $anet->api_login_id() : '',
+				'authorizenet_client_key' => $extras_is_anet ? $anet->client_key() : '',
 			)
 		);
 	}
@@ -313,9 +349,10 @@ final class FrontendAssets {
 	/**
 	 * Register core frontend scripts.
 	 *
+	 * @param bool $include_authorizenet Whether to register the Authorize.net card helper.
 	 * @return void
 	 */
-	private function register_core_scripts(): void {
+	private function register_core_scripts( bool $include_authorizenet = false ): void {
 		$scripts = array(
 			'ppaccess-core-api'         => 'assets/frontend/js/core/api.js',
 			'ppaccess-core-money'       => 'assets/frontend/js/core/money.js',
@@ -328,6 +365,10 @@ final class FrontendAssets {
 			'ppaccess-core-api'        => array( 'wp-i18n' ),
 			'ppaccess-core-email-code' => array( 'wp-i18n', 'ppaccess-core-api' ),
 		);
+		if ( $include_authorizenet ) {
+			$scripts['ppaccess-core-authorizenet-card'] = 'assets/frontend/js/core/authorizenet-card.js';
+			$deps['ppaccess-core-authorizenet-card']    = array( 'wp-i18n' );
+		}
 
 		foreach ( $scripts as $handle => $asset ) {
 			wp_register_script(
@@ -339,6 +380,9 @@ final class FrontendAssets {
 			);
 		}
 		ScriptTranslations::attach( 'ppaccess-core-api' );
+		if ( $include_authorizenet ) {
+			ScriptTranslations::attach( 'ppaccess-core-authorizenet-card' );
+		}
 		ScriptTranslations::attach( 'ppaccess-core-email-code' );
 	}
 }

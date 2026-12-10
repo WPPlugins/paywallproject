@@ -991,7 +991,7 @@
 			initPlanChangePreview(subscribeForm, levelSlug, mode);
 		}
 
-		if ('inline' === mode && typeof Stripe !== 'undefined') {
+		if ('inline' === mode && (cfg.payment_gateway === 'authorizenet' || typeof Stripe !== 'undefined')) {
 			initInlineSubscribe(subscribeForm);
 		} else {
 			var existingStep = bindExistingAccountStep(subscribeForm);
@@ -1758,8 +1758,9 @@
 				}
 			}
 		}
-		var elementType = form.getAttribute('data-element-type') || 'card';
-		var usePaymentElement = elementType === 'payment';
+		var isAuthorizeNet = cfg.payment_gateway === 'authorizenet';
+		var elementType = isAuthorizeNet ? 'card' : (form.getAttribute('data-element-type') || 'card');
+		var usePaymentElement = !isAuthorizeNet && elementType === 'payment';
 		var mountTarget = form.querySelector(usePaymentElement ? '#ppaccess-payment-element' : '#ppaccess-card-element');
 		var errorTarget = form.querySelector('#ppaccess-card-errors');
 		var layout = form.getAttribute('data-layout') || 'default';
@@ -1776,22 +1777,37 @@
 		var paymentElementSetup = null;
 		var paymentElementMounted = false;
 		var paymentStepVisible = false;
+		var anetCard = null;
+		var stripe = null;
+		var card = null;
 
 		bindSteppedCheckout();
 		var existingStep = bindExistingAccountStep(form);
 		var sendLead = bindLeadCapture(form, !isStepped);
-		if (!cfg.publishable_key) {
-			setStatus(__('Stripe is not configured.', 'paywallproject'), true);
-			return;
-		}
 
-		// A site charging through the PaywallProject platform makes payments on
-		// its own connected account, and Stripe.js has to be told so — without
-		// it Elements builds a payment for the platform's account, which holds
-		// none of this publisher's customers.
-		var stripe = cfg.stripe_account
-			? Stripe(cfg.publishable_key, { stripeAccount: cfg.stripe_account })
-			: Stripe(cfg.publishable_key);
+		if (isAuthorizeNet) {
+			if (!cfg.authorizenet_login_id || !cfg.authorizenet_client_key || !core.authorizeNetCard) {
+				setStatus(__('Authorize.net is not configured.', 'paywallproject'), true);
+				return;
+			}
+			anetCard = core.authorizeNetCard.create(cfg, mountTarget, errorTarget);
+			anetCard.on('change', function (event) {
+				cardComplete = !!event.complete;
+			});
+		} else {
+			if (!cfg.publishable_key) {
+				setStatus(__('Stripe is not configured.', 'paywallproject'), true);
+				return;
+			}
+
+			// A site charging through the PaywallProject platform makes payments on
+			// its own connected account, and Stripe.js has to be told so — without
+			// it Elements builds a payment for the platform's account, which holds
+			// none of this publisher's customers.
+			stripe = cfg.stripe_account
+				? Stripe(cfg.publishable_key, { stripeAccount: cfg.stripe_account })
+				: Stripe(cfg.publishable_key);
+		}
 
 		function mountPaymentElement() {
 			if (paymentElementMounted || !paymentElementSetup || !paymentStepVisible) { return; }
@@ -1806,7 +1822,7 @@
 			});
 		}
 
-		if (usePaymentElement) {
+		if (!isAuthorizeNet && usePaymentElement) {
 			// Mark payment step as visible immediately for non-stepped layouts.
 			if (!isStepped) { paymentStepVisible = true; }
 
@@ -1826,10 +1842,10 @@
 			} catch (e) {
 				setStatus(__('Could not initialise payment form.', 'paywallproject'), true);
 			}
-		} else {
+		} else if (!isAuthorizeNet) {
 			// Classic card element.
 			var cardSetup = core.stripeCard.create(stripe, mountTarget, errorTarget);
-			var card = cardSetup.card;
+			card = cardSetup.card;
 			card.on('change', function (event) {
 				cardComplete = !!event.complete;
 			});
@@ -2257,7 +2273,16 @@
 
 			var submitPromise;
 
-			if (usePaymentElement && paymentElementSetup) {
+			if (isAuthorizeNet && anetCard) {
+				submitPromise = anetCard.createPaymentMethod().then(function (pmResult) {
+					if (pmResult.error || !pmResult.paymentMethod) {
+						setStatus((pmResult.error && pmResult.error.message) || __('Card was declined.', 'paywallproject'), true);
+						setLoading(false);
+						return;
+					}
+					return submitToServer(pmResult.paymentMethod.id);
+				});
+			} else if (usePaymentElement && paymentElementSetup) {
 				// Payment Element: turn the card into a PaymentMethod (Stripe does
 				// not ask the bank yet), then hand its id to create-subscription-
 				// intent, which checks the CAPTCHA before any charge or card check,

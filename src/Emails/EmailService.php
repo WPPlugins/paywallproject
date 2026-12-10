@@ -657,8 +657,8 @@ final class EmailService {
 				'levels'  => array(),
 			),
 			'admin_payment_succeeded'     => array(
-				'subject' => __( 'Payment received: {amount} from {user_email}', 'paywallproject' ),
-				'body'    => __( "A payment was successfully processed.\n\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nAmount: {amount}\nDate: {payment_date}\nReference: {transaction_ref}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
+				'subject' => __( 'Payment received ({payment_type}): {amount} from {user_email}', 'paywallproject' ),
+				'body'    => __( "A payment was successfully processed.\n\nType: {payment_type}\nSubscriber: {user_email}\nName: {first_name} {last_name}\nLevel: {level_name}\nAmount: {amount}\nDate: {payment_date}\nReference: {transaction_ref}\nPhone: {phone}\nShipping: {shipping_address}\n\nView subscriber: {subscriber_url}", 'paywallproject' ),
 				'enabled' => true,
 			),
 			'admin_subscription_canceled' => array(

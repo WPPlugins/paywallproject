@@ -1073,6 +1073,25 @@ final class PublicAuthController extends RestController {
 			? add_query_arg( 'ppaccess_level', $level->slug, (string) get_permalink( $subscribe_id ) )
 			: add_query_arg( 'ppaccess_level', $level->slug, home_url( '/' ) );
 
+		// Authorize.net has no proration or customer balance. A plan change is a new
+		// checkout that credits the unused time and cancels the old subscription,
+		// so never ask Stripe about an Authorize.net subscription.
+		if ( \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			$credit = $this->container->get( \PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService::class )->authorizenet_switch_credit_cents( $user_id, $level );
+			return new WP_REST_Response(
+				array(
+					'fresh_checkout'         => true,
+					'level_name'             => $level->name,
+					'level_slug'             => $level->slug,
+					'checkout_url'           => $checkout_url,
+					// Negative balance = credit, as the Stripe branch reports it.
+					'customer_balance_cents' => -$credit,
+					'level_price_cents'      => (int) round( $level->price * 100 ),
+					'currency'               => $level->currency,
+				)
+			);
+		}
+
 		if ( ! \PaywallProjectAccess\Subscriptions\UpgradePathResolver::is_upgrade_candidate( $sub_id, $subscriber->status() ) ) {
 			$customer_balance_cents = 0;
 			$customer_id            = $subscriber->customer_id();
@@ -1597,6 +1616,67 @@ final class PublicAuthController extends RestController {
 		$subscriber = Subscriber::for_user( $user_id );
 		if ( ! $subscriber ) {
 			return new WP_Error( 'ppaccess_no_subscriber', __( 'Subscription not found.', 'paywallproject' ), array( 'status' => 404 ) );
+		}
+
+		$raw_pm = sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) );
+		$opaque = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token(
+			$raw_pm,
+			sanitize_text_field( (string) ( $request->get_param( 'authorizenet_data_descriptor' ) ?? '' ) ),
+			sanitize_text_field( (string) ( $request->get_param( 'authorizenet_data_value' ) ?? '' ) )
+		);
+
+		$customer_profile_id = $subscriber->customer_id();
+		$sub_is_anet         = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID === $subscriber->gateway();
+		if ( ! $sub_is_anet && str_starts_with( $customer_profile_id, 'cus_' ) && null !== $opaque ) {
+			return new WP_Error( 'ppaccess_gateway_mismatch', __( 'Your subscription is managed through Stripe. Please reload the page to update your card.', 'paywallproject' ), array( 'status' => 409 ) );
+		}
+		if ( $sub_is_anet ) {
+			if ( null === $opaque ) {
+				return new WP_Error( 'ppaccess_missing_payment_method', __( 'Enter your new card details to update your payment method.', 'paywallproject' ), array( 'status' => 400 ) );
+			}
+			try {
+				/** @var \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway $anet */
+				$anet  = $this->container->get( \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::class );
+				$user  = get_userdata( $user_id );
+				$email = $user ? (string) $user->user_email : '';
+
+				if ( '' !== $customer_profile_id && ctype_digit( $customer_profile_id ) ) {
+					$created = $anet->create_customer_payment_profile( $customer_profile_id, $opaque['data_descriptor'], $opaque['data_value'], array(), true );
+				} else {
+					$created = $anet->create_customer_profile( $email, 'user_' . $user_id, $opaque['data_descriptor'], $opaque['data_value'] );
+				}
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $created, __( 'Could not save your new card with Authorize.net.', 'paywallproject' ), 402 );
+
+				$customer_profile_id = (string) ( $created['customer_profile_id'] ?? $customer_profile_id );
+				$payment_profile_id  = (string) ( $created['payment_profile_id'] ?? '' );
+				update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $customer_profile_id );
+				update_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, $payment_profile_id );
+
+				$sub_id = $subscriber->subscription_id();
+				if ( '' !== $sub_id ) {
+					$updated = $anet->update_subscription(
+						$sub_id,
+						array(
+							'customer_profile_id' => $customer_profile_id,
+							'payment_profile_id'  => $payment_profile_id,
+						)
+					);
+					\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $updated, __( 'Card saved, but could not update your recurring subscription.', 'paywallproject' ), 502 );
+				}
+
+				do_action( 'ppaccess_subscription_update_payment_method', $user_id );
+
+				return new WP_REST_Response(
+					array(
+						'status'     => 'updated',
+						'gateway'    => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+						'card_label' => $anet->saved_card_label( $customer_profile_id, $payment_profile_id ),
+						'message'    => __( 'Payment method updated.', 'paywallproject' ),
+					)
+				);
+			} catch ( Throwable $e ) {
+				return $this->subscription_action_error( 'ppaccess_update_payment_failed', $e, $user_id );
+			}
 		}
 
 		try {

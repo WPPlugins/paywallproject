@@ -15,6 +15,7 @@ use PaywallProjectAccess\Admin\ListTables\SubscriberLevelPresets;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Export\ExportFileWriter;
 use PaywallProjectAccess\Export\ExportTemplates;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
@@ -71,6 +72,7 @@ final class ToolsPage extends BasePage {
 		/** @var Settings $settings */
 		$settings           = $this->container->get( Settings::class );
 		$newsletter_glue_on = 1 === (int) $settings->get( 'newsletter_glue_enabled', 0 );
+		$mailchimp_on       = 1 === (int) $settings->get( 'mailchimp_enabled', 0 );
 		?>
 		<div class="ppaccess-tools-page">
 			<div class="ppaccess-tools-grid">
@@ -134,6 +136,10 @@ final class ToolsPage extends BasePage {
 
 				<?php if ( $newsletter_glue_on ) : ?>
 					<?php $this->render_newsletter_glue_card(); ?>
+				<?php endif; ?>
+
+				<?php if ( $mailchimp_on ) : ?>
+					<?php $this->render_mailchimp_card(); ?>
 				<?php endif; ?>
 
 				<section class="ppaccess-card ppaccess-tool-card ppaccess-tool-card--import">
@@ -1250,6 +1256,53 @@ final class ToolsPage extends BasePage {
 			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'ppaccess_newsletter_glue_backfill' ); ?>
 				<input type="hidden" name="action" value="ppaccess_newsletter_glue_backfill">
+				<button class="ppaccess-button" type="submit" <?php disabled( $running ); ?>><?php esc_html_e( 'Sync all subscribers', 'paywallproject' ); ?></button>
+			</form>
+		</section>
+		<?php
+	}
+	/**
+	 * Render the "Sync to Mailchimp" card, with the progress of the current
+	 * or last run.
+	 *
+	 * @return void
+	 */
+	private function render_mailchimp_card(): void {
+		/** @var MailchimpBackfill $backfill */
+		$backfill = $this->container->get( MailchimpBackfill::class );
+		$state    = $backfill->state();
+		$running  = 'running' === ( $state['status'] ?? '' );
+		?>
+		<section class="ppaccess-card ppaccess-tool-card">
+			<div class="ppaccess-tool-card__heading">
+				<span class="ppaccess-tool-card__icon dashicons dashicons-email-alt" aria-hidden="true"></span>
+				<h3><?php esc_html_e( 'Sync to Mailchimp', 'paywallproject' ); ?></h3>
+			</div>
+			<p class="description">
+				<?php esc_html_e( 'Adds the subscribers you already have to your Mailchimp audience and tags them with their level and status. New subscribers and changes sync on their own; run this once after turning Mailchimp on. Nobody is unsubscribed or resubscribed.', 'paywallproject' ); ?>
+			</p>
+			<?php if ( array() !== $state ) : ?>
+				<p class="description">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: run status, 2: people processed, 3: total people, 4: added, 5: updated, 6: skipped, 7: failed. */
+							__( '%1$s: %2$d of %3$d processed — %4$d added, %5$d updated, %6$d skipped, %7$d failed.', 'paywallproject' ),
+							$running ? __( 'Running', 'paywallproject' ) : __( 'Last run', 'paywallproject' ),
+							(int) ( $state['processed'] ?? 0 ),
+							(int) ( $state['total'] ?? 0 ),
+							(int) ( $state['added'] ?? 0 ),
+							(int) ( $state['updated'] ?? 0 ),
+							(int) ( $state['skipped'] ?? 0 ),
+							(int) ( $state['failed'] ?? 0 )
+						)
+					);
+					?>
+				</p>
+			<?php endif; ?>
+			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ppaccess_mailchimp_backfill' ); ?>
+				<input type="hidden" name="action" value="ppaccess_mailchimp_backfill">
 				<button class="ppaccess-button" type="submit" <?php disabled( $running ); ?>><?php esc_html_e( 'Sync all subscribers', 'paywallproject' ); ?></button>
 			</form>
 		</section>

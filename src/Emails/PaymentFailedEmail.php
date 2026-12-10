@@ -76,10 +76,10 @@ final class PaymentFailedEmail {
 			'payment_failed',
 			(string) $user->user_email,
 			array(
-				'{item_name}'       => $name,
-				'{amount}'          => isset( $invoice['amount_due'] ) ? ( new CurrencyFormatter( $this->settings ) )->format( (float) $invoice['amount_due'] / 100, strtoupper( (string) ( $invoice['currency'] ?? '' ) ) ) : '',
-				'{retry_date}'      => $next > 0 ? wp_date( (string) get_option( 'date_format', 'F j, Y' ), $next ) : '',
-				'{update_card_url}' => $this->account_url( $is_addon ),
+				'item_name'       => $name,
+				'amount'          => isset( $invoice['amount_due'] ) ? ( new CurrencyFormatter( $this->settings ) )->format( (float) $invoice['amount_due'] / 100, strtoupper( (string) ( $invoice['currency'] ?? '' ) ) ) : '',
+				'retry_date'      => $next > 0 ? wp_date( (string) get_option( 'date_format', 'F j, Y' ), $next ) : '',
+				'update_card_url' => $this->account_url( $is_addon ),
 			),
 			$user_id,
 			$is_addon ? null : ( $level_id > 0 ? $level_id : null )

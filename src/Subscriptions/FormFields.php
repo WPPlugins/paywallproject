@@ -28,6 +28,33 @@ final class FormFields {
 	public const VISIBILITIES = array( self::HIDDEN, self::OPTIONAL, self::REQUIRED );
 
 	/**
+	 * Form-field key: how a level that asks for both a billing and a shipping
+	 * address lays them out.
+	 */
+	public const ADDRESS_ORDER = 'address_order';
+
+	/** Both addresses asked for separately, billing first. How every level worked before, and the default. */
+	public const ADDRESSES_SEPARATE = 'separate';
+
+	/** Shipping first, then "Billing address is the same as my shipping address". */
+	public const ADDRESSES_SHIPPING_FIRST = 'shipping_first';
+
+	/** Billing first, then "Shipping address is the same as my billing address". */
+	public const ADDRESSES_BILLING_FIRST = 'billing_first';
+
+	/**
+	 * The address layout a level's form fields ask for. Anything unknown is the
+	 * default, so existing levels are unchanged.
+	 *
+	 * @param array<string,mixed> $form_fields Level form fields.
+	 * @return string One of the ADDRESSES_* values.
+	 */
+	public static function address_order( array $form_fields ): string {
+		$value = (string) ( $form_fields[ self::ADDRESS_ORDER ] ?? '' );
+		return in_array( $value, array( self::ADDRESSES_SHIPPING_FIRST, self::ADDRESSES_BILLING_FIRST ), true ) ? $value : self::ADDRESSES_SEPARATE;
+	}
+
+	/**
 	 * Built-in subscribe-form fields. Email is omitted because it's always required.
 	 *
 	 * @return array<string,array{label:string,default:string,inputs:array<string>}>
@@ -111,6 +138,10 @@ final class FormFields {
 			if ( array_key_exists( $preset_key, $raw ) ) {
 				$out[ $preset_key ] = sanitize_text_field( (string) $raw[ $preset_key ] );
 			}
+		}
+
+		if ( array_key_exists( self::ADDRESS_ORDER, $raw ) && self::ADDRESSES_SEPARATE !== self::address_order( $raw ) ) {
+			$out[ self::ADDRESS_ORDER ] = self::address_order( $raw );
 		}
 
 		// Stripe rejects a shipping address without a customer name, so a required

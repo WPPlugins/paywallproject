@@ -12,10 +12,13 @@ namespace PaywallProjectAccess\Admin\Pages;
 use PaywallProjectAccess\AiShield\AiBots;
 use PaywallProjectAccess\AiShield\AiShield;
 use PaywallProjectAccess\Database\DatabasePruner;
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\ConnectService;
 use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEventTypes;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpClient;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NgEspClient;
 use PaywallProjectAccess\Rss\SubscriberFeed;
 use PaywallProjectAccess\Subscriptions\AbandonedCheckouts;
@@ -56,10 +59,12 @@ final class SettingsPage extends BasePage {
 		'general'             => 'General',
 		'pages'               => 'Pages',
 		'stripe'              => 'Stripe',
+		'authorizenet'        => 'Authorize.net',
 		'woocommerce'         => 'WooCommerce',
 		'captcha'             => 'Captcha',
 		'slack'               => 'Slack',
 		'newsletter'          => 'Newsletter Glue',
+		'mailchimp'           => 'Mailchimp',
 		'e-edition'           => 'E-edition',
 		'minilytics'          => 'Minilytics',
 		'webhooks'            => 'Webhooks',
@@ -82,15 +87,20 @@ final class SettingsPage extends BasePage {
 	 */
 	protected function render_content(): void {
 		$this->maybe_render_settings_notice();
+		$settings = $this->container->get( Settings::class );
+		$tabs     = self::TABS;
+		if ( ! GatewayResolver::is_authorizenet_enabled( $settings ) ) {
+			unset( $tabs['authorizenet'] );
+		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display parameters (view, filter, paging); no state change.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : 'general';
 		// phpcs:enable
-		if ( ! array_key_exists( $tab, self::TABS ) ) {
+		if ( ! array_key_exists( $tab, $tabs ) ) {
 			$tab = 'general';
 		}
 
 		echo '<div class="ppaccess-pill-tabs">';
-		foreach ( self::TABS as $key => $label ) {
+		foreach ( $tabs as $key => $label ) {
 			$url   = add_query_arg(
 				array(
 					'page' => $this->slug,
@@ -205,6 +215,9 @@ final class SettingsPage extends BasePage {
 			case 'stripe':
 				$this->render_stripe( $settings );
 				break;
+			case 'authorizenet':
+				$this->render_authorizenet( $settings );
+				break;
 			case 'woocommerce':
 				$this->render_woocommerce( $settings );
 				break;
@@ -216,6 +229,9 @@ final class SettingsPage extends BasePage {
 				break;
 			case 'newsletter':
 				$this->render_newsletter_glue( $settings );
+				break;
+			case 'mailchimp':
+				$this->render_mailchimp( $settings );
 				break;
 			case 'minilytics':
 				$this->render_minilytics( $settings );
@@ -942,6 +958,21 @@ final class SettingsPage extends BasePage {
 	 * @return void
 	 */
 	private function render_stripe( Settings $settings ): void {
+		$active_gateway = GatewayResolver::active_id_from_settings( $settings );
+		if ( AuthorizeNetGateway::ID === $active_gateway ) :
+			?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Active gateway', 'paywallproject' ); ?></label>
+				<div>
+					<span class="ppaccess-badge ppaccess-badge--warning"><?php esc_html_e( 'Authorize.net is active', 'paywallproject' ); ?></span>
+					<p class="description">
+						<?php esc_html_e( 'Checkout currently processes payments through Authorize.net. Switch the active payment gateway under the', 'paywallproject' ); ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=ppaccess-settings&tab=authorizenet' ) ); ?>"><?php esc_html_e( 'Authorize.net tab', 'paywallproject' ); ?></a>.
+					</p>
+				</div>
+			</div>
+			<?php
+		endif;
 		$mode = (string) $settings->get( 'stripe_mode', 'test' );
 		$mode = in_array( $mode, array( 'test', 'live' ), true ) ? $mode : 'test';
 		$this->render_stripe_connection( $mode, $settings );
@@ -1058,6 +1089,140 @@ final class SettingsPage extends BasePage {
 	}
 
 	/**
+	 * Render Authorize.net gateway settings.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 * @return void
+	 */
+	private function render_authorizenet( Settings $settings ): void {
+		$active_gateway = GatewayResolver::active_id_from_settings( $settings );
+		$mode           = (string) $settings->get( 'authorizenet_mode', 'sandbox' );
+		$mode           = 'live' === $mode ? 'live' : 'sandbox';
+		$gateway        = new AuthorizeNetGateway( $settings );
+		$configured     = $gateway->is_configured();
+		$webhook_url    = rest_url( 'ppaccess/v1/webhooks/authorizenet' );
+		$mask           = '••••••••';
+
+		$sandbox_login = (string) $settings->get( 'authorizenet_sandbox_login_id', '' );
+		$sandbox_tx    = (string) $settings->get( 'authorizenet_sandbox_transaction_key', '' );
+		$sandbox_ck    = (string) $settings->get( 'authorizenet_sandbox_client_key', '' );
+		$sandbox_sig   = (string) $settings->get( 'authorizenet_sandbox_signature_key', '' );
+
+		$live_login = (string) $settings->get( 'authorizenet_live_login_id', '' );
+		$live_tx    = (string) $settings->get( 'authorizenet_live_transaction_key', '' );
+		$live_ck    = (string) $settings->get( 'authorizenet_live_client_key', '' );
+		$live_sig   = (string) $settings->get( 'authorizenet_live_signature_key', '' );
+		?>
+		<?php \PaywallProjectAccess\Gateways\AuthorizeNet\UnsupportedLevels::render_notice( $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class )->all(), $settings ); ?>
+		<p class="description" style="margin-bottom:16px">
+			<?php esc_html_e( 'Accept credit card subscriptions, one-time plans, gifts, and add-ons directly on your site with Authorize.net Accept.js, Customer Information Manager (CIM), and Automated Recurring Billing (ARB). Card numbers are tokenized in the browser and never touch your WordPress server.', 'paywallproject' ); ?>
+		</p>
+
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Status', 'paywallproject' ); ?></label>
+			<div>
+				<span class="ppaccess-badge ppaccess-badge--<?php echo $configured ? 'success' : 'neutral'; ?>">
+					<?php
+					echo esc_html(
+						$configured
+							? ( 'sandbox' === $mode ? __( 'Configured (Sandbox)', 'paywallproject' ) : __( 'Configured (Live)', 'paywallproject' ) )
+							: __( 'Not configured', 'paywallproject' )
+					);
+					?>
+				</span>
+				<?php if ( AuthorizeNetGateway::ID === $active_gateway ) : ?>
+					<span class="ppaccess-badge ppaccess-badge--success" style="margin-left:6px"><?php esc_html_e( 'Active gateway', 'paywallproject' ); ?></span>
+				<?php endif; ?>
+			</div>
+		</div>
+
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Active payment gateway', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="radio" name="payment_gateway" value="stripe" <?php checked( $active_gateway, 'stripe' ); ?>> <?php esc_html_e( 'Stripe', 'paywallproject' ); ?></label>
+				<label style="margin-left:16px"><input type="radio" name="payment_gateway" value="authorizenet" <?php checked( $active_gateway, 'authorizenet' ); ?>> <?php esc_html_e( 'Authorize.net', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Choose which gateway handles new checkouts, gift subscriptions, and extras. Existing subscribers stay linked to the gateway they originally signed up with.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Mode', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="radio" name="authorizenet_mode" value="sandbox" <?php checked( $mode, 'sandbox' ); ?>> <?php esc_html_e( 'Sandbox (Test)', 'paywallproject' ); ?></label>
+				<label style="margin-left:16px"><input type="radio" name="authorizenet_mode" value="live" <?php checked( $mode, 'live' ); ?>> <?php esc_html_e( 'Live', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Keep Sandbox enabled until you have tested a checkout, renewal webhook, and refund end to end.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+
+		<h3 style="margin:24px 0 8px"><?php esc_html_e( 'Sandbox credentials', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_sandbox_login_id"><?php esc_html_e( 'Sandbox API Login ID', 'paywallproject' ); ?></label>
+			<div>
+				<input type="text" id="authorizenet_sandbox_login_id" name="authorizenet_sandbox_login_id" class="regular-text" value="<?php echo esc_attr( $sandbox_login ); ?>" autocomplete="off">
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_sandbox_transaction_key"><?php esc_html_e( 'Sandbox Transaction Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="password" id="authorizenet_sandbox_transaction_key" name="authorizenet_sandbox_transaction_key" class="regular-text" value="<?php echo '' !== $sandbox_tx ? esc_attr( $mask ) : ''; ?>" autocomplete="new-password">
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_sandbox_client_key"><?php esc_html_e( 'Sandbox Public Client Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="text" id="authorizenet_sandbox_client_key" name="authorizenet_sandbox_client_key" class="large-text" value="<?php echo esc_attr( $sandbox_ck ); ?>" autocomplete="off">
+				<p class="description"><?php esc_html_e( 'Used by Accept.js in the browser to tokenize card details. Find it in Authorize.net → Account → Settings → Manage Public Client Key.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_sandbox_signature_key"><?php esc_html_e( 'Sandbox Signature Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="password" id="authorizenet_sandbox_signature_key" name="authorizenet_sandbox_signature_key" class="large-text" value="<?php echo '' !== $sandbox_sig ? esc_attr( $mask ) : ''; ?>" autocomplete="new-password">
+				<p class="description"><?php esc_html_e( 'Used to verify X-ANET-Signature (HMAC-SHA512) on incoming webhooks.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+
+		<h3 style="margin:24px 0 8px"><?php esc_html_e( 'Live credentials', 'paywallproject' ); ?></h3>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_live_login_id"><?php esc_html_e( 'Live API Login ID', 'paywallproject' ); ?></label>
+			<div>
+				<input type="text" id="authorizenet_live_login_id" name="authorizenet_live_login_id" class="regular-text" value="<?php echo esc_attr( $live_login ); ?>" autocomplete="off">
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_live_transaction_key"><?php esc_html_e( 'Live Transaction Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="password" id="authorizenet_live_transaction_key" name="authorizenet_live_transaction_key" class="regular-text" value="<?php echo '' !== $live_tx ? esc_attr( $mask ) : ''; ?>" autocomplete="new-password">
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_live_client_key"><?php esc_html_e( 'Live Public Client Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="text" id="authorizenet_live_client_key" name="authorizenet_live_client_key" class="large-text" value="<?php echo esc_attr( $live_ck ); ?>" autocomplete="off">
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label for="authorizenet_live_signature_key"><?php esc_html_e( 'Live Signature Key', 'paywallproject' ); ?></label>
+			<div>
+				<input type="password" id="authorizenet_live_signature_key" name="authorizenet_live_signature_key" class="large-text" value="<?php echo '' !== $live_sig ? esc_attr( $mask ) : ''; ?>" autocomplete="new-password">
+			</div>
+		</div>
+
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Webhook endpoint', 'paywallproject' ); ?></label>
+			<div>
+				<p><code><?php echo esc_html( $webhook_url ); ?></code></p>
+				<p class="description"><?php esc_html_e( 'Authorize.net posts renewal, suspension, cancellation, and refund events to this URL. Subscribe to payment authcapture/refund/void/fraud and customer subscription events.', 'paywallproject' ); ?></p>
+				<p style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+					<button class="ppaccess-button ppaccess-button-secondary" type="submit" name="anet_operation" value="test"><?php esc_html_e( 'Save & test connection', 'paywallproject' ); ?></button>
+					<button class="ppaccess-button ppaccess-button-secondary" type="submit" name="anet_operation" value="webhook"><?php esc_html_e( 'Save & register webhook in Authorize.net', 'paywallproject' ); ?></button>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Render WooCommerce integration settings.
 	 *
 	 * The checkbox remains usable when WooCommerce is absent so an administrator
@@ -1152,6 +1317,127 @@ final class SettingsPage extends BasePage {
 				<p class="description"><?php esc_html_e( 'People are added once they become subscribers — after payment for paid levels, after confirming for double opt-in. Changes to their status, level, expiry date, name or email are sent within a minute or so, in the background.', 'paywallproject' ); ?></p>
 				<p class="description"><?php esc_html_e( 'PaywallProject never unsubscribes or resubscribes anyone. When a subscription lapses, PP Access changes to "no" and the reader stays on the list, so they can still get your free newsletters. Anyone you remove from the list in Newsletter Glue is not added back.', 'paywallproject' ); ?></p>
 				<p class="description"><?php esc_html_e( 'To add the subscribers you already have, use Sync to Newsletter Glue under Paywall Project → Tools.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Mailchimp settings tab.
+	 *
+	 * Everything below the switch hides while it is off. The audience list
+	 * comes from Mailchimp once a key is saved; if it can't be read, the
+	 * audience ID can still be typed in.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_mailchimp( Settings $settings ): void {
+		$enabled = 1 === (int) $settings->get( 'mailchimp_enabled', 0 );
+		$api_key = trim( (string) $settings->get( 'mailchimp_api_key', '' ) );
+		$list_id = (string) $settings->get( 'mailchimp_list_id', '' );
+		$chosen  = array_map( 'intval', (array) $settings->get( 'mailchimp_levels', array() ) );
+		$lists   = null;
+		$error   = '';
+		if ( '' !== $api_key ) {
+			$cache = 'ppaccess_mailchimp_lists_' . md5( $api_key );
+			$lists = get_transient( $cache );
+			if ( ! is_array( $lists ) ) {
+				$lists = ( new MailchimpClient( $api_key ) )->lists();
+				if ( is_wp_error( $lists ) ) {
+					$error = $lists->get_error_message();
+					$lists = null;
+				} else {
+					set_transient( $cache, $lists, 10 * MINUTE_IN_SECONDS );
+				}
+			}
+		}
+		/** @var \PaywallProjectAccess\Subscriptions\LevelRepository $level_repo */
+		$level_repo = $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class );
+		$levels     = $level_repo->all();
+		?>
+		<p class="description" style="margin-bottom:16px"><?php esc_html_e( 'Add new subscribers to a Mailchimp audience automatically, and keep their level and status up to date there with tags.', 'paywallproject' ); ?></p>
+		<div class="ppaccess-form-row">
+			<label for="mailchimp_enabled"><?php esc_html_e( 'Enable Mailchimp', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" id="mailchimp_enabled" name="mailchimp_enabled" value="1" data-ppaccess-toggle="#ppaccess-mailchimp-options" <?php checked( $enabled ); ?>> <?php esc_html_e( 'Sync subscribers to Mailchimp', 'paywallproject' ); ?></label>
+			</div>
+		</div>
+		<div id="ppaccess-mailchimp-options" <?php echo $enabled ? '' : 'style="display:none"'; ?>>
+			<div class="ppaccess-form-row">
+				<label for="mailchimp_api_key"><?php esc_html_e( 'API key', 'paywallproject' ); ?></label>
+				<div>
+					<input id="mailchimp_api_key" name="mailchimp_api_key" type="password" class="regular-text" autocomplete="new-password" spellcheck="false" value="<?php echo esc_attr( $api_key ); ?>" placeholder="0123456789abcdef0123456789abcdef-us21">
+					<p class="description"><?php esc_html_e( 'In Mailchimp, go to your profile → Extras → API keys and create a key.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Connection', 'paywallproject' ); ?></label>
+				<div>
+					<?php if ( '' === $api_key ) : ?>
+						<span class="ppaccess-badge ppaccess-badge--neutral"><?php esc_html_e( 'Not connected', 'paywallproject' ); ?></span>
+						<p class="description"><?php esc_html_e( 'Save your API key to choose an audience.', 'paywallproject' ); ?></p>
+					<?php elseif ( null === $lists ) : ?>
+						<span class="ppaccess-badge ppaccess-badge--neutral"><?php esc_html_e( 'Not connected', 'paywallproject' ); ?></span>
+						<p class="description">
+							<?php
+							/* translators: %s: error message from Mailchimp. */
+							echo esc_html( sprintf( __( 'Mailchimp didn’t accept the connection: %s', 'paywallproject' ), $error ) );
+							?>
+						</p>
+					<?php else : ?>
+						<span class="ppaccess-badge ppaccess-badge--success"><?php esc_html_e( 'Connected', 'paywallproject' ); ?></span>
+					<?php endif; ?>
+				</div>
+			</div>
+			<?php if ( '' !== $api_key ) : ?>
+				<div class="ppaccess-form-row">
+					<label for="mailchimp_list_id"><?php esc_html_e( 'Audience', 'paywallproject' ); ?></label>
+					<div>
+						<?php if ( is_array( $lists ) ) : ?>
+							<select id="mailchimp_list_id" name="mailchimp_list_id">
+								<option value=""><?php esc_html_e( '— Choose an audience —', 'paywallproject' ); ?></option>
+								<?php foreach ( $lists as $id => $name ) : ?>
+									<option value="<?php echo esc_attr( (string) $id ); ?>" <?php selected( $list_id, (string) $id ); ?>><?php echo esc_html( $name ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						<?php else : ?>
+							<input id="mailchimp_list_id" name="mailchimp_list_id" type="text" class="regular-text" value="<?php echo esc_attr( $list_id ); ?>">
+							<p class="description"><?php esc_html_e( 'The audience ID, from Audience → Settings → Audience name and defaults in Mailchimp.', 'paywallproject' ); ?></p>
+						<?php endif; ?>
+					</div>
+				</div>
+			<?php else : ?>
+				<input type="hidden" name="mailchimp_list_id" value="<?php echo esc_attr( $list_id ); ?>">
+			<?php endif; ?>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'Levels', 'paywallproject' ); ?></label>
+				<div>
+					<?php foreach ( $levels as $level ) : ?>
+						<label style="display:block"><input type="checkbox" name="mailchimp_levels[]" value="<?php echo (int) $level->id; ?>" <?php checked( in_array( (int) $level->id, $chosen, true ) ); ?>> <?php echo esc_html( $level->name ); ?></label>
+					<?php endforeach; ?>
+					<p class="description"><?php esc_html_e( 'Add subscribers on these levels only. Leave all unticked to add every subscriber, free and paid.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="mailchimp_double_optin"><?php esc_html_e( 'Double opt-in', 'paywallproject' ); ?></label>
+				<div>
+					<label><input type="checkbox" id="mailchimp_double_optin" name="mailchimp_double_optin" value="1" <?php checked( (int) $settings->get( 'mailchimp_double_optin', 0 ), 1 ); ?>> <?php esc_html_e( 'Ask new contacts to confirm by email before they are subscribed', 'paywallproject' ); ?></label>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="mailchimp_tags"><?php esc_html_e( 'Tags', 'paywallproject' ); ?></label>
+				<div>
+					<label><input type="checkbox" id="mailchimp_tags" name="mailchimp_tags" value="1" <?php checked( (int) $settings->get( 'mailchimp_tags', 1 ), 1 ); ?>> <?php esc_html_e( 'Tag contacts with their level and status', 'paywallproject' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Each contact gets their level\'s name as a tag, plus one of: Paid subscriber, Free subscriber, Payment failed or Lapsed subscriber. Tags change when the subscription does, so you can send to a level or to lapsed readers.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label><?php esc_html_e( 'How it works', 'paywallproject' ); ?></label>
+				<div>
+					<p class="description"><?php esc_html_e( 'People are added once they become subscribers — after payment for paid levels. Their name, email, level and status are sent in the background, within a minute or so of a change.', 'paywallproject' ); ?></p>
+					<p class="description"><?php esc_html_e( 'PaywallProject never unsubscribes or resubscribes anyone. When a subscription lapses, only the tags change, and anyone who unsubscribed in Mailchimp stays unsubscribed.', 'paywallproject' ); ?></p>
+					<p class="description"><?php esc_html_e( 'To add the subscribers you already have, use Sync to Mailchimp under PaywallProject → Tools.', 'paywallproject' ); ?></p>
+				</div>
 			</div>
 		</div>
 		<?php
@@ -1716,6 +2002,13 @@ final class SettingsPage extends BasePage {
 				);
 				?>
 				</p>
+			</div>
+		</div>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Authorize.net payment gateway', 'paywallproject' ); ?></label>
+			<div>
+				<label><input type="checkbox" name="authorizenet_enabled" value="1" <?php checked( (int) $settings->get( 'authorizenet_enabled', 0 ), 1 ); ?>> <?php esc_html_e( 'Enable Authorize.net payment gateway integration.', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. When off, Authorize.net settings, webhook endpoints, and Accept.js scripts are not loaded. Turn this on to show the Authorize.net settings tab and accept payments with Authorize.net.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
 		<?php

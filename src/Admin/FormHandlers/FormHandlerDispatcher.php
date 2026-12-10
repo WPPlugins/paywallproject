@@ -60,6 +60,7 @@ final class FormHandlerDispatcher {
 		RssFeedAccessHandler::class,
 		StripeConnectHandler::class,
 		NewsletterGlueBackfillHandler::class,
+		MailchimpBackfillHandler::class,
 		StripeDisconnectHandler::class,
 		SubscriptionActionHandler::class,
 		AddOnActionHandler::class,

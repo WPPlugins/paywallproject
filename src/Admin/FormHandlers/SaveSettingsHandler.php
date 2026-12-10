@@ -59,6 +59,12 @@ final class SaveSettingsHandler extends FormHandler {
 		if ( 'abandoned-checkout' === $tab && ! empty( $post['send_test_reminder'] ) ) {
 			list( $message, $type ) = $this->send_reminder_test( $message );
 		}
+		if ( 'authorizenet' === $tab && ! empty( $post['anet_operation'] ) && \PaywallProjectAccess\Gateways\GatewayResolver::is_authorizenet_enabled( $this->container->get( \PaywallProjectAccess\Support\Settings::class ) ) ) {
+			list( $message, $type ) = $this->run_authorizenet_operation(
+				sanitize_key( (string) $post['anet_operation'] ),
+				$message
+			);
+		}
 
 		$redirect_to = isset( $post['redirect_to'] ) ? sanitize_key( (string) $post['redirect_to'] ) : '';
 		if ( '' === $redirect_to ) {
@@ -100,6 +106,27 @@ final class SaveSettingsHandler extends FormHandler {
 			),
 			'success',
 		);
+	}
+
+	/**
+	 * Run an Authorize.net connection test or webhook registration right after saving settings.
+	 *
+	 * @param string $operation Operation name ('test' or 'webhook').
+	 * @param string $saved     Notice from saving the tab.
+	 * @return array{0:string,1:string} Notice message and type.
+	 */
+	private function run_authorizenet_operation( string $operation, string $saved ): array {
+		/** @var \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway $gateway */
+		$gateway = $this->container->get( \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::class );
+		if ( 'test' === $operation ) {
+			$result = $gateway->test_connection();
+			return array( $saved . ' ' . $result['message'], $result['ok'] ? 'success' : 'error' );
+		}
+		if ( 'webhook' === $operation ) {
+			$result = $gateway->ensure_webhook( rest_url( 'ppaccess/v1/webhooks/authorizenet' ) );
+			return array( $saved . ' ' . $result['message'], $result['ok'] ? 'success' : 'error' );
+		}
+		return array( $saved, 'success' );
 	}
 
 	/**

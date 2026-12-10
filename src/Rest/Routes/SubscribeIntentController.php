@@ -267,11 +267,17 @@ final class SubscribeIntentController extends RestController {
 			return $result;
 		}
 		try {
+			$raw_pm = sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) );
+			// Accept.js nonces are single-use and were already consumed by the plan checkout;
+			// pass empty payment_method so ExtraService charges the reader's saved CIM profile.
+			if ( null !== \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token( $raw_pm ) ) {
+				$raw_pm = '';
+			}
 			$result['extras'] = $this->container->get( ExtraService::class )->purchase(
 				$user_id,
 				$picks,
 				(array) ( $request->get_param( 'extras_ship_to' ) ?? array() ),
-				sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) )
+				$raw_pm
 			);
 		} catch ( \Throwable $e ) {
 			$result['extras'] = array(

@@ -81,8 +81,15 @@ final class SettingsService {
 	 * @return array{values: array<string,mixed>, message: string}
 	 */
 	public function update_tab( string $tab, array $post ): array {
-		$values    = SettingsDescriptors::sanitize_tab( $tab, $post ) ?? array();
-		$values    = array_replace( $values, $this->form_shaped_values( $tab, $post ) );
+		$values = SettingsDescriptors::sanitize_tab( $tab, $post ) ?? array();
+		$values = array_replace( $values, $this->form_shaped_values( $tab, $post ) );
+		if ( 'authorizenet' === $tab ) {
+			foreach ( array( 'authorizenet_sandbox_transaction_key', 'authorizenet_sandbox_signature_key', 'authorizenet_live_transaction_key', 'authorizenet_live_signature_key' ) as $secret_key ) {
+				if ( isset( $values[ $secret_key ] ) && '••••••••' === $values[ $secret_key ] ) {
+					$values[ $secret_key ] = (string) $this->settings->get( $secret_key, '' );
+				}
+			}
+		}
 		$corrected = array();
 		if ( 'abandoned-checkout' === $tab ) {
 			list( $values, $corrected ) = $this->settle_reminders( $values, array_replace( $this->settings->all(), $values ), false );

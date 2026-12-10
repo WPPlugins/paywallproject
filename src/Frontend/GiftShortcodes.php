@@ -96,22 +96,35 @@ final class GiftShortcodes {
 			array(),
 			PPACCESS_VERSION
 		);
+		$anet_enabled   = \PaywallProjectAccess\Gateways\GatewayResolver::is_authorizenet_enabled( $this->settings );
+		$active_gateway = \PaywallProjectAccess\Gateways\GatewayResolver::active_id_from_settings( $this->settings );
+		$is_anet        = $anet_enabled && 'authorizenet' === $active_gateway;
+		$anet           = $is_anet ? new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( $this->settings ) : null;
+
 		// phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Stripe requires Stripe.js to load from js.stripe.com for PCI compliance; listed under External services in readme.txt.
 		wp_register_script( 'ppaccess-stripe', 'https://js.stripe.com/v3/', array(), PPACCESS_VERSION, true );
-		$this->register_core_scripts();
+		if ( $is_anet && null !== $anet ) {
+			// phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- Authorize.net requires Accept.js to load from authorize.net for PCI SAQ A-EP compliance.
+			wp_register_script( 'ppaccess-authorizenet', $anet->accept_js_url(), array(), PPACCESS_VERSION, true );
+		}
+		$this->register_core_scripts( $is_anet );
+		$gift_deps = array(
+			'wp-i18n',
+			$is_anet ? 'ppaccess-authorizenet' : 'ppaccess-stripe',
+			'ppaccess-core-api',
+			'ppaccess-core-money',
+			'ppaccess-core-coupon',
+			'ppaccess-core-captcha',
+			'ppaccess-core-stripe-card',
+			'ppaccess-core-email-code',
+		);
+		if ( $is_anet ) {
+			$gift_deps[] = 'ppaccess-core-authorizenet-card';
+		}
 		wp_register_script(
 			'ppaccess-gifts',
 			PPACCESS_PLUGIN_URL . 'assets/frontend/js/gifts.js',
-			array(
-				'wp-i18n',
-				'ppaccess-stripe',
-				'ppaccess-core-api',
-				'ppaccess-core-money',
-				'ppaccess-core-coupon',
-				'ppaccess-core-captcha',
-				'ppaccess-core-stripe-card',
-				'ppaccess-core-email-code',
-			),
+			$gift_deps,
 			PPACCESS_VERSION,
 			true
 		);
@@ -120,19 +133,22 @@ final class GiftShortcodes {
 			'ppaccess-gifts',
 			'ppaccessGifts',
 			array(
-				'rest'             => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
-				'nonce'            => wp_create_nonce( 'wp_rest' ),
-				'publishable_key'  => $this->publishable_key(),
+				'rest'                    => esc_url_raw( rest_url( 'ppaccess/v1' ) ),
+				'nonce'                   => wp_create_nonce( 'wp_rest' ),
+				'payment_gateway'         => $active_gateway,
+				'publishable_key'         => $is_anet ? '' : $this->publishable_key(),
 				// Empty unless the site charges through the PaywallProject
 				// platform. Stripe.js needs it there: the payment is created on
 				// the publisher's connected account, and without naming it the
 				// browser builds one for the platform's account instead.
-				'stripe_account'   => $this->stripe->connected_account_id(),
-				'currency_format'  => $this->currency_formatter->script_config(),
-				'account_url'      => $this->account_url(),
+				'stripe_account'          => $is_anet ? '' : $this->stripe->connected_account_id(),
+				'authorizenet_login_id'   => ( $is_anet && null !== $anet ) ? $anet->api_login_id() : '',
+				'authorizenet_client_key' => ( $is_anet && null !== $anet ) ? $anet->client_key() : '',
+				'currency_format'         => $this->currency_formatter->script_config(),
+				'account_url'             => $this->account_url(),
 				// The gift checkout charges a card, so it carries the CAPTCHA.
-				'captcha_provider' => (string) $this->settings->get( 'captcha_provider', 'none' ),
-				'captcha_site_key' => (string) $this->settings->get( 'captcha_site_key', '' ),
+				'captcha_provider'        => (string) $this->settings->get( 'captcha_provider', 'none' ),
+				'captcha_site_key'        => (string) $this->settings->get( 'captcha_site_key', '' ),
 			)
 		);
 	}
@@ -154,7 +170,11 @@ final class GiftShortcodes {
 		);
 		$levels = $this->giftable_levels( $atts['level_ids'] );
 		wp_enqueue_style( 'ppaccess-frontend' );
-		wp_enqueue_script( 'ppaccess-stripe' );
+		if ( 'authorizenet' === \PaywallProjectAccess\Gateways\GatewayResolver::active_id_from_settings( $this->settings ) ) {
+			wp_enqueue_script( 'ppaccess-authorizenet' );
+		} else {
+			wp_enqueue_script( 'ppaccess-stripe' );
+		}
 		wp_enqueue_script( 'ppaccess-gifts' );
 
 		if ( empty( $levels ) ) {
@@ -628,9 +648,10 @@ final class GiftShortcodes {
 	/**
 	 * Register core frontend scripts.
 	 *
+	 * @param bool $include_authorizenet Whether to register the Authorize.net card helper.
 	 * @return void
 	 */
-	private function register_core_scripts(): void {
+	private function register_core_scripts( bool $include_authorizenet = false ): void {
 		$scripts = array(
 			'ppaccess-core-api'         => 'assets/frontend/js/core/api.js',
 			'ppaccess-core-money'       => 'assets/frontend/js/core/money.js',
@@ -643,6 +664,10 @@ final class GiftShortcodes {
 			'ppaccess-core-api'        => array( 'wp-i18n' ),
 			'ppaccess-core-email-code' => array( 'wp-i18n', 'ppaccess-core-api' ),
 		);
+		if ( $include_authorizenet ) {
+			$scripts['ppaccess-core-authorizenet-card'] = 'assets/frontend/js/core/authorizenet-card.js';
+			$deps['ppaccess-core-authorizenet-card']    = array( 'wp-i18n' );
+		}
 
 		foreach ( $scripts as $handle => $asset ) {
 			wp_register_script(
@@ -654,6 +679,9 @@ final class GiftShortcodes {
 			);
 		}
 		ScriptTranslations::attach( 'ppaccess-core-api' );
+		if ( $include_authorizenet ) {
+			ScriptTranslations::attach( 'ppaccess-core-authorizenet-card' );
+		}
 		ScriptTranslations::attach( 'ppaccess-core-email-code' );
 	}
 }

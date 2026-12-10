@@ -33,6 +33,8 @@ use PaywallProjectAccess\Frontend\StaffShareUi;
 use PaywallProjectAccess\Frontend\ProfilePhoto;
 use PaywallProjectAccess\Frontend\Schema as FrontendSchema;
 use PaywallProjectAccess\Frontend\ShortcodeRegistry;
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
 use PaywallProjectAccess\Insights\DashboardStats;
@@ -64,6 +66,10 @@ use PaywallProjectAccess\Integrations\Minilytics\MinilyticsIntegration;
 use PaywallProjectAccess\Integrations\Minilytics\PaymentSync as MinilyticsPayments;
 use PaywallProjectAccess\Integrations\Minilytics\SignupGoal as MinilyticsSignupGoal;
 use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpIntegration;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpQueue;
+use PaywallProjectAccess\Integrations\Mailchimp\MailchimpSync;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterGlueIntegration;
 use PaywallProjectAccess\Integrations\NewsletterGlue\NewsletterPreferences;
@@ -257,6 +263,11 @@ final class Plugin {
 		$c->factory( LeakyPaywallHistory::class, static fn( Container $cc ) => new LeakyPaywallHistory( SourceDb::site(), $cc->get( TransactionRepository::class ), $cc->get( GroupService::class ), LeakyPaywallSource::stored_settings(), LeakyPaywallSource::site_suffix() ) );
 		$c->factory( LeakyPaywallSettings::class, static fn( Container $cc ) => new LeakyPaywallSettings( $cc->get( Settings::class ), LeakyPaywallSource::stored_settings() ) );
 		$c->factory( StripeGateway::class, static fn( Container $cc ) => new StripeGateway( $cc->get( Settings::class ) ) );
+		$c->factory( AuthorizeNetGateway::class, static fn( Container $cc ) => new AuthorizeNetGateway( $cc->get( Settings::class ) ) );
+		$anet_or_null = static fn( Container $cc ): ?AuthorizeNetGateway => GatewayResolver::is_authorizenet_enabled( $cc->get( Settings::class ) )
+			? $cc->get( AuthorizeNetGateway::class )
+			: null;
+		$c->factory( GatewayResolver::class, static fn( Container $cc ) => new GatewayResolver( $cc->get( Settings::class ), $cc->get( StripeGateway::class ), $anet_or_null( $cc ) ) );
 		$c->factory( AuditLog::class, static fn() => new AuditLog() );
 		$c->factory( QuoteStore::class, static fn() => new QuoteStore() );
 		$c->factory(
@@ -265,7 +276,8 @@ final class Plugin {
 				$cc->get( StripeGateway::class ),
 				$cc->get( TransactionRepository::class ),
 				$cc->get( QuoteStore::class ),
-				$cc->get( AuditLog::class )
+				$cc->get( AuditLog::class ),
+				$anet_or_null( $cc )
 			)
 		);
 		$c->factory(
@@ -277,7 +289,8 @@ final class Plugin {
 				$cc->get( CouponRepository::class ),
 				$cc->get( AuditLog::class ),
 				$cc->get( QuoteStore::class ),
-				$cc->get( Settings::class )
+				$cc->get( Settings::class ),
+				$anet_or_null( $cc )
 			)
 		);
 		$c->factory(
@@ -338,7 +351,8 @@ final class Plugin {
 				$cc->get( Settings::class ),
 				$cc->get( ShippingSurchargeService::class ),
 				$cc->get( CheckoutResume::class ),
-				$cc->get( AddOns::class )
+				$cc->get( AddOns::class ),
+				$anet_or_null( $cc )
 			)
 		);
 		$c->factory( AbandonedCheckoutRepository::class, static fn() => new AbandonedCheckoutRepository() );
@@ -400,7 +414,8 @@ final class Plugin {
 				$cc->get( CurrencyFormatter::class ),
 				$cc->get( AnalyticsEvents::class ),
 				$cc->get( Settings::class ),
-				$cc->get( \PaywallProjectAccess\Extras\ExtraService::class )
+				$cc->get( \PaywallProjectAccess\Extras\ExtraService::class ),
+				$anet_or_null( $cc )
 			)
 		);
 		$c->factory( ReadingHistoryRepository::class, static fn() => new ReadingHistoryRepository() );
@@ -436,6 +451,10 @@ final class Plugin {
 			)
 		);
 		$c->factory( NewsletterGlueIntegration::class, static fn( Container $cc ) => new NewsletterGlueIntegration( $cc->get( NewsletterGlueQueue::class ), $cc->get( NewsletterGlueBackfill::class ), $cc->get( NewsletterPreferencesCard::class ), $cc->get( NewsletterPreferences::class ) ) );
+		$c->factory( MailchimpSync::class, static fn( Container $cc ) => new MailchimpSync( $cc->get( Settings::class ), $cc->get( NewsletterGlueFields::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( MailchimpQueue::class, static fn( Container $cc ) => new MailchimpQueue( $cc->get( MailchimpSync::class ), $cc->get( Logger::class ) ) );
+		$c->factory( MailchimpBackfill::class, static fn( Container $cc ) => new MailchimpBackfill( $cc->get( MailchimpSync::class ), $cc->get( MailchimpQueue::class ) ) );
+		$c->factory( MailchimpIntegration::class, static fn( Container $cc ) => new MailchimpIntegration( $cc->get( MailchimpQueue::class ), $cc->get( MailchimpBackfill::class ) ) );
 		$c->factory( MinilyticsTracker::class, static fn( Container $cc ) => new MinilyticsTracker( $cc->get( Settings::class ) ) );
 		$c->factory( MinilyticsPayments::class, static fn( Container $cc ) => new MinilyticsPayments( $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
 		$c->factory( MinilyticsSignupGoal::class, static fn( Container $cc ) => new MinilyticsSignupGoal( $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
@@ -660,6 +679,11 @@ final class Plugin {
 		// contacted, until an administrator switches it on.
 		if ( 1 === (int) $this->container->get( Settings::class )->get( 'newsletter_glue_enabled', 0 ) ) {
 			$this->container->get( NewsletterGlueIntegration::class )->register();
+		}
+		// Off by default. Mailchimp is never contacted until an
+		// administrator switches it on.
+		if ( 1 === (int) $this->container->get( Settings::class )->get( 'mailchimp_enabled', 0 ) ) {
+			$this->container->get( MailchimpIntegration::class )->register();
 		}
 		// Off by default. No script is added and nothing is sent until an
 		// administrator switches it on.

@@ -286,8 +286,23 @@
       couponTimer = window.setTimeout(validateCoupon, delay);
     }
 
+    const isAuthorizeNet = cfg.payment_gateway === 'authorizenet';
+    let anetCard = null;
+
     function initCardElement() {
       if (!paymentTarget) return;
+      if (isAuthorizeNet) {
+        if (!cfg.authorizenet_login_id || !cfg.authorizenet_client_key || !core.authorizeNetCard) {
+          setMessage(root, __('Authorize.net is not configured.', 'paywallproject'), 'error');
+          if (submit) submit.disabled = true;
+          return;
+        }
+        anetCard = core.authorizeNetCard.create(cfg, paymentTarget, errorTarget);
+        anetCard.on('change', (event) => {
+          cardComplete = !!event.complete;
+        });
+        return;
+      }
       if (!cfg.publishable_key || !window.Stripe) {
         setMessage(root, __('Stripe is not configured.', 'paywallproject'), 'error');
         if (submit) submit.disabled = true;
@@ -386,27 +401,38 @@
         setMessage(root, __('Processing payment...', 'paywallproject'), '');
 
         if (amountCents > 0) {
-          if (!stripe || !card) {
-            throw new Error(__('Stripe is not configured.', 'paywallproject'));
+          if (isAuthorizeNet) {
+            if (!anetCard) {
+              throw new Error(__('Authorize.net is not configured.', 'paywallproject'));
+            }
+            const paymentMethod = await anetCard.createPaymentMethod();
+            if (paymentMethod.error || !paymentMethod.paymentMethod) {
+              throw new Error((paymentMethod.error && paymentMethod.error.message) || __('Card was declined.', 'paywallproject'));
+            }
+            data.payment_method = paymentMethod.paymentMethod.id;
+          } else {
+            if (!stripe || !card) {
+              throw new Error(__('Stripe is not configured.', 'paywallproject'));
+            }
+
+            const buyerName = ((data.purchaser_first_name || '') + ' ' + (data.purchaser_last_name || '')).trim();
+            const billingDetails = {
+              email: data.purchaser_email || ''
+            };
+            if (buyerName) billingDetails.name = buyerName;
+
+            const paymentMethod = await stripe.createPaymentMethod({
+              type: 'card',
+              card,
+              billing_details: billingDetails
+            });
+
+            if (paymentMethod.error) {
+              throw new Error(paymentMethod.error.message || __('Card was declined.', 'paywallproject'));
+            }
+
+            data.payment_method = paymentMethod.paymentMethod.id;
           }
-
-          const buyerName = ((data.purchaser_first_name || '') + ' ' + (data.purchaser_last_name || '')).trim();
-          const billingDetails = {
-            email: data.purchaser_email || ''
-          };
-          if (buyerName) billingDetails.name = buyerName;
-
-          const paymentMethod = await stripe.createPaymentMethod({
-            type: 'card',
-            card,
-            billing_details: billingDetails
-          });
-
-          if (paymentMethod.error) {
-            throw new Error(paymentMethod.error.message || __('Card was declined.', 'paywallproject'));
-          }
-
-          data.payment_method = paymentMethod.paymentMethod.id;
         }
 
         // The charge is CAPTCHA-protected; a reader the CAPTCHA turns away is

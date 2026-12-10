@@ -64,6 +64,86 @@ final class Gifts {
 	public function register(): void {
 		add_action( 'ppaccess_cron_heartbeat', array( $this, 'deliver_due' ) );
 		add_action( 'ppaccess_cron_heartbeat', array( $this, 'send_reminders' ) );
+		add_action( 'ppaccess_transaction_refunded', array( $this, 'cancel_refunded' ), 10, 3 );
+	}
+
+	/**
+	 * Cancel the gift a fully refunded transaction paid for, unless it was
+	 * already redeemed. Runs for refunds made here and in the Stripe dashboard,
+	 * since both announce `ppaccess_transaction_refunded`. A redeemed gift is
+	 * left alone: the recipient's access is the publisher's call.
+	 *
+	 * @param int   $transaction_id Transaction ID.
+	 * @param float $total          Total refunded now, in major units.
+	 * @param float $previous       Total refunded before, in major units.
+	 * @return void
+	 */
+	public function cancel_refunded( $transaction_id, $total = 0.0, $previous = 0.0 ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Hook signature.
+		global $wpdb;
+		$transaction_id = (int) $transaction_id;
+		if ( $transaction_id <= 0 ) {
+			return;
+		}
+		$txn = $this->transactions->find( $transaction_id );
+		if ( ! $txn ) {
+			return;
+		}
+		$refunded = (int) round( max( (float) $total, (float) ( $txn['amount_refunded'] ?? 0 ) ) * 100 );
+		$full     = 'refunded' === (string) ( $txn['status'] ?? '' ) || $refunded >= (int) round( (float) ( $txn['amount'] ?? 0 ) * 100 );
+		if ( ! $full ) {
+			return;
+		}
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE transaction_id = %d LIMIT 1', $this->table(), $transaction_id ),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || in_array( (string) $row['status'], array( self::STATUS_REDEEMED, self::STATUS_CANCELED ), true ) ) {
+			return;
+		}
+
+		// Conditional on status, so a redemption that lands first is never undone.
+		$changed = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET status = %s, updated_at = %s WHERE id = %d AND status NOT IN (%s, %s)',
+				$this->table(),
+				self::STATUS_CANCELED,
+				current_time( 'mysql', true ),
+				(int) $row['id'],
+				self::STATUS_REDEEMED,
+				self::STATUS_CANCELED
+			)
+		);
+		if ( $changed ) {
+			do_action( 'ppaccess_gift_canceled', (int) $row['id'], $row, 'refunded' );
+		}
+	}
+
+	/**
+	 * Why a gift cannot be redeemed by the given email address, or '' when it can.
+	 *
+	 * Every redeem path checks this before it writes anything, so a refused
+	 * redemption never touches the reader's account.
+	 *
+	 * @param array<string,mixed> $row   Gift row.
+	 * @param string|null         $email Email of the account redeeming, or null to check the status only.
+	 * @return string Reason shown to the reader, or ''.
+	 */
+	public static function redeem_refusal( array $row, ?string $email ): string {
+		$status = (string) ( $row['status'] ?? '' );
+		if ( self::STATUS_REDEEMED === $status ) {
+			return __( 'This gift has already been redeemed.', 'paywallproject' );
+		}
+		if ( self::STATUS_CANCELED === $status ) {
+			return __( 'This gift subscription has been canceled.', 'paywallproject' );
+		}
+		if ( ! in_array( $status, array( self::STATUS_SCHEDULED, self::STATUS_DELIVERED ), true ) ) {
+			return __( 'This gift is not ready to redeem yet.', 'paywallproject' );
+		}
+		if ( null !== $email && strtolower( trim( $email ) ) !== strtolower( trim( (string) ( $row['recipient_email'] ?? '' ) ) ) ) {
+			return __( 'Please sign in with the recipient email address to redeem this gift.', 'paywallproject' );
+		}
+		return '';
 	}
 
 	/**
@@ -324,8 +404,9 @@ final class Gifts {
 			$metadata['coupon_code'] = (string) $row['coupon_code'];
 		}
 
+		$gateway = (string) ( $payment_intent['gateway'] ?? 'stripe' );
 		if ( $transaction_id <= 0 ) {
-			$existing = '' !== $payment_intent_id ? $this->transactions->find_by_gateway_txn( 'stripe', $payment_intent_id ) : null;
+			$existing = '' !== $payment_intent_id ? $this->transactions->find_by_gateway_txn( $gateway, $payment_intent_id ) : null;
 			if ( $existing ) {
 				$transaction_id = (int) $existing['id'];
 			} else {
@@ -333,7 +414,7 @@ final class Gifts {
 					array(
 						'user_id'        => 0,
 						'level_id'       => (int) $row['level_id'],
-						'gateway'        => 'stripe',
+						'gateway'        => $gateway,
 						'gateway_txn_id' => '' !== $payment_intent_id ? $payment_intent_id : null,
 						'amount'         => $charged,
 						'currency'       => $currency,
@@ -526,19 +607,18 @@ final class Gifts {
 		if ( ! $row ) {
 			throw new RuntimeException( __( 'Gift code not found.', 'paywallproject' ) );
 		}
-		if ( self::STATUS_REDEEMED === (string) $row['status'] ) {
-			throw new RuntimeException( __( 'This gift has already been redeemed.', 'paywallproject' ) );
-		}
-		if ( ! in_array( (string) $row['status'], array( self::STATUS_SCHEDULED, self::STATUS_DELIVERED ), true ) ) {
-			throw new RuntimeException( __( 'This gift is not ready to redeem yet.', 'paywallproject' ) );
+		$refusal = self::redeem_refusal( $row, null );
+		if ( '' !== $refusal ) {
+			throw new RuntimeException( $refusal );
 		}
 
 		$user = get_user_by( 'id', $user_id );
 		if ( ! $user ) {
 			throw new RuntimeException( __( 'User account not found.', 'paywallproject' ) );
 		}
-		if ( strtolower( (string) $user->user_email ) !== strtolower( (string) $row['recipient_email'] ) ) {
-			throw new RuntimeException( __( 'Please sign in with the recipient email address to redeem this gift.', 'paywallproject' ) );
+		$refusal = self::redeem_refusal( $row, (string) $user->user_email );
+		if ( '' !== $refusal ) {
+			throw new RuntimeException( $refusal );
 		}
 
 		$level = $this->levels->find( (int) $row['level_id'] );

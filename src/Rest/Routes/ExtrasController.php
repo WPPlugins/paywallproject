@@ -89,7 +89,9 @@ final class ExtrasController extends RestController {
 	public function purchase( WP_REST_Request $request ) {
 		$user_id = get_current_user_id();
 		$card    = sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) );
-		if ( '' !== $card && 1 !== preg_match( '/^pm_[A-Za-z0-9]+$/', $card ) ) {
+		$is_anet = null !== \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token( $card );
+		$is_pm   = 1 === preg_match( '/^pm_[A-Za-z0-9]+$/', $card );
+		if ( '' !== $card && ! $is_pm && ! $is_anet ) {
 			return new WP_Error( 'ppaccess_card_refused', __( 'That payment method could not be used. Please try another.', 'paywallproject' ), array( 'status' => 400 ) );
 		}
 		try {
@@ -254,7 +256,64 @@ final class ExtrasController extends RestController {
 		if ( '' === $customer_id ) {
 			return new WP_Error( 'ppaccess_no_customer', __( 'We could not find your payment details. Please contact us.', 'paywallproject' ), array( 'status' => 409 ) );
 		}
-		$subs = array_values( array_unique( array_filter( $subs ) ) );
+		$subs          = array_values( array_unique( array_filter( $subs ) ) );
+		$opaque        = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token( $card );
+		$plan_is_anet  = $plan && \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID === $plan->gateway();
+		$is_stripe_cus = str_starts_with( $customer_id, 'cus_' );
+		if ( ! $plan_is_anet && $is_stripe_cus && null !== $opaque ) {
+			return new WP_Error( 'ppaccess_gateway_mismatch', __( 'Your subscription is managed through Stripe. Please reload the page to update your card.', 'paywallproject' ), array( 'status' => 409 ) );
+		}
+		if ( $plan_is_anet ) {
+			if ( null === $opaque ) {
+				return new WP_Error( 'ppaccess_card_missing', __( 'Enter your new card details.', 'paywallproject' ), array( 'status' => 400 ) );
+			}
+			try {
+				/** @var \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway $anet */
+				$anet = $this->container->get( \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::class );
+				$user = get_userdata( $user_id );
+				$mail = $user ? (string) $user->user_email : '';
+				if ( '' !== $customer_id && ctype_digit( $customer_id ) ) {
+					$created = $anet->create_customer_payment_profile( $customer_id, $opaque['data_descriptor'], $opaque['data_value'], array(), true );
+				} else {
+					$created = $anet->create_customer_profile( $mail, 'user_' . $user_id, $opaque['data_descriptor'], $opaque['data_value'] );
+				}
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $created, __( 'That payment method could not be used. Please try another.', 'paywallproject' ), 402 );
+				$customer_id        = (string) ( $created['customer_profile_id'] ?? $customer_id );
+				$payment_profile_id = (string) ( $created['payment_profile_id'] ?? '' );
+				update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $customer_id );
+				update_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, $payment_profile_id );
+				foreach ( $subs as $sub ) {
+					$updated = $anet->update_subscription(
+						(string) $sub,
+						array(
+							'customer_profile_id' => $customer_id,
+							'payment_profile_id'  => $payment_profile_id,
+						)
+					);
+					\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $updated, __( 'Card saved, but could not update your recurring subscription.', 'paywallproject' ), 502 );
+				}
+				$was_past_due = Subscriber::STATUS_PAST_DUE === $plan->status();
+				$label        = $anet->saved_card_label( $customer_id, $payment_profile_id );
+				return new WP_REST_Response(
+					array(
+						'paid'          => ! $was_past_due,
+						'client_secret' => '',
+						'owed'          => 0,
+						'notice'        => array(
+							'title' => __( 'Payment method updated.', 'paywallproject' ),
+							'body'  => '' !== $label
+								/* translators: %s: saved card label such as "Visa •••• 1111". */
+								? sprintf( __( 'Future renewals will be billed to %s.', 'paywallproject' ), $label )
+								: __( 'Future renewals will be billed to your new card.', 'paywallproject' ),
+						),
+					)
+				);
+			} catch ( OperationException $e ) {
+				return $e->to_wp_error();
+			} catch ( Throwable $e ) {
+				return new WP_Error( 'ppaccess_card_failed', __( 'That payment method could not be used. Please try another.', 'paywallproject' ), array( 'status' => 500 ) );
+			}
+		}
 		try {
 			$result = $this->container->get( CardUpdater::class )->replace( $user_id, $customer_id, (string) ( $subs[0] ?? '' ), $card, array_slice( $subs, 1 ) );
 		} catch ( OperationException $e ) {

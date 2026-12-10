@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.8.0
+Stable tag: 4.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,10 +40,17 @@ This plugin connects to the third-party services below. Nothing is sent to a ser
 
 = Stripe =
 
-Stripe processes all payments. The plugin calls the Stripe API (api.stripe.com) when a reader checks out, buys a gift, changes or cancels a subscription, when tax is calculated at checkout, and when an administrator manages subscribers or coupons. It sends the reader's email address, name, billing and shipping address, the plan and price, and for tax estimates without an address, the reader's IP address. Checkout pages load Stripe.js from js.stripe.com, which collects card details directly; card numbers never reach your site.
+Stripe processes payments unless you switch to Authorize.net. The plugin calls the Stripe API (api.stripe.com) when a reader checks out, buys a gift, changes or cancels a subscription, when tax is calculated at checkout, and when an administrator manages subscribers or coupons. It sends the reader's email address, name, billing and shipping address, the plan and price, and for tax estimates without an address, the reader's IP address. Checkout pages load Stripe.js from js.stripe.com, which collects card details directly; card numbers never reach your site.
 
 * Terms: https://stripe.com/legal/ssa
 * Privacy: https://stripe.com/privacy
+
+= Authorize.net =
+
+Used only when you switch on Authorize.net (Settings → Advanced) and choose it as the active payment gateway. Checkout, gift and card-update forms then load Accept.js from js.authorize.net (jstest.authorize.net in Sandbox mode), which collects card details directly; card numbers never reach your site. The plugin calls the Authorize.net API (api.authorize.net, or apitest.authorize.net in Sandbox mode) to create customer and payment profiles, charge payments, set up and manage recurring subscriptions, refund payments and register a webhook. It sends the reader's email address, name, billing and shipping address, and the plan and amount.
+
+* Terms: https://www.authorize.net/about-us/terms.html
+* Privacy: https://usa.visa.com/legal/privacy-policy.html
 
 = PaywallProject Connect hub (paywallproject.com) =
 
@@ -73,6 +80,13 @@ Used only when you enter a Slack webhook URL. When a subscriber signs up, renews
 * Terms: https://slack.com/terms-of-service
 * Privacy: https://slack.com/trust/privacy/privacy-policy
 
+= Mailchimp =
+
+Used only when you switch on the Mailchimp integration and enter an API key. The plugin calls the Mailchimp API (<data-center>.api.mailchimp.com) to list your audiences and, when a reader becomes a subscriber or their subscription changes, to add or update them in the audience you chose. It sends the reader's email address, first and last name, and tags for their level and subscription status. It never unsubscribes anyone.
+
+* Terms: https://www.intuit.com/legal/terms/en-us/mailchimp/
+* Privacy: https://www.intuit.com/privacy/statement/
+
 = Minilytics =
 
 Used only when you switch on the Minilytics integration and enter the address of your own Minilytics installation. Every page then loads the Minilytics tracking script from that address, which records the visit and keeps a visitor ID in a first-party cookie. For logged-in readers it also sends their email address and name. When a reader pays, or a payment is refunded, the plugin sends the amount, currency, the reader's visitor ID, account ID, email address and name to your Minilytics installation. Minilytics is self-hosted, so this data goes to a server you run.
@@ -93,7 +107,7 @@ Used only when you add a webhook URL. On the subscriber events you select, the p
 
 = Does this require Stripe? =
 
-Yes. Stripe is the supported payment gateway for this version.
+Stripe is the default payment gateway. You can use Authorize.net instead: switch it on under Settings → Advanced, then choose it on the Authorize.net tab.
 
 = Is there a fee? =
 
@@ -118,6 +132,17 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.9.0 =
+* Feature: Authorize.net payment gateway — take plans, gifts, add-ons and products through Authorize.net instead of Stripe. Off by default: switch it on under Settings → Advanced. Readers who signed up through Stripe stay on Stripe.
+* Feature: Mailchimp sync — add subscribers to a Mailchimp audience with tags for their level and status. Off by default, under Settings → Mailchimp. Tools → Sync to Mailchimp adds the subscribers you already have.
+* Feature: A level that asks for both a billing and a shipping address can ask for one and offer a “… is the same as my …” box, shipping first or billing first. Off by default, so existing checkouts don’t change.
+* Improvement: The admin “Payment received” email says whether a payment is a new subscription, a renewal, a plan change or an add-on (new `{payment_type}` tag), and names the reader’s level on renewals. If you edited this template, add the tag yourself.
+* Improvement: Tested with WordPress 7.2.
+* Fix: The Payment failed email now fills in `{update_card_url}`, `{amount}`, `{item_name}` and `{retry_date}`.
+* Fix: A free level claimed from its sign-up link now sends the `subscriber.created` webhook.
+* Fix: A gift code meant for someone else, or already used, no longer cancels the signed-in member’s plan or changes their address. A gift refunded in full before it’s redeemed is canceled.
+* Fix: The admin “Payment received” email for a gift purchase shows the buyer’s email instead of `{user_email}`.
+
 = 4.8.0 =
 * Feature: Newsletter Glue ESP (Beta): on sites that send with Newsletter Glue’s new ESP, each reader’s status (free, active, payment failed, expired or canceled), plan and expiry date are kept on their Newsletter Glue profile, so paying members join “Paying members only” newsletters and leave them when they stop paying. No list or segments to set up. Sites without it work as before.
 * Fix: Group invite links now sign the new member in and open My Account, and the welcome email links to the Account page set under Settings → Pages.
@@ -125,28 +150,3 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 * Fix: Only the group owner can resend an invite, and only to someone still invited to that group. In wp-admin, an invite that couldn’t be sent now shows an error.
 * Fix: The promo bar settings show on the Products page before you add your first product.
 * Fix: The Renewal reminder email no longer lists the unused `{renewal_amount}` merge tag, and settings text fields no longer overflow on narrow screens.
-
-= 4.7.0 =
-* Feature: Upcoming renewal notice: an optional email before Stripe charges a renewal, with the date and the amount Stripe will charge (coupons, add-ons and tax included). Pick the levels and the days before renewal under Emails → Upcoming renewal notice. No level gets it until you tick it, so leave a level unticked if Stripe already sends its own renewal emails.
-* Feature: Sale prices for one-time products and for levels sold as add-ons, with optional start and end times. Readers see the regular price crossed out at checkout, in My Account and on gifts. A one-time product charges the sale price; an add-on level charges it for the first payment, then renews at the regular price.
-* Feature: Promo bar: an optional bar at the top of every page with a message, button, dates and featured items, set under Products. For subscribers the button opens My Account’s add box. Signed-out visitors can get their own message, with a link to sign in.
-* Feature: The “Cancellation confirmation” email now sends when a reader’s plan is set to end, with the date their access ends. It’s off until you turn it on.
-* Feature: The subscriber RSS feed includes each post’s featured image.
-* Improvement: My Account’s Group account tab has the new design: a seat meter, a row per member with Resend invite and Remove, and Add a member in a dialog. Group members and owners without a plan of their own get the tabbed page too.
-* Improvement: Readers with a plan but no card on file can buy add-ons in My Account. The add box asks for a card and keeps it for next time.
-* Improvement: A subscriber who opens checkout for the plan they already have goes to My Account’s “Add to your subscription” instead of an error when they pay.
-* Improvement: Monthly and yearly products renew on the day they were bought, and the first charge is the full price the add box shows.
-* Improvement: The plans grid shows “From $min” or “Pay what you want” for pay-what-you-want levels, and “Free” with a “Sign up” button for free levels.
-* Improvement: Subscriber history shows readable labels, and the Products list says “Active” instead of “On sale”.
-* Improvement: Tested up to WordPress 7.2.
-* Fix: My Account: a shipping note that uses {email} with no email set says “contact us”, hidden controls such as the photo Remove button stay hidden under themes, and tabs keep their colours under theme link styles.
-* Fix: The Shipping screen shows “Email the gift buyer” only for unclaimed gifts and hides Mark shipped once it’s used.
-
-= 4.6.1 =
-* Improvement: Stripe Tax now covers products, one-time and recurring, and gifts. Products have their own tax codes under Settings → Stripe: “Tax code for products you mail” and “Tax code for contributions”. Every one-off payment is recorded in Stripe Tax, the checkout estimate includes ticked add-ons and products, and My Account and the gift form say “Plus sales tax, worked out when you pay.”
-* Improvement: The unused Customer Portal setting is gone from Settings → Stripe. Billing history is its own tab in My Account.
-* Fix: With Stripe Tax on, one-time plans and one-time add-ons bought on the page couldn’t be paid. They’re now taxed and charged.
-* Fix: Switching plans through checkout ends an add-on the new plan includes right away, with credit for the unused time, as checkout says.
-* Fix: My Account no longer leaves empty space under a short tab, such as Billing history.
-
-Older releases are listed in changelog.txt.

@@ -2,6 +2,30 @@
 
 Releases older than the ones listed in readme.txt.
 
+= 4.7.0 =
+* Feature: Upcoming renewal notice: an optional email before Stripe charges a renewal, with the date and the amount Stripe will charge (coupons, add-ons and tax included). Pick the levels and the days before renewal under Emails → Upcoming renewal notice. No level gets it until you tick it, so leave a level unticked if Stripe already sends its own renewal emails.
+* Feature: Sale prices for one-time products and for levels sold as add-ons, with optional start and end times. Readers see the regular price crossed out at checkout, in My Account and on gifts. A one-time product charges the sale price; an add-on level charges it for the first payment, then renews at the regular price.
+* Feature: Promo bar: an optional bar at the top of every page with a message, button, dates and featured items, set under Products. For subscribers the button opens My Account’s add box. Signed-out visitors can get their own message, with a link to sign in.
+* Feature: The “Cancellation confirmation” email now sends when a reader’s plan is set to end, with the date their access ends. It’s off until you turn it on.
+* Feature: The subscriber RSS feed includes each post’s featured image.
+* Improvement: My Account’s Group account tab has the new design: a seat meter, a row per member with Resend invite and Remove, and Add a member in a dialog. Group members and owners without a plan of their own get the tabbed page too.
+* Improvement: Readers with a plan but no card on file can buy add-ons in My Account. The add box asks for a card and keeps it for next time.
+* Improvement: A subscriber who opens checkout for the plan they already have goes to My Account’s “Add to your subscription” instead of an error when they pay.
+* Improvement: Monthly and yearly products renew on the day they were bought, and the first charge is the full price the add box shows.
+* Improvement: The plans grid shows “From $min” or “Pay what you want” for pay-what-you-want levels, and “Free” with a “Sign up” button for free levels.
+* Improvement: Subscriber history shows readable labels, and the Products list says “Active” instead of “On sale”.
+* Improvement: Tested up to WordPress 7.2.
+* Fix: My Account: a shipping note that uses {email} with no email set says “contact us”, hidden controls such as the photo Remove button stay hidden under themes, and tabs keep their colours under theme link styles.
+* Fix: The Shipping screen shows “Email the gift buyer” only for unclaimed gifts and hides Mark shipped once it’s used.
+= 4.6.1 =
+* Improvement: Stripe Tax now covers products, one-time and recurring, and gifts. Products have their own tax codes under Settings → Stripe: “Tax code for products you mail” and “Tax code for contributions”. Every one-off payment is recorded in Stripe Tax, the checkout estimate includes ticked add-ons and products, and My Account and the gift form say “Plus sales tax, worked out when you pay.”
+* Improvement: The unused Customer Portal setting is gone from Settings → Stripe. Billing history is its own tab in My Account.
+* Fix: With Stripe Tax on, one-time plans and one-time add-ons bought on the page couldn’t be paid. They’re now taxed and charged.
+* Fix: Switching plans through checkout ends an add-on the new plan includes right away, with credit for the unused time, as checkout says.
+* Fix: My Account no longer leaves empty space under a short tab, such as Billing history.
+
+Older releases are listed in changelog.txt.
+
 = 4.6.0 =
 * Feature: Add-ons: sell your other levels on top of a plan. On each level, “Add-ons at checkout” sets every other level to Not offered, Sell as add-on or Include free. Readers add them at checkout, from My Account (“Add a subscription”) or from the paywall’s “Add …” button, each as its own subscription, and a plan that includes one ends it with credit for the unused time.
 * Feature: Products: sell physical items, contributions and digital extras alongside a plan or a gift — one-time, monthly or yearly, with photos, options and stock. The new Shipping screen lists orders to ship, marks them shipped with an optional tracking number that emails the reader, and exports a mailing list.

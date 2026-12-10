@@ -97,6 +97,7 @@ final class LevelsPage extends BasePage {
 				<?php esc_html_e( 'Add level', 'paywallproject' ); ?>
 			</a>
 		</div>
+		<?php \PaywallProjectAccess\Gateways\AuthorizeNet\UnsupportedLevels::render_notice( $repo->all(), $settings ); ?>
 		<?php if ( '' === $base_url && ! empty( $levels ) ) : ?>
 			<div class="notice notice-warning inline" style="margin-bottom:12px">
 				<p>
@@ -418,6 +419,9 @@ final class LevelsPage extends BasePage {
 						<?php endforeach; ?>
 					</select>
 					<p class="description"><?php esc_html_e( 'How often the buyer is charged.', 'paywallproject' ); ?></p>
+					<?php if ( \PaywallProjectAccess\Gateways\GatewayResolver::is_authorizenet_enabled( $settings ) ) : ?>
+						<p class="description"><?php esc_html_e( 'Authorize.net can bill recurring levels every 7 to 365 days or every 1 to 12 months.', 'paywallproject' ); ?></p>
+					<?php endif; ?>
 				</div>
 			</div>
 			<div class="ppaccess-form-row" data-ppaccess-recurring-only>
@@ -582,6 +586,7 @@ final class LevelsPage extends BasePage {
 					<?php $this->render_form_fields_matrix( $is_edit ? (array) $level->form_fields : FormFields::defaults() ); ?>
 					<p class="description"><?php esc_html_e( 'Choose which fields show up on the subscribe form for this level. Email is always required and not listed here.', 'paywallproject' ); ?></p>
 					<?php $this->render_shipping_presets( $is_edit ? (array) $level->form_fields : array() ); ?>
+					<?php $this->render_address_order( $is_edit ? (array) $level->form_fields : array() ); ?>
 				</div>
 			</div>
 			<div data-ppaccess-surcharge-section style="display:none">
@@ -1167,6 +1172,51 @@ final class LevelsPage extends BasePage {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Renders the choice of how a level that asks for both a billing and a
+	 * shipping address lays them out. Shown only while both are asked for.
+	 *
+	 * @param array<string,mixed> $current Current form fields.
+	 * @return void
+	 */
+	private function render_address_order( array $current ): void {
+		$order   = FormFields::address_order( $current );
+		$choices = array(
+			FormFields::ADDRESSES_SEPARATE       => __( 'Ask for each address separately', 'paywallproject' ),
+			FormFields::ADDRESSES_SHIPPING_FIRST => __( 'Shipping address first, with a "Billing address is the same" box', 'paywallproject' ),
+			FormFields::ADDRESSES_BILLING_FIRST  => __( 'Billing address first, with a "Shipping address is the same" box', 'paywallproject' ),
+		);
+		?>
+		<div id="ppaccess-address-order" style="margin-top:14px;padding:12px 14px;background:#f9f9f9;border:1px solid #e0e0e0;border-radius:4px;max-width:560px">
+			<p style="margin:0 0 10px;font-weight:600"><?php esc_html_e( 'Billing and shipping addresses', 'paywallproject' ); ?></p>
+			<?php foreach ( $choices as $value => $label ) : ?>
+				<label style="display:block;margin-bottom:6px">
+					<input type="radio" name="form_fields[<?php echo esc_attr( FormFields::ADDRESS_ORDER ); ?>]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $order, $value ); ?>>
+					<?php echo esc_html( $label ); ?>
+				</label>
+			<?php endforeach; ?>
+			<p style="margin:4px 0 0;color:#6b7280;font-size:13px"><?php esc_html_e( 'With a box, the second address stays hidden and is filled in from the first while the box is ticked. Readers can untick it to enter a different one.', 'paywallproject' ); ?></p>
+		</div>
+		<?php
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		(function () {
+			var box = document.getElementById('ppaccess-address-order');
+			if (!box) { return; }
+			function shown(name) {
+				var checked = document.querySelector('input[name="form_fields[' + name + ']"]:checked');
+				return checked && checked.value !== 'hidden';
+			}
+			function update() { box.style.display = (shown('address') && shown('shipping')) ? '' : 'none'; }
+			document.querySelectorAll('input[name="form_fields[address]"], input[name="form_fields[shipping]"]').forEach(function (r) {
+				r.addEventListener('change', update);
+			});
+			update();
+		}());
+		PPACCESS_JS
+		);
 	}
 
 	/**

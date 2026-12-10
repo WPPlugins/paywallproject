@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Rest\Routes;
 
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetWebhookHandler;
 use PaywallProjectAccess\Gateways\Stripe\PlatformConnection;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Gateways\Stripe\WebhookHandler;
@@ -46,6 +47,21 @@ final class WebhooksController extends RestController {
 			)
 		);
 
+		if ( \PaywallProjectAccess\Gateways\GatewayResolver::is_authorizenet_enabled( $this->container->get( Settings::class ) ) ) {
+			register_rest_route(
+				$this->namespace,
+				'/webhooks/authorizenet',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'authorizenet' ),
+					// Public by necessity: Authorize.net calls it with no WordPress session.
+					// Authenticated via X-ANET-Signature (HMAC-SHA512 with the Signature Key);
+					// AuthorizeNetWebhookHandler fails closed when unconfigured or invalid.
+					'permission_callback' => '__return_true',
+				)
+			);
+		}
+
 		// Events for a connected site arrive from the PaywallProject hub rather
 		// than from Stripe. Direct charges are scoped to the platform's Connect
 		// endpoint, so Stripe delivers them there, and the hub forwards each one
@@ -76,6 +92,22 @@ final class WebhooksController extends RestController {
 		$signature = (string) $request->get_header( 'stripe_signature' );
 
 		$handler = new WebhookHandler( $this->container );
+		$result  = $handler->handle( $payload, $signature );
+
+		return new WP_REST_Response( $result, $result['status'] ?? 200 );
+	}
+
+	/**
+	 * Handle Authorize.net webhook.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response Response.
+	 */
+	public function authorizenet( WP_REST_Request $request ): WP_REST_Response {
+		$payload   = $request->get_body();
+		$signature = (string) $request->get_header( 'x_anet_signature' );
+
+		$handler = new AuthorizeNetWebhookHandler( $this->container );
 		$result  = $handler->handle( $payload, $signature );
 
 		return new WP_REST_Response( $result, $result['status'] ?? 200 );

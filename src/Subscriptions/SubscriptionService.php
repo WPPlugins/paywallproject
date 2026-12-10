@@ -13,6 +13,8 @@ namespace PaywallProjectAccess\Subscriptions;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\AuthorizeNet\ArbSchedule;
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Support\ActorContext;
 use PaywallProjectAccess\Support\AuditLog;
@@ -52,13 +54,14 @@ final class SubscriptionService {
 	/**
 	 * Constructor.
 	 *
-	 * @param LevelRepository       $levels       Level repository.
-	 * @param StripeGateway         $stripe       Stripe gateway.
-	 * @param TransactionRepository $transactions Transaction repository.
-	 * @param CouponRepository      $coupons      Coupon repository.
-	 * @param AuditLog              $audit        Audit log.
-	 * @param QuoteStore|null       $quotes       Plan-change quotes.
-	 * @param Settings              $settings     Site settings.
+	 * @param LevelRepository          $levels       Level repository.
+	 * @param StripeGateway            $stripe       Stripe gateway.
+	 * @param TransactionRepository    $transactions Transaction repository.
+	 * @param CouponRepository         $coupons      Coupon repository.
+	 * @param AuditLog                 $audit        Audit log.
+	 * @param QuoteStore|null          $quotes       Plan-change quotes.
+	 * @param Settings                 $settings     Site settings.
+	 * @param AuthorizeNetGateway|null $authorizenet Authorize.net gateway (optional).
 	 */
 	public function __construct(
 		private readonly LevelRepository $levels,
@@ -67,9 +70,19 @@ final class SubscriptionService {
 		private readonly CouponRepository $coupons,
 		private readonly AuditLog $audit,
 		?QuoteStore $quotes = null,
-		private readonly Settings $settings = new Settings()
+		private readonly Settings $settings = new Settings(),
+		private readonly ?AuthorizeNetGateway $authorizenet = null
 	) {
 		$this->quotes = $quotes ?? new QuoteStore();
+	}
+
+	/**
+	 * Resolve Authorize.net gateway lazily.
+	 *
+	 * @return AuthorizeNetGateway
+	 */
+	private function authorizenet(): AuthorizeNetGateway {
+		return $this->authorizenet ?? new AuthorizeNetGateway( $this->settings );
 	}
 
 	/**
@@ -351,7 +364,10 @@ final class SubscriptionService {
 	 * @throws RuntimeException If subscription not found or Stripe refuses.
 	 */
 	private function cancel_and_record( int $user_id, bool $at_period_end, ActorContext $actor, bool $allow_local_only ): ?string {
-		$subscriber      = $this->managed_subscriber( $user_id );
+		$subscriber = $this->managed_subscriber( $user_id );
+		if ( AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			return $this->cancel_authorizenet( $subscriber, $user_id, $at_period_end, $actor, $allow_local_only );
+		}
 		$key             = $this->audit->begin( $actor, 'subscriber', (string) $user_id, array( 'at_period_end' => $at_period_end ), $this->stripe->mode() );
 		$subscription_id = $subscriber->subscription_id();
 		$local_only      = null;
@@ -406,7 +422,10 @@ final class SubscriptionService {
 	 * @throws RuntimeException If subscription not found or Stripe refuses.
 	 */
 	public function resume( int $user_id, ActorContext $actor ): string {
-		$subscriber      = $this->managed_subscriber( $user_id );
+		$subscriber = $this->managed_subscriber( $user_id );
+		if ( AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			return $this->resume_authorizenet( $subscriber, $user_id, $actor );
+		}
 		$key             = $this->audit->begin( $actor, 'subscriber', (string) $user_id, array(), $this->stripe->mode() );
 		$subscription_id = $subscriber->subscription_id();
 
@@ -445,6 +464,145 @@ final class SubscriptionService {
 			$key,
 			static fn() => $subscriber->set_status( Subscriber::STATUS_ACTIVE, $actor->channel ),
 			array( $subscription_id )
+		);
+
+		return Subscriber::STATUS_ACTIVE;
+	}
+
+	/**
+	 * Cancel an Authorize.net ARB subscription and update local subscriber state.
+	 *
+	 * @param Subscriber   $subscriber       Subscriber.
+	 * @param int          $user_id          User ID.
+	 * @param bool         $at_period_end    Keep access until current period end.
+	 * @param ActorContext $actor            Actor.
+	 * @param bool         $allow_local_only Allow local cancel if unconfigured or missing remotely.
+	 * @return string|null
+	 * @throws RuntimeException When Authorize.net refuses cancellation.
+	 */
+	private function cancel_authorizenet( Subscriber $subscriber, int $user_id, bool $at_period_end, ActorContext $actor, bool $allow_local_only ): ?string {
+		$gateway         = $this->authorizenet();
+		$key             = $this->audit->begin(
+			$actor,
+			'subscriber',
+			(string) $user_id,
+			array(
+				'at_period_end' => $at_period_end,
+				'gateway'       => AuthorizeNetGateway::ID,
+			),
+			$gateway->mode()
+		);
+		$subscription_id = $subscriber->subscription_id();
+		$local_only      = null;
+
+		if ( '' === $subscription_id ) {
+			$local_only = self::LOCAL_ONLY_NO_SUBSCRIPTION_ID;
+		} elseif ( $allow_local_only && ! $gateway->is_configured() ) {
+			$local_only = self::LOCAL_ONLY_STRIPE_NOT_CONFIGURED;
+		} else {
+			$response = $gateway->cancel_subscription( $subscription_id, $at_period_end );
+			if ( ! empty( $response['error'] ) ) {
+				$code = (string) ( $response['error']['code'] ?? '' );
+				// E00035 = subscription not found; E00037 = already canceled/terminated.
+				if ( $allow_local_only && in_array( $code, array( 'E00035', 'E00037' ), true ) ) {
+					$local_only = self::LOCAL_ONLY_NOT_IN_STRIPE;
+				} else {
+					$msg = (string) ( $response['error']['message'] ?? __( 'Could not cancel Authorize.net subscription.', 'paywallproject' ) );
+					$this->audit->fail( $key, $msg );
+					throw new RuntimeException( $msg );
+				}
+			}
+		}
+
+		$status = $at_period_end ? Subscriber::STATUS_PENDING_CANCEL : Subscriber::STATUS_CANCELED;
+		$this->record_local(
+			$key,
+			function () use ( $subscriber, $status, $actor, $at_period_end, $user_id ): void {
+				$subscriber->set_status( $status, $actor->channel );
+				if ( ! $at_period_end ) {
+					delete_user_meta( $user_id, Subscriber::META_SUBSCRIPTION );
+					delete_user_meta( $user_id, Subscriber::META_EXPIRES );
+				}
+			},
+			null === $local_only && '' !== $subscription_id ? array( $subscription_id ) : array(),
+			null === $local_only ? '' : 'Canceled locally for Authorize.net.'
+		);
+
+		return $local_only;
+	}
+
+	/**
+	 * Resume a pending-cancel Authorize.net subscription by scheduling a new ARB subscription
+	 * on the reader's saved CIM payment profile starting at their current expiry date.
+	 *
+	 * @param Subscriber   $subscriber Subscriber.
+	 * @param int          $user_id    User ID.
+	 * @param ActorContext $actor      Actor.
+	 * @return string New status.
+	 * @throws RuntimeException When no payment profile exists or Authorize.net refuses.
+	 * @throws OperationException When Authorize.net cannot bill the level's interval.
+	 */
+	private function resume_authorizenet( Subscriber $subscriber, int $user_id, ActorContext $actor ): string {
+		$gateway = $this->authorizenet();
+		$key     = $this->audit->begin( $actor, 'subscriber', (string) $user_id, array( 'gateway' => AuthorizeNetGateway::ID ), $gateway->mode() );
+
+		$level = $this->levels->find( $subscriber->level_id() );
+		if ( ! $level || ! $level->recurring ) {
+			$this->record_local(
+				$key,
+				static fn() => $subscriber->set_status( Subscriber::STATUS_ACTIVE, $actor->channel )
+			);
+			return Subscriber::STATUS_ACTIVE;
+		}
+
+		$customer_profile_id = $subscriber->customer_id();
+		$payment_profile_id  = (string) get_user_meta( $user_id, AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
+		if ( '' === $customer_profile_id || '' === $payment_profile_id ) {
+			$msg = __( 'No saved Authorize.net payment profile found. Please update your payment method first.', 'paywallproject' );
+			$this->audit->fail( $key, $msg );
+			throw new RuntimeException( $msg );
+		}
+
+		try {
+			$interval = AuthorizeNetGateway::arb_interval_for_level( $level );
+		} catch ( OperationException $e ) {
+			$this->audit->fail( $key, $e->getMessage() );
+			throw $e;
+		}
+		$start_ts = max( time() + DAY_IN_SECONDS, $subscriber->expires_at() );
+		// Bill what the canceled subscription billed (coupon, surcharge) and keep
+		// whatever part of a coupon window is left, not the level's list price.
+		$terms    = ArbSchedule::for_resume( ArbSchedule::stored( $user_id ), (int) round( (float) $level->price * 100 ), $start_ts, $interval );
+		$response = $gateway->create_subscription(
+			$customer_profile_id,
+			$payment_profile_id,
+			ArbSchedule::apply(
+				array(
+					'name'            => $level->name,
+					'interval_length' => $interval['length'],
+					'interval_unit'   => $interval['unit'],
+					'start_date'      => gmdate( 'Y-m-d', $start_ts ),
+					'invoice_number'  => 'PP-' . $user_id . '-' . $level->id,
+					'description'     => sprintf( '%s - %s', get_bloginfo( 'name' ), $level->name ),
+				),
+				$terms
+			)
+		);
+		if ( ! empty( $response['error'] ) || empty( $response['id'] ) ) {
+			$msg = (string) ( $response['error']['message'] ?? __( 'Could not resume Authorize.net subscription.', 'paywallproject' ) );
+			$this->audit->fail( $key, $msg );
+			throw new RuntimeException( $msg );
+		}
+
+		$new_sub_id = (string) $response['id'];
+		$this->record_local(
+			$key,
+			static function () use ( $subscriber, $user_id, $new_sub_id, $actor, $terms ): void {
+				update_user_meta( $user_id, Subscriber::META_SUBSCRIPTION, $new_sub_id );
+				ArbSchedule::save( $user_id, $terms );
+				$subscriber->set_status( Subscriber::STATUS_ACTIVE, $actor->channel );
+			},
+			array( $new_sub_id )
 		);
 
 		return Subscriber::STATUS_ACTIVE;
@@ -562,10 +720,11 @@ final class SubscriptionService {
 	public function preview_plan_change( int $user_id, Level $level, string $coupon, ActorContext $actor, array $current_subscription = array(), ?string $shipping_postal_code = null ): array {
 		AddOns::refuse_as_plan( $level );
 		$subscriber = $this->managed_subscriber( $user_id );
-		$sub_id     = $subscriber->subscription_id();
-		$mode       = $this->stripe->mode();
-		$now        = time();
-		$inputs     = array(
+		self::refuse_authorizenet_plan_change( $subscriber );
+		$sub_id  = $subscriber->subscription_id();
+		$mode    = $this->stripe->mode();
+		$now     = time();
+		$inputs  = array(
 			'level_id'             => $level->id,
 			'price_cents'          => (int) round( $level->price * 100 ),
 			'currency'             => strtoupper( $level->currency ),
@@ -584,7 +743,7 @@ final class SubscriptionService {
 			'shipping_postal_code' => '',
 			'surcharge_price_id'   => '',
 		);
-		$amounts    = array(
+		$amounts = array(
 			'amount_due'       => 0,
 			'proration_total'  => 0,
 			'starting_balance' => 0,
@@ -710,9 +869,10 @@ final class SubscriptionService {
 	 */
 	public function change_plan( int $user_id, string $quote_id, ActorContext $actor, ?string $shipping_postal_code = null ): array {
 		$subscriber = $this->managed_subscriber( $user_id );
-		$sub_id     = $subscriber->subscription_id();
-		$mode       = $this->stripe->mode();
-		$quote      = $this->quotes->take( $quote_id );
+		self::refuse_authorizenet_plan_change( $subscriber );
+		$sub_id = $subscriber->subscription_id();
+		$mode   = $this->stripe->mode();
+		$quote  = $this->quotes->take( $quote_id );
 		if ( null === $quote ) {
 			throw new OperationException( 'ppaccess_quote_expired', __( 'This quote has expired or was already used. Preview the plan change again.', 'paywallproject' ), 409 );
 		}
@@ -917,19 +1077,28 @@ final class SubscriptionService {
 	}
 
 	/**
-	 * Cancel the Stripe subscription when the target is one-time, then move
-	 * the level locally. Nothing local changes when the cancel fails.
+	 * Cancel the recurring subscription (Stripe or Authorize.net) when the target
+	 * is one-time, then move the level locally. Nothing local changes when the
+	 * cancel fails.
 	 *
 	 * @param string          $key          Audit key.
 	 * @param int             $user_id      User ID.
 	 * @param Subscriber|null $subscriber   The subscriber, when one exists.
 	 * @param int             $new_level_id New level ID.
-	 * @param string          $old_sub_id   Stripe subscription to cancel first, or empty.
+	 * @param string          $old_sub_id   Subscription to cancel first, or empty.
 	 * @param string          $channel      Status-history source.
 	 * @return void
+	 * @throws RuntimeException When the gateway refuses the cancel.
 	 */
 	private function switch_level( string $key, int $user_id, ?Subscriber $subscriber, int $new_level_id, string $old_sub_id, string $channel ): void {
-		if ( '' !== $old_sub_id ) {
+		if ( '' !== $old_sub_id && $subscriber && AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			$response = $this->authorizenet()->cancel_subscription( $old_sub_id, false );
+			if ( ! empty( $response['error'] ) ) {
+				$message = (string) ( $response['error']['message'] ?? __( 'Could not cancel subscription.', 'paywallproject' ) );
+				$this->audit->fail( $key, $message );
+				throw new RuntimeException( $message );
+			}
+		} elseif ( '' !== $old_sub_id ) {
 			$response = $this->stripe->cancel_subscription( $old_sub_id, false, $key );
 			$this->assert_stripe_success_or_fail( $key, $response, 'Could not cancel subscription.' );
 		}
@@ -1158,6 +1327,22 @@ final class SubscriptionService {
 			return false;
 		}
 		return ( is_array( $response['error'] ) && 'resource_missing' === ( $response['error']['code'] ?? '' ) ) || false !== stripos( $this->stripe_error_message( $response, '' ), 'No such subscription' );
+	}
+
+	/**
+	 * Refuse a Stripe plan-change quote or commit for an Authorize.net subscriber.
+	 *
+	 * Authorize.net has no proration, so those readers change plan through a new
+	 * checkout, which credits the unused time and cancels the old subscription.
+	 *
+	 * @param Subscriber $subscriber Subscriber.
+	 * @return void
+	 * @throws OperationException Always, for an Authorize.net subscriber.
+	 */
+	private static function refuse_authorizenet_plan_change( Subscriber $subscriber ): void {
+		if ( AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			throw new OperationException( 'ppaccess_authorizenet_plan_change', __( 'This subscription is billed through Authorize.net. Change plans with a new checkout on the subscribe page.', 'paywallproject' ), 409 );
+		}
 	}
 
 	/**

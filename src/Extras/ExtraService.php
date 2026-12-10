@@ -373,7 +373,10 @@ class ExtraService {
 			throw new OperationException( 'ppaccess_extra_needs_plan', __( 'Add-ons are added to a subscription. Subscribe to a plan first.', 'paywallproject' ), 409 );
 		}
 		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
-		if ( '' === $customer_id ) {
+		$is_anet_req = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID === $subscriber->gateway()
+			|| ( '' !== $customer_id && ctype_digit( $customer_id ) && '' !== (string) get_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true ) )
+			|| ( '' === $customer_id && null !== \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token( $payment_method ) );
+		if ( '' === $customer_id && ! $is_anet_req ) {
 			throw new OperationException( 'ppaccess_extra_no_customer', __( 'We could not find your payment details. Please contact us.', 'paywallproject' ), 409 );
 		}
 
@@ -420,6 +423,9 @@ class ExtraService {
 		// The address goes on the orders only. The reader's saved shipping
 		// address belongs to their plan (print delivery, postal-code pricing)
 		// and is not changed by where a mug is sent.
+		if ( $is_anet_req ) {
+			return $this->purchase_authorizenet( $user_id, $customer_id, $one_time, $recurring, $levels, $ship_to, $payment_method );
+		}
 
 		if ( $new_card && '' !== $payment_method ) {
 			// A card the reader entered in My Account: it pays for what is
@@ -685,6 +691,273 @@ class ExtraService {
 	}
 
 	/**
+	 * Purchase extras (and/or add-on levels) through Authorize.net CIM/ARB.
+	 *
+	 * @param int                                           $user_id        Buyer ID.
+	 * @param string                                        $customer_id    Authorize.net CIM customer profile ID.
+	 * @param array<int,array{0:Extra,1:string}>            $one_time       One-time extras.
+	 * @param array<int,array{0:Extra,1:string}>            $recurring      Recurring extras.
+	 * @param array<int,\PaywallProjectAccess\Domain\Level> $levels         Add-on levels.
+	 * @param array<string,string>                          $ship_to        Shipping address.
+	 * @param string                                        $payment_method Optional Accept.js token or saved payment profile ID.
+	 * @return array<string,mixed>
+	 * @throws OperationException When no card is on file or Authorize.net declines.
+	 */
+	private function purchase_authorizenet( int $user_id, string $customer_id, array $one_time, array $recurring, array $levels, array $ship_to, string $payment_method ): array {
+		$anet               = new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( $this->settings );
+		$payment_profile_id = (string) get_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
+
+		$opaque = \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::parse_opaque_token( $payment_method );
+		if ( null !== $opaque ) {
+			$user  = get_userdata( $user_id );
+			$email = $user ? (string) $user->user_email : '';
+			if ( '' !== $customer_id && ctype_digit( $customer_id ) ) {
+				$added = $anet->create_customer_payment_profile( $customer_id, $opaque['data_descriptor'], $opaque['data_value'], array(), '' === $payment_profile_id );
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $added, __( 'Could not save your card.', 'paywallproject' ), 402 );
+				$payment_profile_id = (string) ( $added['payment_profile_id'] ?? $payment_profile_id );
+			} else {
+				$created = $anet->create_customer_profile( $email, 'user_' . $user_id, $opaque['data_descriptor'], $opaque['data_value'] );
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $created, __( 'Could not save your card.', 'paywallproject' ), 402 );
+				$customer_id        = (string) $created['customer_profile_id'];
+				$payment_profile_id = (string) $created['payment_profile_id'];
+				update_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, $customer_id );
+				update_user_meta( $user_id, Subscriber::META_PAYMENT_GATEWAY, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID );
+			}
+			update_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, $payment_profile_id );
+		}
+
+		if ( '' === $customer_id || '' === $payment_profile_id ) {
+			throw new OperationException( 'ppaccess_extra_no_card', __( 'We could not find a payment method on your account. Update it first.', 'paywallproject' ), 409 );
+		}
+
+		$user     = get_userdata( $user_id );
+		$email    = $user ? (string) $user->user_email : '';
+		$currency = strtoupper( (string) $this->settings->get( 'currency', 'USD' ) );
+		$created  = array();
+
+		if ( array() !== $one_time ) {
+			$total_cents    = 0;
+			$names          = array();
+			$pending_orders = array();
+			foreach ( $one_time as $item ) {
+				list( $extra, $size ) = $item;
+				$total_cents         += $extra->charge_cents();
+				$names[]              = $extra->name;
+				$order_id             = $this->orders->insert(
+					array(
+						'user_id'      => $user_id,
+						'extra_id'     => $extra->id,
+						'size'         => $size,
+						'amount_cents' => $extra->charge_cents(),
+						'currency'     => $currency,
+						'status'       => ExtraOrder::INCOMPLETE,
+						'ship_to'      => $extra->physical ? $ship_to : array(),
+					)
+				);
+				if ( $order_id <= 0 ) {
+					foreach ( $pending_orders as $prev ) {
+						$this->orders->update( $prev['id'], array( 'status' => ExtraOrder::CANCELED ) );
+					}
+					throw new OperationException( 'ppaccess_extra_save_failed', __( 'Could not save your add-on order. Please contact support.', 'paywallproject' ), 500 );
+				}
+				$pending_orders[] = array(
+					'id'    => $order_id,
+					'extra' => $extra,
+				);
+			}
+
+			$tx_id = '';
+			if ( $total_cents > 0 ) {
+				$charge = $anet->charge_profile(
+					$total_cents,
+					$currency,
+					$customer_id,
+					$payment_profile_id,
+					array(
+						'ref_id'         => 'EXT-U' . $user_id,
+						'invoice_number' => 'EXT-' . $user_id . '-' . time(),
+						'description'    => implode( ', ', $names ),
+						'customer_id'    => (string) $user_id,
+						'email'          => $email,
+						'ship_to'        => $ship_to,
+					)
+				);
+				if ( ! empty( $charge['error'] ) ) {
+					foreach ( $pending_orders as $prev ) {
+						$this->orders->update( $prev['id'], array( 'status' => ExtraOrder::CANCELED ) );
+					}
+				}
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+				$tx_id = (string) $charge['id'];
+			}
+
+			$paid_orders = array();
+			foreach ( $pending_orders as $entry ) {
+				$this->orders->update(
+					$entry['id'],
+					array(
+						'status'            => ExtraOrder::PAID,
+						'payment_intent_id' => $tx_id,
+					)
+				);
+				$this->extras->take_stock( $entry['extra']->id, 1 );
+				$created[] = $entry['id'];
+				$saved     = $this->orders->find( $entry['id'] );
+				if ( $saved ) {
+					$paid_orders[] = $saved;
+				}
+			}
+
+			$this->transactions->record(
+				array(
+					'user_id'        => $user_id,
+					'level_id'       => 0,
+					'gateway'        => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+					'gateway_txn_id' => '' !== $tx_id ? $tx_id : null,
+					'amount'         => (float) $total_cents / 100,
+					'currency'       => $currency,
+					'status'         => 'succeeded',
+					'metadata'       => array(
+						'source'    => 'extras',
+						'gateway'   => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+						'order_ids' => $created,
+					),
+				)
+			);
+			if ( array() !== $paid_orders ) {
+				do_action( 'ppaccess_extra_orders_paid', $user_id, $paid_orders );
+			}
+		}
+
+		foreach ( $recurring as $item ) {
+			list( $extra, $size ) = $item;
+			$cents                = $extra->charge_cents();
+			$tx_id                = '';
+			if ( $cents > 0 ) {
+				$charge = $anet->charge_profile(
+					$cents,
+					$currency,
+					$customer_id,
+					$payment_profile_id,
+					array(
+						'ref_id'         => 'EXTR-U' . $user_id . '-' . $extra->id,
+						'invoice_number' => 'EXR-' . $user_id . '-' . time(),
+						'description'    => $extra->name,
+						'customer_id'    => (string) $user_id,
+						'email'          => $email,
+						'ship_to'        => $extra->physical ? $ship_to : array(),
+					)
+				);
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $charge, __( 'Your card was declined.', 'paywallproject' ), 402 );
+				$tx_id = (string) $charge['id'];
+			}
+
+			$is_year = 'year' === $extra->billing;
+			$next_ts = strtotime( $is_year ? '+1 year' : '+1 month' );
+			$next_ts = false !== $next_ts ? $next_ts : ( time() + 30 * DAY_IN_SECONDS );
+			$arb     = $anet->create_subscription(
+				$customer_id,
+				$payment_profile_id,
+				array(
+					'name'            => $extra->name,
+					'amount_cents'    => $cents,
+					'interval_length' => $is_year ? 12 : 1,
+					'interval_unit'   => 'months',
+					'start_date'      => gmdate( 'Y-m-d', $next_ts ),
+					'invoice_number'  => 'EXR-' . $user_id . '-' . $extra->id,
+					'description'     => $extra->name,
+				)
+			);
+			if ( ! empty( $arb['error'] ) || empty( $arb['id'] ) ) {
+				if ( '' !== $tx_id ) {
+					$rev = $anet->void_transaction( $tx_id );
+					if ( ! empty( $rev['error'] ) ) {
+						$rev = $anet->refund_transaction( $tx_id, $cents, '', true );
+					}
+					if ( ! empty( $rev['error'] ) ) {
+						$this->transactions->record(
+							array(
+								'user_id'        => $user_id,
+								'level_id'       => 0,
+								'gateway'        => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+								'gateway_txn_id' => $tx_id,
+								'amount'         => (float) $cents / 100,
+								'currency'       => $currency,
+								'status'         => 'succeeded',
+								'metadata'       => array(
+									'source'          => 'extra_arb_failed',
+									'reversal_failed' => true,
+								),
+							)
+						);
+					}
+				}
+				\PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::assert_ok( $arb, __( 'Could not start recurring extra billing.', 'paywallproject' ), 502 );
+			}
+			$sub_id   = (string) $arb['id'];
+			$order_id = $this->orders->insert(
+				array(
+					'user_id'           => $user_id,
+					'extra_id'          => $extra->id,
+					'size'              => $size,
+					'amount_cents'      => $cents,
+					'currency'          => $currency,
+					'status'            => ExtraOrder::ACTIVE,
+					'subscription_id'   => $sub_id,
+					'payment_intent_id' => $tx_id,
+					'expires_at'        => $next_ts,
+					'ship_to'           => $extra->physical ? $ship_to : array(),
+				)
+			);
+			if ( $order_id <= 0 ) {
+				$anet->cancel_subscription( $sub_id, false );
+				if ( '' !== $tx_id ) {
+					$rev = $anet->void_transaction( $tx_id );
+					if ( ! empty( $rev['error'] ) ) {
+						$anet->refund_transaction( $tx_id, $cents, '', true );
+					}
+				}
+				throw new OperationException( 'ppaccess_extra_save_failed', __( 'Could not save your add-on order. Please contact support.', 'paywallproject' ), 500 );
+			}
+			$created[] = $order_id;
+			$this->transactions->record(
+				array(
+					'user_id'        => $user_id,
+					'level_id'       => 0,
+					'gateway'        => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+					'gateway_txn_id' => '' !== $tx_id ? $tx_id : null,
+					'amount'         => (float) $cents / 100,
+					'currency'       => $currency,
+					'status'         => 'succeeded',
+					'metadata'       => array(
+						'extra'           => 1,
+						'order_id'        => $order_id,
+						'subscription_id' => $sub_id,
+						'gateway'         => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+					),
+				)
+			);
+			$saved = $this->orders->find( $order_id );
+			if ( $saved ) {
+				do_action( 'ppaccess_extra_orders_paid', $user_id, array( $saved ) );
+			}
+		}
+
+		if ( array() !== $levels && class_exists( \PaywallProjectAccess\Plugin::class ) ) {
+			$checkout = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Subscriptions\SubscriptionCheckoutService::class );
+			foreach ( $levels as $level ) {
+				$checkout->buy_addon_for( $user_id, $level, $payment_profile_id );
+			}
+		}
+
+		return array(
+			'status'  => 'succeeded',
+			'gateway' => \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID,
+			'orders'  => $created,
+		);
+	}
+
+	/**
 	 * The card a reader's add-ons would be charged to from My Account, or ''
 	 * when they have none on file (a subscriber added by hand, an import, a
 	 * free level), so My Account asks for one.
@@ -697,6 +970,9 @@ class ExtraService {
 		$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
 		if ( ! $subscriber || '' === $customer_id ) {
 			return '';
+		}
+		if ( \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::ID === $subscriber->gateway() ) {
+			return (string) get_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
 		}
 		return $this->card_on_file( $subscriber, $customer_id );
 	}
@@ -1433,6 +1709,18 @@ class ExtraService {
 		if ( ExtraOrder::PENDING_CANCEL === $order->status ) {
 			return $order;
 		}
+		if ( '' !== $order->subscription_id && ctype_digit( $order->subscription_id ) ) {
+			$anet     = new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( $this->settings );
+			$response = $anet->cancel_subscription( $order->subscription_id, true );
+			if ( ! empty( $response['error'] ) ) {
+				throw new OperationException( 'ppaccess_extra_cancel_failed', (string) ( $response['error']['message'] ?? __( 'Could not cancel the add-on. Please try again.', 'paywallproject' ) ), 502 );
+			}
+			$updated = $this->orders->update( $order->id, array( 'status' => ExtraOrder::PENDING_CANCEL ) );
+			if ( ! $updated ) {
+				throw new OperationException( 'ppaccess_extra_cancel_failed', __( 'Could not cancel the add-on. Please try again.', 'paywallproject' ), 500 );
+			}
+			return $this->orders->find( $order->id ) ?? $order;
+		}
 		// A fresh key each time: cancel, resume and cancel again in one
 		// period must each reach Stripe, not replay the first answer.
 		$response = $this->stripe->cancel_subscription( $order->subscription_id, true, 'ppaccess-extra-cancel-' . md5( home_url() . '|' . $order->id . '|' . wp_generate_uuid4() ) );
@@ -1530,6 +1818,45 @@ class ExtraService {
 		$order = $this->own_recurring( $user_id, $order_id );
 		if ( ExtraOrder::PENDING_CANCEL !== $order->status ) {
 			throw new OperationException( 'ppaccess_extra_not_resumable', __( 'Only an add-on set to end can be resumed.', 'paywallproject' ), 409 );
+		}
+		if ( '' !== $order->subscription_id && ctype_digit( $order->subscription_id ) ) {
+			$extra       = $this->extras->find( $order->extra_id );
+			$customer_id = (string) get_user_meta( $user_id, Subscriber::META_CUSTOMER_ID, true );
+			$profile_id  = (string) get_user_meta( $user_id, \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway::META_PAYMENT_PROFILE_ID, true );
+			if ( ! $extra || '' === $customer_id || '' === $profile_id ) {
+				throw new OperationException( 'ppaccess_extra_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 409 );
+			}
+			$anet     = new \PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway( $this->settings );
+			$is_year  = 'year' === $extra->billing;
+			$start_ts = max( time() + DAY_IN_SECONDS, (int) $order->expires_at );
+			$arb      = $anet->create_subscription(
+				$customer_id,
+				$profile_id,
+				array(
+					'name'            => $extra->name,
+					'amount_cents'    => $order->amount_cents > 0 ? $order->amount_cents : $extra->charge_cents(),
+					'interval_length' => $is_year ? 12 : 1,
+					'interval_unit'   => 'months',
+					'start_date'      => gmdate( 'Y-m-d', $start_ts ),
+					'invoice_number'  => 'EXR-' . $user_id . '-' . $extra->id,
+					'description'     => $extra->name,
+				)
+			);
+			if ( ! empty( $arb['error'] ) || empty( $arb['id'] ) ) {
+				throw new OperationException( 'ppaccess_extra_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 502 );
+			}
+			$saved = $this->orders->update(
+				$order->id,
+				array(
+					'subscription_id' => (string) $arb['id'],
+					'status'          => ExtraOrder::ACTIVE,
+				)
+			);
+			if ( ! $saved ) {
+				$anet->cancel_subscription( (string) $arb['id'], false );
+				throw new OperationException( 'ppaccess_extra_resume_failed', __( 'Could not resume the add-on. Please try again.', 'paywallproject' ), 500 );
+			}
+			return $this->orders->find( $order->id ) ?? $order;
 		}
 		$response = $this->stripe->resume_subscription( $order->subscription_id, 'ppaccess-extra-resume-' . md5( home_url() . '|' . $order->id . '|' . wp_generate_uuid4() ) );
 		if ( empty( $response['id'] ) ) {

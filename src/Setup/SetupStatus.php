@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace PaywallProjectAccess\Setup;
 
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
 use PaywallProjectAccess\Support\Settings;
@@ -50,11 +52,21 @@ final class SetupStatus {
 	public function gaps(): array {
 		$gaps = array();
 
-		if ( ! ( new StripeGateway( $this->settings ) )->is_configured() ) {
+		$anet     = GatewayResolver::is_authorizenet_enabled( $this->settings )
+			? new AuthorizeNetGateway( $this->settings )
+			: null;
+		$resolver = new GatewayResolver(
+			$this->settings,
+			new StripeGateway( $this->settings ),
+			$anet
+		);
+		if ( ! $resolver->is_configured() ) {
 			$gaps[] = array(
 				'id'       => 'payments',
 				'label'    => __( 'Payments are not connected', 'paywallproject' ),
-				'detail'   => __( 'Nothing can be sold until Stripe is connected.', 'paywallproject' ),
+				'detail'   => $resolver->is_authorizenet()
+					? __( 'Nothing can be sold until Authorize.net is configured.', 'paywallproject' )
+					: __( 'Nothing can be sold until Stripe is connected.', 'paywallproject' ),
 				'step'     => 1,
 				'blocking' => true,
 			);

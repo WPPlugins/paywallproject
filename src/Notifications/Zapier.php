@@ -45,6 +45,11 @@ final class Zapier {
 		// without firing the ppaccess_subscriber_created lifecycle (which would
 		// trigger double opt-in / welcome email and wrongly reset their status).
 		add_action( 'ppaccess_group_invitation_accepted', array( $this, 'on_group_invitation_accepted' ), 20, 2 );
+		// Claiming a free level from its link (the subscribe page) makes the
+		// account without ppaccess_subscriber_created, because double opt-in
+		// listens there and would set the new reader back to pending. Report
+		// the new subscriber through the same webhook here instead.
+		add_action( 'ppaccess_free_level_claimed', array( $this, 'on_free_level_claimed' ), 20, 3 );
 		add_action( 'ppaccess_subscriber_status_changed', array( $this, 'fan_out_status' ), 20, 4 );
 		add_action( 'ppaccess_subscriber_status_changed', array( $this, 'fan_out_group_member_access' ), 25, 4 );
 		add_action( 'ppaccess_subscriber_plan_changed', array( $this, 'fan_out_plan_changed' ), 20, 4 );
@@ -61,6 +66,28 @@ final class Zapier {
 	 */
 	public function on_group_invitation_accepted( int $user_id, array $context = array() ): void {
 		$this->fan_out( $user_id, $context );
+	}
+
+	/**
+	 * Fan out a subscriber.created webhook for a reader whose account was made by
+	 * claiming a free level. A signed-in reader who claims one already had an
+	 * account, so it isn't a new signup and nothing is sent.
+	 *
+	 * @param int  $user_id  User ID.
+	 * @param int  $level_id Level claimed.
+	 * @param bool $created  Whether the claim made the account.
+	 */
+	public function on_free_level_claimed( int $user_id, int $level_id, bool $created ): void {
+		if ( ! $created ) {
+			return;
+		}
+		$this->fan_out(
+			$user_id,
+			array(
+				'source'   => 'free_claim',
+				'level_id' => $level_id,
+			)
+		);
 	}
 
 	/**

@@ -14,6 +14,8 @@ use PaywallProjectAccess\Extras\ExtraService;
 
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Gateways\AuthorizeNet\AuthorizeNetGateway;
+use PaywallProjectAccess\Gateways\GatewayResolver;
 use PaywallProjectAccess\Gateways\Stripe\OneOffTax;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Insights\AnalyticsEvents;
@@ -34,14 +36,15 @@ final class GiftCheckoutService {
 	/**
 	 * Constructor.
 	 *
-	 * @param Gifts               $gifts         Gift subscriptions service.
-	 * @param LevelRepository     $levels        Level repository.
-	 * @param SubscriptionService $subscriptions Subscription service.
-	 * @param StripeGateway       $stripe        Stripe gateway.
-	 * @param CurrencyFormatter   $formatter     Currency formatter.
-	 * @param AnalyticsEvents     $analytics     Analytics events service.
-	 * @param Settings            $settings      Plugin settings.
-	 * @param ExtraService|null   $extras        Products a gift can carry.
+	 * @param Gifts                    $gifts         Gift subscriptions service.
+	 * @param LevelRepository          $levels        Level repository.
+	 * @param SubscriptionService      $subscriptions Subscription service.
+	 * @param StripeGateway            $stripe        Stripe gateway.
+	 * @param CurrencyFormatter        $formatter     Currency formatter.
+	 * @param AnalyticsEvents          $analytics     Analytics events service.
+	 * @param Settings                 $settings      Plugin settings.
+	 * @param ExtraService|null        $extras        Products a gift can carry.
+	 * @param AuthorizeNetGateway|null $authorizenet  Authorize.net gateway (optional).
 	 */
 	public function __construct(
 		private readonly Gifts $gifts,
@@ -51,8 +54,18 @@ final class GiftCheckoutService {
 		private readonly CurrencyFormatter $formatter,
 		private readonly AnalyticsEvents $analytics,
 		private readonly Settings $settings,
-		private readonly ?ExtraService $extras = null
+		private readonly ?ExtraService $extras = null,
+		private readonly ?AuthorizeNetGateway $authorizenet = null
 	) {}
+
+	/**
+	 * Resolve Authorize.net gateway lazily.
+	 *
+	 * @return AuthorizeNetGateway
+	 */
+	private function authorizenet(): AuthorizeNetGateway {
+		return $this->authorizenet ?? new AuthorizeNetGateway( $this->settings );
+	}
 
 	/**
 	 * The tax on a gift and any products with it, or null when not taxed.
@@ -153,8 +166,14 @@ final class GiftCheckoutService {
 	 * @throws OperationException When validation fails or Stripe returns an error.
 	 */
 	public function create_gift_intent( array $command ): array {
-		$level = $this->giftable_level_from_command( $command );
-		if ( ! $this->stripe->is_configured() ) {
+		$level    = $this->giftable_level_from_command( $command );
+		$use_anet = AuthorizeNetGateway::ID === GatewayResolver::active_id_from_settings( $this->settings )
+			|| null !== AuthorizeNetGateway::parse_opaque_token( (string) ( $command['payment_method'] ?? '' ) );
+		if ( $use_anet ) {
+			if ( ! $this->authorizenet()->is_configured() ) {
+				throw new OperationException( 'ppaccess_authorizenet_unconfigured', __( 'Authorize.net is not configured.', 'paywallproject' ), 503 );
+			}
+		} elseif ( ! $this->stripe->is_configured() ) {
 			throw new OperationException( 'ppaccess_stripe_unconfigured', __( 'Stripe is not configured.', 'paywallproject' ), 503 );
 		}
 
@@ -248,6 +267,75 @@ final class GiftCheckoutService {
 					'status'       => 'succeeded',
 					'amount_cents' => 0,
 					'currency'     => strtolower( $level->currency ),
+				)
+			);
+		}
+
+		if ( $use_anet ) {
+			$opaque = AuthorizeNetGateway::parse_opaque_token( $payment_method );
+			if ( null === $opaque ) {
+				throw new OperationException( 'ppaccess_missing_payment_method', __( 'Enter your card details.', 'paywallproject' ), 400 );
+			}
+			$charge = $this->authorizenet()->charge_opaque_data(
+				$total_cents,
+				(string) $level->currency,
+				$opaque['data_descriptor'],
+				$opaque['data_value'],
+				array(
+					'ref_id'         => 'GIFT-' . $gift_id,
+					'invoice_number' => 'GIFT-' . $gift_id,
+					'description'    => sprintf( '%s - Gift: %s', get_bloginfo( 'name' ), $level->name ),
+					'email'          => $purchaser_email,
+					'bill_to'        => array(
+						'first_name' => $names['purchaser_first_name'],
+						'last_name'  => $names['purchaser_last_name'],
+					),
+					'user_fields'    => array(
+						'gift_id'  => (string) $gift_id,
+						'level_id' => (string) $level->id,
+					),
+				)
+			);
+			AuthorizeNetGateway::assert_ok( $charge, __( 'Gift payment was declined.', 'paywallproject' ), 402 );
+
+			$tx_id = (string) $charge['id'];
+			$this->gifts->set_payment_intent( $gift_id, $tx_id );
+			if ( array() !== $order_ids && null !== $this->extras ) {
+				$this->extras->attach_gift_payment( $order_ids, $tx_id );
+				$this->extras->settle_gift( $gift_id, $tx_id );
+			}
+
+			$gift = $this->gifts->mark_paid(
+				$gift_id,
+				array(
+					'id'       => $tx_id,
+					'gateway'  => AuthorizeNetGateway::ID,
+					'amount'   => $total_cents,
+					'currency' => strtolower( (string) $level->currency ),
+					'metadata' => array(
+						'type'                => 'gift_subscription',
+						'gift_id'             => $gift_id,
+						'ppaccess_gift_cents' => $amount_cents,
+					),
+				)
+			);
+			$this->analytics->gift_paid(
+				(int) $gift['id'],
+				$level->id,
+				array(
+					'source'   => 'gift_authorizenet',
+					'amount'   => (float) $total_cents / 100,
+					'currency' => strtoupper( (string) $level->currency ),
+				)
+			);
+
+			return $this->gift_success_payload(
+				$gift,
+				array(
+					'status'       => 'succeeded',
+					'amount_cents' => $total_cents,
+					'currency'     => strtolower( (string) $level->currency ),
+					'gateway'      => AuthorizeNetGateway::ID,
 				)
 			);
 		}
@@ -460,7 +548,20 @@ final class GiftCheckoutService {
 			}
 		}
 
+		// Refuse a gift that is used up, canceled, or for someone else before
+		// anything is written: the steps below replace the reader's shipping
+		// address and cancel their paid subscription, and must not run for a
+		// redemption that redeem_to_user() would then refuse. redeem_to_user()
+		// checks again, so the order below stays as it was: the address is on
+		// the account before activation, and the old plan is cancelled before
+		// the gift's level and status are written.
 		$user_id = get_current_user_id();
+		$current = $user_id > 0 ? get_user_by( 'id', $user_id ) : false;
+		$refusal = Gifts::redeem_refusal( $gift, $current ? (string) $current->user_email : null );
+		if ( '' !== $refusal ) {
+			throw new OperationException( 'ppaccess_gift_redeem_failed', $refusal, 400 );
+		}
+
 		if ( $user_id <= 0 ) {
 			$user_id = $this->create_recipient_user( $gift, $command );
 		}

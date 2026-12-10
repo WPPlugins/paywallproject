@@ -893,10 +893,18 @@ final class WebhookHandler {
 				update_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_LEVEL_ID, $level_id );
 			}
 		}
+		// A subscription made outside our checkout (an import, for example)
+		// has no level_id in Stripe. When the invoice is for the reader's own
+		// subscription, its level is theirs, so the payment is not left
+		// without a plan in the ledger and the admin email.
+		$record_level = $level_id;
+		if ( $record_level <= 0 && ! $is_woocommerce_managed ) {
+			$record_level = $this->own_subscription_level( $user_id, $data );
+		}
 		$this->transactions()->record(
 			array(
 				'user_id'        => $user_id,
-				'level_id'       => $level_id ? $level_id : 0,
+				'level_id'       => $record_level > 0 ? $record_level : 0,
 				'gateway'        => 'stripe',
 				'gateway_txn_id' => $txn_id,
 				'amount'         => isset( $data['amount_paid'] ) ? (float) $data['amount_paid'] / 100 : 0,
@@ -905,6 +913,24 @@ final class WebhookHandler {
 				'metadata'       => $data,
 			)
 		);
+	}
+
+	/**
+	 * The reader's current level, when an invoice is for the subscription
+	 * stored on their account; 0 otherwise.
+	 *
+	 * @param int                 $user_id Reader.
+	 * @param array<string,mixed> $data    Invoice event object.
+	 * @return int
+	 */
+	private function own_subscription_level( int $user_id, array $data ): int {
+		$subscription = $data['parent']['subscription_details']['subscription'] ?? $data['subscription'] ?? '';
+		$subscription = is_array( $subscription ) ? (string) ( $subscription['id'] ?? '' ) : (string) $subscription;
+		$stored       = (string) get_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_SUBSCRIPTION, true );
+		if ( '' === $subscription || $subscription !== $stored ) {
+			return 0;
+		}
+		return (int) get_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_LEVEL_ID, true );
 	}
 
 	/**
