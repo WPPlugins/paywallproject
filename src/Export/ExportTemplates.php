@@ -20,7 +20,14 @@ use PaywallProjectAccess\Domain\Subscriber;
  * (shipping_billing|shipping), require_address (bool: leave out subscribers
  * with no mailing address), sort (zip|account|name), pinned (bool: show
  * as a quick button on the Subscribers page) and button_style
- * (default|red|primary: how that quick button looks).
+ * (default|red|primary: how that quick button looks), email_recipients
+ * (string[]: who gets the file by email, at most MAX_RECIPIENTS) and
+ * email_weekday (int: -1 for no email, 0 Sunday to 6 Saturday, in the site
+ * timezone).
+ *
+ * A template emails only when it has both recipients and a weekday. The
+ * weekly email of early test builds used other keys (email_to, email_day),
+ * so a template saved on those builds stays off until someone turns it on.
  *
  * require_address defaults to on for the built-in Mailing list, including a
  * Mailing list saved before the option existed, and off for every other
@@ -54,6 +61,15 @@ final class ExportTemplates {
 	 * that a site's own CSS can still restyle.
 	 */
 	public const BUTTON_STYLES = array( 'default', 'red', 'primary' );
+
+	/**
+	 * Most addresses one template emails. The file holds home addresses, so
+	 * this stays a short list of named people, not a mailing list.
+	 */
+	public const MAX_RECIPIENTS = 5;
+
+	/** The email_weekday of a template that is not emailed. */
+	public const NO_EMAIL = -1;
 
 	/**
 	 * The default headings in English, as the msgids of columns(). A heading
@@ -126,6 +142,63 @@ final class ExportTemplates {
 	}
 
 	/**
+	 * Weekdays as date( 'w' ) numbers and their names.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function weekday_labels(): array {
+		return array(
+			0 => __( 'Sunday', 'paywallproject' ),
+			1 => __( 'Monday', 'paywallproject' ),
+			2 => __( 'Tuesday', 'paywallproject' ),
+			3 => __( 'Wednesday', 'paywallproject' ),
+			4 => __( 'Thursday', 'paywallproject' ),
+			5 => __( 'Friday', 'paywallproject' ),
+			6 => __( 'Saturday', 'paywallproject' ),
+		);
+	}
+
+	/**
+	 * Split typed recipients into addresses. Commas, semicolons, spaces and
+	 * line breaks all separate them.
+	 *
+	 * @param mixed $raw A string, or a list of strings.
+	 * @return array{valid: string[], invalid: string[], over: string[]} Valid addresses (lowercase, unique, at most MAX_RECIPIENTS), the entries that were not addresses, and valid ones past the limit.
+	 */
+	public static function parse_recipients( $raw ): array {
+		$parts   = is_array( $raw ) ? array_map( 'strval', $raw ) : preg_split( '/[\s,;]+/', (string) $raw );
+		$valid   = array();
+		$invalid = array();
+		foreach ( (array) $parts as $part ) {
+			$part = trim( (string) $part );
+			if ( '' === $part ) {
+				continue;
+			}
+			$email = strtolower( (string) sanitize_email( $part ) );
+			if ( '' !== $email && is_email( $email ) ) {
+				$valid[ $email ] = $email;
+			} else {
+				$invalid[] = $part;
+			}
+		}
+		return array(
+			'valid'   => array_slice( array_values( $valid ), 0, self::MAX_RECIPIENTS ),
+			'invalid' => $invalid,
+			'over'    => array_slice( array_values( $valid ), self::MAX_RECIPIENTS ),
+		);
+	}
+
+	/**
+	 * Whether a normalized template is emailed every week.
+	 *
+	 * @param array<string,mixed> $tpl Template.
+	 * @return bool
+	 */
+	public static function is_emailed( array $tpl ): bool {
+		return array() !== (array) ( $tpl['email_recipients'] ?? array() ) && (int) ( $tpl['email_weekday'] ?? self::NO_EMAIL ) >= 0;
+	}
+
+	/**
 	 * Status keys and their labels.
 	 *
 	 * @return array<string,string>
@@ -166,6 +239,7 @@ final class ExportTemplates {
 					'sort'            => 'zip',
 					'pinned'          => false,
 					'button_style'    => 'default',
+					'email_weekday'   => self::NO_EMAIL,
 				)
 			),
 		);
@@ -316,8 +390,8 @@ final class ExportTemplates {
 
 	/**
 	 * Clamp a template to known values. Keys this version does not know
-	 * (such as the weekly email or print filters of early test builds) are
-	 * dropped.
+	 * (such as the email_to and email_day weekly email or the print filters
+	 * of early test builds) are dropped.
 	 *
 	 * @param array<string,mixed> $tpl Raw template.
 	 * @return array<string,mixed>
@@ -352,26 +426,29 @@ final class ExportTemplates {
 		$format   = (string) ( $tpl['format'] ?? 'csv' );
 		$name     = trim( (string) ( $tpl['name'] ?? '' ) );
 		$style    = (string) ( $tpl['button_style'] ?? 'default' );
+		$weekday  = (int) ( $tpl['email_weekday'] ?? self::NO_EMAIL );
 		if ( self::MAILING_LIST_ID === $id && ( '' === $name || self::is_default_mailing_list_name( $name ) ) ) {
 			$name = __( 'Mailing list', 'paywallproject' );
 		}
 		return array(
-			'id'              => $id,
-			'name'            => '' !== $name ? $name : __( 'Subscriber export', 'paywallproject' ),
-			'builtin'         => '' !== $id && array_key_exists( $id, self::builtin_ids() ),
-			'levels'          => array_values( array_unique( array_filter( array_map( 'intval', (array) ( $tpl['levels'] ?? array() ) ) ) ) ),
-			'statuses'        => array() !== $statuses ? $statuses : array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL ),
-			'columns'         => $columns,
-			'date_format'     => in_array( $date, self::DATE_FORMS, true ) ? $date : 'n/j/y',
-			'zip_plus4'       => ! empty( $tpl['zip_plus4'] ),
-			'bom'             => ! empty( $tpl['bom'] ),
-			'format'          => in_array( $format, self::FORMATS, true ) ? $format : 'csv',
-			'name_fallback'   => ! array_key_exists( 'name_fallback', $tpl ) || ! empty( $tpl['name_fallback'] ),
-			'address_source'  => in_array( $source, self::ADDRESSES, true ) ? $source : 'shipping_billing',
-			'require_address' => array_key_exists( 'require_address', $tpl ) ? ! empty( $tpl['require_address'] ) : self::MAILING_LIST_ID === $id,
-			'sort'            => in_array( $sort, self::SORTS, true ) ? $sort : 'zip',
-			'pinned'          => ! empty( $tpl['pinned'] ),
-			'button_style'    => in_array( $style, self::BUTTON_STYLES, true ) ? $style : 'default',
+			'id'               => $id,
+			'name'             => '' !== $name ? $name : __( 'Subscriber export', 'paywallproject' ),
+			'builtin'          => '' !== $id && array_key_exists( $id, self::builtin_ids() ),
+			'levels'           => array_values( array_unique( array_filter( array_map( 'intval', (array) ( $tpl['levels'] ?? array() ) ) ) ) ),
+			'statuses'         => array() !== $statuses ? $statuses : array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL ),
+			'columns'          => $columns,
+			'date_format'      => in_array( $date, self::DATE_FORMS, true ) ? $date : 'n/j/y',
+			'zip_plus4'        => ! empty( $tpl['zip_plus4'] ),
+			'bom'              => ! empty( $tpl['bom'] ),
+			'format'           => in_array( $format, self::FORMATS, true ) ? $format : 'csv',
+			'name_fallback'    => ! array_key_exists( 'name_fallback', $tpl ) || ! empty( $tpl['name_fallback'] ),
+			'address_source'   => in_array( $source, self::ADDRESSES, true ) ? $source : 'shipping_billing',
+			'require_address'  => array_key_exists( 'require_address', $tpl ) ? ! empty( $tpl['require_address'] ) : self::MAILING_LIST_ID === $id,
+			'sort'             => in_array( $sort, self::SORTS, true ) ? $sort : 'zip',
+			'pinned'           => ! empty( $tpl['pinned'] ),
+			'button_style'     => in_array( $style, self::BUTTON_STYLES, true ) ? $style : 'default',
+			'email_recipients' => self::parse_recipients( $tpl['email_recipients'] ?? array() )['valid'],
+			'email_weekday'    => $weekday >= 0 && $weekday <= 6 ? $weekday : self::NO_EMAIL,
 		);
 	}
 

@@ -61,9 +61,13 @@ if ( $drop_tables ) {
 	delete_option( 'ppaccess_db_migrating' );
 	delete_option( 'ppaccess_drop_tables_on_uninstall' );
 	delete_option( 'ppaccess_export_templates' );
+	delete_option( 'ppaccess_export_email_sent' );
+	delete_option( 'ppaccess_export_email_tries' );
 	delete_option( 'ppaccess_mailing_list_templates' );
 	delete_option( 'ppaccess_legacy_print_cleanup' );
 	delete_option( 'ppaccess_addon_level_ids' );
 	delete_option( 'ppaccess_extras_on_sale' );
 	delete_option( 'ppaccess_mailing_list_picks' );
+	delete_option( 'ppaccess_givebutter_backfill' );
+	delete_option( 'ppaccess_lgl_backfill' );
 }

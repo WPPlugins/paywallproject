@@ -65,6 +65,8 @@ final class SettingsPage extends BasePage {
 		'slack'               => 'Slack',
 		'newsletter'          => 'Newsletter Glue',
 		'mailchimp'           => 'Mailchimp',
+		'givebutter'          => 'Givebutter',
+		'lgl'                 => 'Little Green Light',
 		'e-edition'           => 'E-edition',
 		'minilytics'          => 'Minilytics',
 		'webhooks'            => 'Webhooks',
@@ -235,6 +237,12 @@ final class SettingsPage extends BasePage {
 				break;
 			case 'minilytics':
 				$this->render_minilytics( $settings );
+				break;
+			case 'givebutter':
+				( new CrmSettingsPanel( $this->container ) )->render_givebutter( $settings );
+				break;
+			case 'lgl':
+				( new CrmSettingsPanel( $this->container ) )->render_lgl( $settings );
 				break;
 			case 'e-edition':
 				( new EEditionSettingsPanel( $this->container ) )->render( $settings );

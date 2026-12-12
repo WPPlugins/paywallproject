@@ -163,6 +163,7 @@
 .ppaccess-export-templates__badge { margin-left: 6px; background: #eef2ff; color: #3730a3; }
 .ppaccess-export-templates__actions { display: flex; gap: 6px; flex-shrink: 0; }
 .ppaccess-export-templates__actions form { margin: 0; }
+.ppaccess-export-templates__schedule { overflow-wrap: anywhere; }
 .ppaccess-export-editor { padding: 20px; max-width: 900px; }
 .ppaccess-export-editor h2 { margin: 0 0 8px; font-size: 18px; }
 .ppaccess-export-editor h3 { margin: 24px 0 4px; font-size: 14px; }

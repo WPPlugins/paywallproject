@@ -769,6 +769,91 @@ final class SettingsDescriptors {
 					'sanitize' => 'bool',
 				),
 			),
+			'givebutter'         => array(
+				// Off by default. Nothing is sent to Givebutter until an
+				// administrator switches it on.
+				'givebutter_enabled'       => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'givebutter_api_key'       => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				// Levels whose subscribers are added. Empty means every level.
+				'givebutter_levels'        => array(
+					'default'  => array(),
+					'sanitize' => 'int_array_unique',
+				),
+				'givebutter_tags'          => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'givebutter_payments'      => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'givebutter_campaign_code' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'givebutter_fund_code'     => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+			),
+			'lgl'                => array(
+				// Off by default. Nothing is sent to Little Green Light until
+				// an administrator switches it on.
+				'lgl_enabled'       => array(
+					'default'  => 0,
+					'sanitize' => 'bool',
+				),
+				'lgl_api_key'       => array(
+					'default'  => '',
+					'sanitize' => 'text',
+					'secret'   => true,
+				),
+				// Levels whose subscribers are added. Empty means every level.
+				'lgl_levels'        => array(
+					'default'  => array(),
+					'sanitize' => 'int_array_unique',
+				),
+				'lgl_tags'          => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				'lgl_payments'      => array(
+					'default'  => 1,
+					'sanitize' => 'bool',
+				),
+				// Names from the LGL account's own lists. An empty gift type sends "Gift".
+				'lgl_gift_type'     => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'lgl_gift_category' => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'lgl_payment_type'  => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'lgl_campaign'      => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'lgl_fund'          => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+				'lgl_appeal'        => array(
+					'default'  => '',
+					'sanitize' => 'text',
+				),
+			),
 			'e_edition'          => array(
 				// Off by default: it moves files, so a site switches it on.
 				'e_edition_protect'                => array(
@@ -987,6 +1072,8 @@ final class SettingsDescriptors {
 			'e-edition'          => 'e_edition',
 			'minilytics'         => 'minilytics',
 			'mailchimp'          => 'mailchimp',
+			'givebutter'         => 'givebutter',
+			'lgl'                => 'lgl',
 			'webhooks'           => 'webhooks',
 			'ai-shield'          => 'ai_shield',
 			'advanced'           => 'advanced',

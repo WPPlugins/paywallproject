@@ -66,6 +66,10 @@ use PaywallProjectAccess\Integrations\Minilytics\MinilyticsIntegration;
 use PaywallProjectAccess\Integrations\Minilytics\PaymentSync as MinilyticsPayments;
 use PaywallProjectAccess\Integrations\Minilytics\SignupGoal as MinilyticsSignupGoal;
 use PaywallProjectAccess\Integrations\Minilytics\Tracker as MinilyticsTracker;
+use PaywallProjectAccess\Integrations\Crm\CrmContact;
+use PaywallProjectAccess\Integrations\Crm\CrmServices;
+use PaywallProjectAccess\Integrations\Givebutter\GivebutterSync;
+use PaywallProjectAccess\Integrations\LittleGreenLight\LittleGreenLightSync;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpIntegration;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpQueue;
@@ -134,6 +138,7 @@ use PaywallProjectAccess\Support\CurrencyFormatter;
 use PaywallProjectAccess\Support\Logger;
 use PaywallProjectAccess\Support\LegacyPrintCleanup;
 use PaywallProjectAccess\Export\ExportTemplateBuilder;
+use PaywallProjectAccess\Export\ExportTemplateMailer;
 use PaywallProjectAccess\Support\Settings;
 use PaywallProjectAccess\Support\SettingsService;
 
@@ -422,6 +427,7 @@ final class Plugin {
 		$c->factory( ReadingHistoryPrivacy::class, static fn( Container $cc ) => new ReadingHistoryPrivacy( $cc->get( ReadingHistoryRepository::class ) ) );
 		$c->factory( SubscriberActivity::class, static fn( Container $cc ) => new SubscriberActivity( $cc->get( ReadingHistoryRepository::class ) ) );
 		$c->factory( ExportTemplateBuilder::class, static fn( Container $cc ) => new ExportTemplateBuilder( $cc->get( LevelRepository::class ) ) );
+		$c->factory( ExportTemplateMailer::class, static fn( Container $cc ) => new ExportTemplateMailer( $cc->get( ExportTemplateBuilder::class ), $cc->get( Logger::class ) ) );
 		$c->factory( LegacyPrintCleanup::class, static fn() => new LegacyPrintCleanup() );
 		$c->factory( DashboardStats::class, static fn( Container $cc ) => new DashboardStats( $cc->get( TransactionRepository::class ), $cc->get( ArticleGiftRepository::class ) ) );
 		$c->factory( Slack::class, static fn( Container $cc ) => new Slack( $cc->get( Settings::class ), $cc->get( LevelRepository::class ) ) );
@@ -455,6 +461,11 @@ final class Plugin {
 		$c->factory( MailchimpQueue::class, static fn( Container $cc ) => new MailchimpQueue( $cc->get( MailchimpSync::class ), $cc->get( Logger::class ) ) );
 		$c->factory( MailchimpBackfill::class, static fn( Container $cc ) => new MailchimpBackfill( $cc->get( MailchimpSync::class ), $cc->get( MailchimpQueue::class ) ) );
 		$c->factory( MailchimpIntegration::class, static fn( Container $cc ) => new MailchimpIntegration( $cc->get( MailchimpQueue::class ), $cc->get( MailchimpBackfill::class ) ) );
+		$c->factory( CrmContact::class, static fn( Container $cc ) => new CrmContact( $cc->get( NewsletterGlueFields::class ), $cc->get( LevelRepository::class ) ) );
+		$c->factory( GivebutterSync::class, static fn( Container $cc ) => new GivebutterSync( $cc->get( Settings::class ), $cc->get( CrmContact::class ), $cc->get( LevelRepository::class ), $cc->get( TransactionRepository::class ) ) );
+		$c->factory( LittleGreenLightSync::class, static fn( Container $cc ) => new LittleGreenLightSync( $cc->get( Settings::class ), $cc->get( CrmContact::class ), $cc->get( LevelRepository::class ), $cc->get( TransactionRepository::class ) ) );
+		$c->factory( CrmServices::key( GivebutterSync::ID ), static fn( Container $cc ) => new CrmServices( $cc->get( GivebutterSync::class ), $cc->get( Logger::class ), $cc->get( TransactionRepository::class ) ) );
+		$c->factory( CrmServices::key( LittleGreenLightSync::ID ), static fn( Container $cc ) => new CrmServices( $cc->get( LittleGreenLightSync::class ), $cc->get( Logger::class ), $cc->get( TransactionRepository::class ) ) );
 		$c->factory( MinilyticsTracker::class, static fn( Container $cc ) => new MinilyticsTracker( $cc->get( Settings::class ) ) );
 		$c->factory( MinilyticsPayments::class, static fn( Container $cc ) => new MinilyticsPayments( $cc->get( TransactionRepository::class ), $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
 		$c->factory( MinilyticsSignupGoal::class, static fn( Container $cc ) => new MinilyticsSignupGoal( $cc->get( Settings::class ), $cc->get( Logger::class ) ) );
@@ -619,6 +630,7 @@ final class Plugin {
 		$this->container->get( AbandonedCheckouts::class )->register();
 		$this->container->get( CheckoutLeads::class )->register();
 		$this->container->get( LegacyPrintCleanup::class )->register();
+		$this->container->get( ExportTemplateMailer::class )->register();
 		$this->container->get( IpBlocker::class )->register();
 		$this->container->get( AiShield::class )->register();
 		$this->container->get( EEditionIntegration::class )->register();
@@ -684,6 +696,13 @@ final class Plugin {
 		// administrator switches it on.
 		if ( 1 === (int) $this->container->get( Settings::class )->get( 'mailchimp_enabled', 0 ) ) {
 			$this->container->get( MailchimpIntegration::class )->register();
+		}
+		// Off by default. Givebutter and Little Green Light are never
+		// contacted until an administrator switches them on.
+		foreach ( CrmServices::ids() as $crm ) {
+			if ( 1 === (int) $this->container->get( Settings::class )->get( $crm . '_enabled', 0 ) ) {
+				$this->container->get( CrmServices::key( $crm ) )->integration->register();
+			}
 		}
 		// Off by default. No script is added and nothing is sent until an
 		// administrator switches it on.
@@ -839,6 +858,7 @@ final class Plugin {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'ppaccess_cron_heartbeat' );
+		wp_unschedule_hook( ExportTemplateMailer::SEND_HOOK );
 		LegacyPrintCleanup::run();
 		flush_rewrite_rules();
 	}

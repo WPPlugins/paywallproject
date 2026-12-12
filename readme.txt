@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.9.0
+Stable tag: 4.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,10 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.10.0 =
+* Feature: Givebutter and Little Green Light sync — add subscribers as Givebutter contacts or Little Green Light constituents, tagged (Givebutter) or grouped (Little Green Light) by level and status, and record each payment as a transaction or gift. Off by default, under Settings → Givebutter and Settings → Little Green Light. Tools adds the subscribers and past payments you already have.
+* Feature: Weekly export email — a saved export template can email its file to up to five people on a chosen weekday, so staff without a login, such as a delivery coordinator, get the subscriber list without anyone downloading it. A failed send is tried again later that day, and a file too big to attach is replaced by a link to Tools.
 
 = 4.9.0 =
 * Feature: Authorize.net payment gateway — take plans, gifts, add-ons and products through Authorize.net instead of Stripe. Off by default: switch it on under Settings → Advanced. Readers who signed up through Stripe stay on Stripe.

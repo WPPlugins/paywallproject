@@ -15,6 +15,7 @@ use PaywallProjectAccess\Admin\ListTables\SubscriberLevelPresets;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Export\ExportFileWriter;
 use PaywallProjectAccess\Export\ExportTemplates;
+use PaywallProjectAccess\Integrations\Crm\CrmServices;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
@@ -141,6 +142,12 @@ final class ToolsPage extends BasePage {
 				<?php if ( $mailchimp_on ) : ?>
 					<?php $this->render_mailchimp_card(); ?>
 				<?php endif; ?>
+
+				<?php foreach ( CrmServices::ids() as $crm ) : ?>
+					<?php if ( 1 === (int) $settings->get( $crm . '_enabled', 0 ) ) : ?>
+						<?php $this->render_crm_card( $crm ); ?>
+					<?php endif; ?>
+				<?php endforeach; ?>
 
 				<section class="ppaccess-card ppaccess-tool-card ppaccess-tool-card--import">
 					<div class="ppaccess-tool-card__heading">
@@ -822,6 +829,9 @@ final class ToolsPage extends BasePage {
 								);
 								?>
 							</div>
+							<?php if ( ExportTemplates::is_emailed( $tpl ) ) : ?>
+								<div class="description ppaccess-export-templates__schedule" data-ppaccess-email-schedule><?php echo esc_html( sprintf( /* translators: 1: weekday, 2: email addresses. */ __( 'Emailed every %1$s to %2$s', 'paywallproject' ), ExportTemplates::weekday_labels()[ (int) $tpl['email_weekday'] ], implode( ', ', (array) $tpl['email_recipients'] ) ) ); ?></div>
+							<?php endif; ?>
 						</div>
 						<div class="ppaccess-export-templates__actions">
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -830,6 +840,14 @@ final class ToolsPage extends BasePage {
 								<input type="hidden" name="template" value="<?php echo esc_attr( (string) $tpl['id'] ); ?>">
 								<button class="ppaccess-button" type="submit" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: template name. */ __( 'Download %s', 'paywallproject' ), (string) $tpl['name'] ) ); ?>"><?php esc_html_e( 'Download', 'paywallproject' ); ?></button>
 							</form>
+							<?php if ( array() !== (array) $tpl['email_recipients'] ) : ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<?php wp_nonce_field( 'ppaccess_send_export_template' ); ?>
+									<input type="hidden" name="action" value="ppaccess_send_export_template">
+									<input type="hidden" name="template" value="<?php echo esc_attr( (string) $tpl['id'] ); ?>">
+									<button class="ppaccess-button ppaccess-button--secondary" type="submit" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: template name. */ __( 'Email %s now', 'paywallproject' ), (string) $tpl['name'] ) ); ?>"><?php esc_html_e( 'Email now', 'paywallproject' ); ?></button>
+								</form>
+							<?php endif; ?>
 							<a class="ppaccess-button ppaccess-button--secondary" href="<?php echo esc_url( $this->export_template_url( (string) $tpl['id'] ) ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: template name. */ __( 'Edit %s', 'paywallproject' ), (string) $tpl['name'] ) ); ?>"><?php esc_html_e( 'Edit', 'paywallproject' ); ?></a>
 						</div>
 					</li>
@@ -1009,6 +1027,38 @@ final class ToolsPage extends BasePage {
 						<?php endforeach; ?>
 					</select>
 					<p class="description"><?php esc_html_e( 'Red makes the button stand out. Your own CSS can still restyle it.', 'paywallproject' ); ?></p>
+				</div>
+			</div>
+
+			<h3><?php esc_html_e( 'Weekly email', 'paywallproject' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Email this export every week to people who don\'t log in to WordPress, such as a delivery coordinator. They get the same file as the Download button, attached to the email.', 'paywallproject' ); ?></p>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_email_recipients"><?php esc_html_e( 'Send to', 'paywallproject' ); ?></label>
+				<div>
+					<input id="ppaccess_et_email_recipients" name="email_recipients" type="text" class="regular-text" autocomplete="off" value="<?php echo esc_attr( implode( ', ', (array) $tpl['email_recipients'] ) ); ?>">
+					<p class="description">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %d: most email addresses allowed. */
+								__( 'Up to %d email addresses, separated by commas. The file can hold home addresses, so only add people who need it.', 'paywallproject' ),
+								ExportTemplates::MAX_RECIPIENTS
+							)
+						);
+						?>
+					</p>
+				</div>
+			</div>
+			<div class="ppaccess-form-row">
+				<label for="ppaccess_et_email_weekday"><?php esc_html_e( 'Send every', 'paywallproject' ); ?></label>
+				<div>
+					<select id="ppaccess_et_email_weekday" name="email_weekday">
+						<option value="<?php echo esc_attr( (string) ExportTemplates::NO_EMAIL ); ?>" <?php selected( (int) $tpl['email_weekday'], ExportTemplates::NO_EMAIL ); ?>><?php esc_html_e( 'Don\'t send', 'paywallproject' ); ?></option>
+						<?php foreach ( ExportTemplates::weekday_labels() as $day => $day_label ) : ?>
+							<option value="<?php echo esc_attr( (string) $day ); ?>" <?php selected( (int) $tpl['email_weekday'], $day ); ?>><?php echo esc_html( $day_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'The email goes out early that morning, site time. Use Email now on the Tools page to send one right away.', 'paywallproject' ); ?></p>
 				</div>
 			</div>
 
@@ -1303,6 +1353,66 @@ final class ToolsPage extends BasePage {
 			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'ppaccess_mailchimp_backfill' ); ?>
 				<input type="hidden" name="action" value="ppaccess_mailchimp_backfill">
+				<button class="ppaccess-button" type="submit" <?php disabled( $running ); ?>><?php esc_html_e( 'Sync all subscribers', 'paywallproject' ); ?></button>
+			</form>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Render the "Sync to Givebutter" / "Sync to Little Green Light" card,
+	 * with the progress of the current or last run.
+	 *
+	 * @param string $crm CRM id.
+	 * @return void
+	 */
+	private function render_crm_card( string $crm ): void {
+		/** @var CrmServices $services */
+		$services = $this->container->get( CrmServices::key( $crm ) );
+		$name     = $services->sync->label();
+		$state    = $services->backfill->state();
+		$running  = 'running' === ( $state['status'] ?? '' );
+		?>
+		<section class="ppaccess-card ppaccess-tool-card" data-ppaccess-crm="<?php echo esc_attr( $crm ); ?>">
+			<div class="ppaccess-tool-card__heading">
+				<span class="ppaccess-tool-card__icon dashicons dashicons-groups" aria-hidden="true"></span>
+				<h3>
+					<?php
+					/* translators: %s: service name. */
+					echo esc_html( sprintf( __( 'Sync to %s', 'paywallproject' ), $name ) );
+					?>
+				</h3>
+			</div>
+			<p class="description">
+				<?php
+				/* translators: %s: service name. */
+				echo esc_html( sprintf( __( 'Adds the subscribers you already have to %s, with their level and status, and records their past payments. New subscribers, changes and payments sync on their own; run this once after turning it on. Running it again doesn\'t add anyone or any payment twice.', 'paywallproject' ), $name ) );
+				?>
+			</p>
+			<?php if ( array() !== $state ) : ?>
+				<p class="description">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: run status, 2: people processed, 3: total people, 4: added, 5: updated, 6: skipped, 7: failed, 8: payments recorded. */
+							__( '%1$s: %2$d of %3$d processed — %4$d added, %5$d updated, %6$d skipped, %7$d failed, %8$d payments recorded.', 'paywallproject' ),
+							$running ? __( 'Running', 'paywallproject' ) : __( 'Last run', 'paywallproject' ),
+							(int) ( $state['processed'] ?? 0 ),
+							(int) ( $state['total'] ?? 0 ),
+							(int) ( $state['added'] ?? 0 ),
+							(int) ( $state['updated'] ?? 0 ),
+							(int) ( $state['skipped'] ?? 0 ),
+							(int) ( $state['failed'] ?? 0 ),
+							(int) ( $state['payments'] ?? 0 )
+						)
+					);
+					?>
+				</p>
+			<?php endif; ?>
+			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ppaccess_crm_backfill' ); ?>
+				<input type="hidden" name="action" value="ppaccess_crm_backfill">
+				<input type="hidden" name="crm" value="<?php echo esc_attr( $crm ); ?>">
 				<button class="ppaccess-button" type="submit" <?php disabled( $running ); ?>><?php esc_html_e( 'Sync all subscribers', 'paywallproject' ); ?></button>
 			</form>
 		</section>
