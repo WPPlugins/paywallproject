@@ -183,7 +183,8 @@ final class SubscriptionCheckoutService {
 			'order_ids'  => array(),
 			'level_ids'  => array(),
 		);
-		$picks  = (array) ( $command['extras'] ?? array() );
+		// A level that offers its add-ons in My Account only takes none here.
+		$picks = $level->addons_account_only ? array() : (array) ( $command['extras'] ?? array() );
 		if ( array() !== $picks && $user_id > 0 ) {
 			$extras = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Extras\ExtraService::class )
 				->prepare_hosted( $user_id, $level->id, $picks, (array) ( $command['extras_ship_to'] ?? array() ) );

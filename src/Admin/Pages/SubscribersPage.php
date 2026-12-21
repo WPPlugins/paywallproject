@@ -53,6 +53,23 @@ final class SubscribersPage extends BasePage {
 	}
 
 	/**
+	 * The list table, made when the screen loads.
+	 *
+	 * @var SubscribersListTable|null
+	 */
+	private ?SubscribersListTable $table = null;
+
+	/**
+	 * Make the list table before the admin header prints, so its columns
+	 * reach Screen Options and each admin can hide the ones they don't need.
+	 *
+	 * @return void
+	 */
+	public function on_load(): void {
+		$this->table = new SubscribersListTable();
+	}
+
+	/**
 	 * Handle delete actions early, before AdminShell outputs HTML.
 	 */
 	public function maybe_handle_delete(): void {
@@ -95,7 +112,7 @@ final class SubscribersPage extends BasePage {
 		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( (string) $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch.
 
 		// Process bulk actions first (before any output) to allow redirects.
-		$table = new SubscribersListTable();
+		$table = $this->table ?? new SubscribersListTable();
 		$table->process_bulk_action();
 
 		$this->maybe_render_settings_notice();
@@ -139,7 +156,10 @@ final class SubscribersPage extends BasePage {
 		$table->search_box( __( 'Search subscribers', 'paywallproject' ), 'ppaccess-subscriber' );
 		echo '</div>';
 		echo '</div>';
+		// Scrolls sideways instead of squeezing the columns on a narrow screen.
+		echo '<div class="ppaccess-subscribers-scroll">';
 		$table->display();
+		echo '</div>';
 		echo '</form>';
 	}
 

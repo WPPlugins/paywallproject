@@ -1116,7 +1116,7 @@ final class CheckoutRenderer {
 	/**
 	 * The optional "Add to your order" list: the levels and products this
 	 * level offers (never for an add-on or a free level). Prints nothing
-	 * when the level offers nothing.
+	 * when the level offers nothing, or offers it in My Account only.
 	 *
 	 * @param mixed $level     Level being bought.
 	 * @param bool  $logged_in Whether the buyer is signed in.
@@ -1124,7 +1124,7 @@ final class CheckoutRenderer {
 	 */
 	private function render_extras( $level, bool $logged_in ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Kept for callers that know the state.
 		static $printed = false;
-		if ( $printed || ! $level instanceof \PaywallProjectAccess\Domain\Level || $level->addon || $level->is_free() || ( array() === $level->offer_levels && ( array() === $level->offer_extras || ! \PaywallProjectAccess\Extras\ExtraRepository::any_on_sale() ) ) ) {
+		if ( $printed || ! $level instanceof \PaywallProjectAccess\Domain\Level || $level->addon || $level->is_free() || $level->addons_account_only || ( array() === $level->offer_levels && ( array() === $level->offer_extras || ! \PaywallProjectAccess\Extras\ExtraRepository::any_on_sale() ) ) ) {
 			return;
 		}
 		$html = \PaywallProjectAccess\Plugin::instance()->container()->get( \PaywallProjectAccess\Frontend\ExtrasView::class )->checkout_section( get_current_user_id(), $level->id );

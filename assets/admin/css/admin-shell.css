@@ -25,6 +25,13 @@
 }
 
 #wpcontent { padding-left: 0; }
+/* WordPress floats the Screen Options tab right, and the grid below makes room
+ * for it, leaving an empty column down the page. Pin it in the header corner. */
+#wpbody-content { position: relative; }
+#screen-meta-links { position: absolute; top: 0; right: 20px; z-index: 2; }
+#screen-meta-links .show-settings { margin: 0; }
+/* On a phone the list shows one column per row, so there is nothing to pick. */
+@media (max-width: 782px) { #screen-meta-links, #screen-meta { display: none !important; } }
 .ppaccess-admin {
 	background: var(--ppaccess-bg); margin: 0; min-height: calc(100vh - 32px);
 	color: var(--ppaccess-text); display: grid;

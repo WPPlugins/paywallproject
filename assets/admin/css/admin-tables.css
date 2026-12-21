@@ -20,6 +20,25 @@
 .ppaccess-admin .ppaccess-status-refunded { background: #f3f4f6; color: #4b5563; }
 .ppaccess-admin .ppaccess-status-partially_refunded { background: #fef3c7; color: #92400e; }
 
+/* Subscribers list: New and Renewed badges next to the last payment. */
+.ppaccess-admin .ppaccess-payment-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.ppaccess-admin .ppaccess-payment-badge--new { background: #dcfce7; color: #166534; }
+.ppaccess-admin .ppaccess-payment-badge--renewed { background: #dbeafe; color: #1e40af; }
+.ppaccess-admin .wp-list-table.subscribers .column-last_payment .ppaccess-payment-badge { display: table; margin: 4px 0 0; }
+/* Share the width so dates fit on one line on a wide screen and Email
+ * keeps the most room. Below 760px the table scrolls sideways rather than
+ * squeezing eight columns. Desktop only: below 783px WordPress folds the
+ * table into one column per row and these widths would squeeze it. */
+@media (min-width: 783px) {
+	.ppaccess-admin .ppaccess-subscribers-scroll { overflow-x: auto; }
+	.ppaccess-admin .wp-list-table.subscribers { min-width: 760px; }
+	.ppaccess-admin .wp-list-table.subscribers .column-email { width: 20%; }
+	.ppaccess-admin .wp-list-table.subscribers .column-status { width: 9%; }
+	.ppaccess-admin .wp-list-table.subscribers .column-expires,
+	.ppaccess-admin .wp-list-table.subscribers .column-created,
+	.ppaccess-admin .wp-list-table.subscribers .column-last_payment { width: 14.5%; }
+}
+
 /* Transaction detail page */
 .ppaccess-admin .ppaccess-txn-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .ppaccess-admin .ppaccess-txn-hero-icon {

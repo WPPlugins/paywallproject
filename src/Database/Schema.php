@@ -99,6 +99,7 @@ final class Schema {
 				offer_levels LONGTEXT NULL,
 				offer_extras LONGTEXT NULL,
 				include_levels LONGTEXT NULL,
+				addons_account_only TINYINT(1) NOT NULL DEFAULT 0,
 				addon_sale_price DECIMAL(12,2) NULL,
 				addon_sale_starts DATETIME NULL,
 				addon_sale_ends DATETIME NULL,

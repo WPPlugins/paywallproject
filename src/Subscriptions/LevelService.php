@@ -202,6 +202,7 @@ final class LevelService {
 			'offer_levels'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_levels'] ?? array() ) ) ) ) ),
 			'offer_extras'           => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['offer_extras'] ?? array() ) ) ) ) ),
 			'include_levels'         => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $post['include_levels'] ?? array() ) ) ) ) ),
+			'addons_account_only'    => 'account' === ( $post['addons_offer_at'] ?? '' ) ? 1 : 0,
 			'addon_sale_price'       => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : round( (float) $post['addon_sale_price'], 2 ),
 			'addon_sale_starts'      => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : SalePrice::local_time( sanitize_text_field( (string) ( $post['addon_sale_starts'] ?? '' ) ) ),
 			'addon_sale_ends'        => '' === trim( (string) ( $post['addon_sale_price'] ?? '' ) ) ? null : SalePrice::local_time( sanitize_text_field( (string) ( $post['addon_sale_ends'] ?? '' ) ) ),
@@ -252,7 +253,7 @@ final class LevelService {
 	 *                                      payment_type (recurring, one_time, free), interval,
 	 *                                      interval_count, trial_days, hidden_from_subscribe,
 	 *                                      group_accounts, group_seats, article_gifts, article_gifts_quota,
-	 *                                      article_gifts_scope, article_gifts_terms, addon.
+	 *                                      article_gifts_scope, article_gifts_terms, addon, addons_account_only.
 	 * @return array<string,mixed>
 	 * @throws OperationException When the change contradicts itself or the level.
 	 */
@@ -278,7 +279,7 @@ final class LevelService {
 				$data[ $key ] = max( 0, (int) $changes[ $key ] );
 			}
 		}
-		foreach ( array( 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'addon' ) as $key ) {
+		foreach ( array( 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'addon', 'addons_account_only' ) as $key ) {
 			if ( array_key_exists( $key, $changes ) ) {
 				$data[ $key ] = $changes[ $key ];
 			}

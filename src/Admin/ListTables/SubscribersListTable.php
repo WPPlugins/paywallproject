@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 use PaywallProjectAccess\Admin\Queries\SubscriberQuery;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Subscriptions\TransactionRepository;
 
 if ( ! class_exists( 'WP_List_Table' ) ) {
 	require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
@@ -26,6 +27,16 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
  * @package PaywallProjectAccess
  */
 final class SubscribersListTable extends \WP_List_Table {
+
+	/** How long a payment keeps its New or Renewed badge. */
+	public const BADGE_DAYS = 7;
+
+	/**
+	 * Latest subscription payment of each reader on this page.
+	 *
+	 * @var array<int,array{at:int,kind:string}>
+	 */
+	private array $payments = array();
 
 	/**
 	 * Constructor.
@@ -47,26 +58,29 @@ final class SubscribersListTable extends \WP_List_Table {
 	 */
 	public function get_columns(): array {
 		return array(
-			'cb'      => '<input type="checkbox" />',
-			'email'   => __( 'Email', 'paywallproject' ),
-			'name'    => __( 'Name', 'paywallproject' ),
-			'level'   => __( 'Level', 'paywallproject' ),
-			'status'  => __( 'Status', 'paywallproject' ),
-			'expires' => __( 'Expires', 'paywallproject' ),
-			'created' => __( 'Joined', 'paywallproject' ),
+			'cb'           => '<input type="checkbox" />',
+			'email'        => __( 'Email', 'paywallproject' ),
+			'name'         => __( 'Name', 'paywallproject' ),
+			'level'        => __( 'Level', 'paywallproject' ),
+			'status'       => __( 'Status', 'paywallproject' ),
+			'expires'      => __( 'Expires', 'paywallproject' ),
+			'created'      => __( 'Joined', 'paywallproject' ),
+			'last_payment' => __( 'Last paid', 'paywallproject' ),
 		);
 	}
 
 	/**
-	 * Returns the sortable columns.
+	 * Returns the sortable columns. The values are SubscriberQuery::ORDERBY
+	 * entries.
 	 *
 	 * @return array<string,array<int,mixed>>
 	 */
 	protected function get_sortable_columns(): array {
 		return array(
-			'name'    => array( 'display_name', false ),
-			'email'   => array( 'user_email', false ),
-			'created' => array( 'user_registered', true ),
+			'name'         => array( 'display_name', false ),
+			'email'        => array( 'user_email', false ),
+			'created'      => array( 'user_registered', true ),
+			'last_payment' => array( 'last_payment', true ),
 		);
 	}
 
@@ -145,7 +159,7 @@ final class SubscribersListTable extends \WP_List_Table {
 	 * @return void
 	 */
 	public function prepare_items(): void {
-		$this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns() );
+		$this->_column_headers = array( $this->get_columns(), get_hidden_columns( $this->screen ), $this->get_sortable_columns() );
 
 		$per_page = 25;
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Level IDs are sanitized via SubscriberLevelFilter::parse_ids() (absint).
@@ -156,18 +170,23 @@ final class SubscribersListTable extends \WP_List_Table {
 		$level_ids = isset( $_GET['ppaccess_level'] )
 			? SubscriberLevelFilter::parse_ids( wp_unslash( $_GET['ppaccess_level'] ) )
 			: array();
+		$orderby   = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( (string) $_GET['orderby'] ) ) : 'user_registered';
+		$order     = isset( $_GET['order'] ) && 'asc' === sanitize_key( wp_unslash( (string) $_GET['order'] ) ) ? 'ASC' : 'DESC';
 		// phpcs:enable
 
-		$result      = ( new SubscriberQuery() )->query(
+		$result         = ( new SubscriberQuery() )->query(
 			array(
 				'status'    => $status,
 				'level_ids' => $level_ids,
 				'search'    => $search,
 				'page'      => $paged,
 				'per_page'  => $per_page,
+				'orderby'   => $orderby,
+				'order'     => $order,
 			)
 		);
-		$this->items = $result['items'];
+		$this->items    = $result['items'];
+		$this->payments = ( new TransactionRepository() )->latest_subscription_payments( array_map( static fn( $user ): int => (int) $user->ID, $this->items ) );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $result['total'],
@@ -336,6 +355,44 @@ final class SubscribersListTable extends \WP_List_Table {
 	public function column_created( $item ): string {
 		$ts = strtotime( $item->user_registered );
 		return $ts ? esc_html( wp_date( get_option( 'date_format' ), $ts ) ) : '—';
+	}
+
+	/**
+	 * Renders the last payment column: the date of the latest subscription
+	 * payment, with a New or Renewed badge when it is recent.
+	 *
+	 * @param mixed $item Row data.
+	 * @return string
+	 */
+	public function column_last_payment( $item ): string {
+		$payment = $this->payments[ (int) $item->ID ] ?? null;
+		if ( null === $payment ) {
+			return '—';
+		}
+		$out   = esc_html( (string) wp_date( (string) get_option( 'date_format' ), $payment['at'] ) );
+		$badge = self::badge( $payment, time() );
+		return '' !== $badge ? $out . ' ' . $badge : $out;
+	}
+
+	/**
+	 * The New or Renewed badge for a payment made in the last BADGE_DAYS
+	 * days. A plan change gets none.
+	 *
+	 * @param array{at:int,kind:string} $payment Latest payment.
+	 * @param int                       $now     Current time.
+	 * @return string HTML, or '' for no badge.
+	 */
+	public static function badge( array $payment, int $now ): string {
+		if ( $payment['at'] < $now - self::BADGE_DAYS * DAY_IN_SECONDS ) {
+			return '';
+		}
+		if ( TransactionRepository::KIND_NEW === $payment['kind'] ) {
+			return '<span class="ppaccess-payment-badge ppaccess-payment-badge--new">' . esc_html__( 'New', 'paywallproject' ) . '</span>';
+		}
+		if ( TransactionRepository::KIND_RENEWAL === $payment['kind'] ) {
+			return '<span class="ppaccess-payment-badge ppaccess-payment-badge--renewed">' . esc_html__( 'Renewed', 'paywallproject' ) . '</span>';
+		}
+		return '';
 	}
 
 	/**

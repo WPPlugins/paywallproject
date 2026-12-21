@@ -12,15 +12,24 @@ namespace PaywallProjectAccess\Admin\Queries;
 use PaywallProjectAccess\Admin\SubscriberSearch;
 use PaywallProjectAccess\Admin\ListTables\SubscriberLevelFilter;
 use PaywallProjectAccess\Domain\Subscriber;
+use PaywallProjectAccess\Subscriptions\TransactionRepository;
 use PaywallProjectAccess\Support\Capabilities;
 
 /** Subscriber list query. */
 final class SubscriberQuery {
 
 	/**
+	 * Sort keys: the user columns the Subscribers list has always sorted by
+	 * (so old bookmarked URLs keep working), plus last_payment, which joins
+	 * each reader's latest subscription payment.
+	 */
+	public const ORDERBY = array( 'user_registered', 'display_name', 'user_email', 'last_payment' );
+
+	/**
 	 * Fetch one page with the same filters as wp-admin.
 	 *
-	 * @param array<string,mixed> $filters Status, level_ids, search, page, per_page, subscribers_only.
+	 * @param array<string,mixed> $filters Status, level_ids, search, page, per_page, subscribers_only,
+	 *                                     orderby (one of ORDERBY, default user_registered) and order (ASC|DESC, default DESC).
 	 * @return array{items:array,total:int}
 	 */
 	public function query( array $filters = array() ): array {
@@ -28,12 +37,22 @@ final class SubscriberQuery {
 		$level_ids = SubscriberLevelFilter::parse_ids( $filters['level_ids'] ?? array() );
 		$search    = (string) ( $filters['search'] ?? '' );
 		$order     = 'ASC' === strtoupper( (string) ( $filters['order'] ?? 'DESC' ) ) ? 'ASC' : 'DESC';
-		$inject    = static function ( \WP_User_Query $query ) use ( $search ): void {
+		$orderby   = (string) ( $filters['orderby'] ?? 'user_registered' );
+		$orderby   = in_array( $orderby, self::ORDERBY, true ) ? $orderby : 'user_registered';
+		$payments  = 'last_payment' === $orderby ? ( new TransactionRepository() )->latest_subscription_payment_table() : '';
+		$inject    = static function ( \WP_User_Query $query ) use ( $search, $payments, $order ): void {
 			$where = SubscriberSearch::where_clause( $search );
 			if ( '' !== $where ) {
 				$query->query_where .= ' AND ' . $where;
 			}
+			if ( '' !== $payments ) {
+				global $wpdb;
+				// Readers who never paid go last in either direction.
+				$query->query_from   .= " LEFT JOIN ( {$payments} ) AS ppaccess_last_payment ON ppaccess_last_payment.user_id = {$wpdb->users}.ID";
+				$query->query_orderby = "ORDER BY ppaccess_last_payment.last_paid IS NULL ASC, ppaccess_last_payment.last_paid {$order}, {$wpdb->users}.user_registered {$order}, {$wpdb->users}.ID {$order}";
+			}
 		};
+		$column    = 'last_payment' === $orderby ? 'user_registered' : $orderby;
 		$args      = array(
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Subscriber list filters by plugin-owned user meta.
 			'meta_query'  => array(
@@ -43,8 +62,8 @@ final class SubscriberQuery {
 			'paged'       => max( 1, (int) ( $filters['page'] ?? 1 ) ),
 			'count_total' => true,
 			'orderby'     => array(
-				'user_registered' => $order,
-				'ID'              => $order,
+				$column => $order,
+				'ID'    => $order,
 			),
 			'order'       => $order,
 		);

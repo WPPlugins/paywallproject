@@ -18,7 +18,7 @@ use PaywallProjectAccess\Domain\Subscriber;
  * (string[]), columns ([{key, label}]), date_format, zip_plus4 (bool),
  * bom (bool), format (csv|xlsx), name_fallback (bool), address_source
  * (shipping_billing|shipping), require_address (bool: leave out subscribers
- * with no mailing address), sort (zip|account|name), pinned (bool: show
+ * with no mailing address), sort (zip|account|name|last_payment), pinned (bool: show
  * as a quick button on the Subscribers page) and button_style
  * (default|red|primary: how that quick button looks), email_recipients
  * (string[]: who gets the file by email, at most MAX_RECIPIENTS) and
@@ -50,7 +50,7 @@ final class ExportTemplates {
 
 	public const STATUSES   = array( Subscriber::STATUS_ACTIVE, Subscriber::STATUS_TRIALING, Subscriber::STATUS_PENDING_CANCEL, Subscriber::STATUS_PAST_DUE, Subscriber::STATUS_CANCELED, Subscriber::STATUS_EXPIRED, Subscriber::STATUS_PENDING );
 	public const DATE_FORMS = array( 'n/j/y', 'm/d/Y', 'n/j/Y', 'Y-m-d', 'F j, Y' );
-	public const SORTS      = array( 'zip', 'name', 'account' );
+	public const SORTS      = array( 'zip', 'name', 'account', 'last_payment' );
 	public const ADDRESSES  = array( 'shipping_billing', 'shipping' );
 	public const FORMATS    = array( 'csv', 'xlsx' );
 
@@ -94,6 +94,7 @@ final class ExportTemplates {
 		'status'        => 'Status',
 		'start_date'    => 'Start date',
 		'expires'       => 'Expires',
+		'last_payment'  => 'Last payment',
 	);
 
 	/**
@@ -125,6 +126,7 @@ final class ExportTemplates {
 			'status'        => __( 'Status', 'paywallproject' ),
 			'start_date'    => __( 'Start date', 'paywallproject' ),
 			'expires'       => __( 'Expires', 'paywallproject' ),
+			'last_payment'  => __( 'Last payment', 'paywallproject' ),
 		);
 	}
 

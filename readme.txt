@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.10.0
+Stable tag: 4.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,13 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 6. The subscribers list with search, filters, and bulk actions.
 
 == Changelog ==
+
+= 4.11.0 =
+* Feature: Last paid on Subscribers — a new column shows when each reader last paid, with a New or Renewed badge for a week, and sorts newest first. Existing columns and sorting stay as they were, any column can be hidden from Screen Options, and export templates can sort by last payment and include it as a column.
+* Feature: Add-ons in My Account only — a level can offer its add-ons from My Account only, keeping checkout short. Set it per level under Add-ons at checkout → Where to offer them.
+* Improvement: Newsletter Glue "Sync all subscribers" is much faster — it runs in larger batches back to back, keeps going on its own while Tools is open, and shows live progress. You can leave the page: it carries on in the background.
+* Improvement: Admin payment emails now label Authorize.net renewals as renewals.
+* Fix: Authorize.net — cancelling a subscription no longer stops integrations (Zapier, Mailchimp, CRMs) and stats from hearing about the change.
 
 = 4.10.0 =
 * Feature: Givebutter and Little Green Light sync — add subscribers as Givebutter contacts or Little Green Light constituents, tagged (Givebutter) or grouped (Little Green Light) by level and status, and record each payment as a transaction or gift. Off by default, under Settings → Givebutter and Settings → Little Green Light. Tools adds the subscribers and past payments you already have.

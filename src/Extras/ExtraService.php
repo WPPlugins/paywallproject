@@ -1062,13 +1062,17 @@ class ExtraService {
 	}
 
 	/**
-	 * Which levels offer each product at checkout.
+	 * Which levels offer each product at checkout. A level that offers its
+	 * add-ons in My Account only offers none here.
 	 *
 	 * @return array<int,int[]> Level ids by product id.
 	 */
 	public function gift_offers(): array {
 		$offers = array();
 		foreach ( $this->levels()->all() as $level ) {
+			if ( $level->addons_account_only ) {
+				continue;
+			}
 			foreach ( $level->offer_extras as $extra_id ) {
 				$offers[ (int) $extra_id ][] = $level->id;
 			}

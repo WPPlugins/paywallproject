@@ -189,6 +189,9 @@ final class AdminMenu {
 				array( $page, 'render' )
 			);
 			$this->page_map[ $hook ] = $page;
+			if ( $hook && method_exists( $page, 'on_load' ) ) {
+				add_action( 'load-' . $hook, array( $page, 'on_load' ) );
+			}
 		}
 
 		$this->badge_shipping();

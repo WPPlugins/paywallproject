@@ -14,12 +14,14 @@ namespace PaywallProjectAccess\Export;
 use PaywallProjectAccess\Domain\Level;
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\TransactionRepository;
 
 /**
  * Loads subscriber records, then filters, formats and sorts them.
  *
  * A record is a flat array: user_id, email, login, display_name, first_name,
- * last_name, phone, level_id, status, expires, start, shipping (array),
+ * last_name, phone, level_id, status, expires, start, last_payment (Unix
+ * time of the latest subscription payment, 0 for none), shipping (array),
  * billing (array).
  */
 final class ExportTemplateBuilder {
@@ -79,7 +81,8 @@ final class ExportTemplateBuilder {
 		if ( array() === $ids ) {
 			return array();
 		}
-		$out = array();
+		$paid = ( new TransactionRepository() )->latest_subscription_payment_times();
+		$out  = array();
 		foreach ( array_chunk( $ids, 500 ) as $chunk ) {
 			update_meta_cache( 'user', $chunk );
 			$users = get_users(
@@ -103,6 +106,7 @@ final class ExportTemplateBuilder {
 					'status'       => (string) get_user_meta( $id, Subscriber::META_STATUS, true ),
 					'expires'      => (int) get_user_meta( $id, Subscriber::META_EXPIRES, true ),
 					'start'        => self::start_time( $id, (string) $user->user_registered ),
+					'last_payment' => $paid[ $id ] ?? 0,
 					'shipping'     => (array) get_user_meta( $id, '_ppaccess_shipping_address', true ),
 					'billing'      => (array) get_user_meta( $id, '_ppaccess_address', true ),
 				);
@@ -164,6 +168,13 @@ final class ExportTemplateBuilder {
 			static function ( array $a, array $b ) use ( $sort, $shipping_only ): int {
 				if ( 'account' === $sort ) {
 					return (int) $a['user_id'] <=> (int) $b['user_id'];
+				}
+				if ( 'last_payment' === $sort ) {
+					// Newest first; readers who never paid go last, by name.
+					$by_payment = (int) ( $b['last_payment'] ?? 0 ) <=> (int) ( $a['last_payment'] ?? 0 );
+					if ( 0 !== $by_payment ) {
+						return $by_payment;
+					}
 				}
 				if ( 'zip' === $sort ) {
 					// Sort by the ZIP that is printed, from the same address.
@@ -330,7 +341,8 @@ final class ExportTemplateBuilder {
 				return (string) ( $level_names[ (int) ( $record['level_id'] ?? 0 ) ] ?? '' );
 			case 'start_date':
 			case 'expires':
-				$ts = (int) ( $record[ 'start_date' === $key ? 'start' : 'expires' ] ?? 0 );
+			case 'last_payment':
+				$ts = (int) ( $record[ 'start_date' === $key ? 'start' : $key ] ?? 0 );
 				return $ts > 0 ? (string) wp_date( (string) $tpl['date_format'], $ts ) : '';
 		}
 		return '';

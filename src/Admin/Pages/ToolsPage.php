@@ -18,6 +18,7 @@ use PaywallProjectAccess\Export\ExportTemplates;
 use PaywallProjectAccess\Integrations\Crm\CrmServices;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
+use PaywallProjectAccess\Admin\FormHandlers\NewsletterGlueBackfillStepHandler;
 use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -982,6 +983,7 @@ final class ToolsPage extends BasePage {
 						<option value="zip" <?php selected( $tpl['sort'], 'zip' ); ?>><?php esc_html_e( 'ZIP, then last name', 'paywallproject' ); ?></option>
 						<option value="name" <?php selected( $tpl['sort'], 'name' ); ?>><?php esc_html_e( 'Last name', 'paywallproject' ); ?></option>
 						<option value="account" <?php selected( $tpl['sort'], 'account' ); ?>><?php esc_html_e( 'Account number', 'paywallproject' ); ?></option>
+						<option value="last_payment" <?php selected( $tpl['sort'], 'last_payment' ); ?>><?php esc_html_e( 'Last payment, newest first', 'paywallproject' ); ?></option>
 					</select>
 				</div>
 			</div>
@@ -1265,6 +1267,58 @@ final class ToolsPage extends BasePage {
 	}
 
 	/**
+	 * While a Newsletter Glue sync runs, run its batches from this page one
+	 * after another (WP-Cron alone waits for site visits) and show progress.
+	 *
+	 * @return void
+	 */
+	private function render_newsletter_glue_sync_script(): void {
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		( function () {
+			var line = document.querySelector( '[data-ppaccess-ng-sync="running"]' );
+			if ( ! line ) { return; }
+			var i18n = __PPACCESS_I18N__;
+			var misses = 0;
+			function fill( d ) {
+				var v = [ d.running ? i18n.running : i18n.lastRun, d.processed, d.total, d.added, d.updated, d.skipped, d.failed ];
+				return i18n.line.replace( /%(\d)\$[sd]/g, function ( m, n ) { return String( v[ n - 1 ] ); } );
+			}
+			function step() {
+				var body = new URLSearchParams();
+				body.set( 'action', 'ppaccess_newsletter_glue_backfill_step' );
+				body.set( '_ajax_nonce', line.dataset.nonce );
+				fetch( line.dataset.ajax, { method: 'POST', credentials: 'same-origin', body: body } )
+					.then( function ( r ) { return r.json(); } )
+					.then( function ( res ) {
+						if ( ! res || ! res.success ) { throw new Error( 'failed' ); }
+						misses = 0;
+						line.textContent = fill( res.data );
+						if ( res.data.running ) {
+							step();
+						} else {
+							window.location.reload();
+						}
+					} )
+					// A hiccup: try again shortly. After a few, the background batches finish it.
+					.catch( function () { if ( ++misses < 5 ) { window.setTimeout( step, 3000 ); } } );
+			}
+			step();
+		} )();
+		PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_I18N__' => array(
+					/* translators: 1: run status, 2: people processed, 3: total people, 4: added, 5: updated, 6: skipped, 7: failed. */
+					'line'    => __( '%1$s: %2$d of %3$d processed — %4$d added, %5$d updated, %6$d skipped, %7$d failed.', 'paywallproject' ),
+					'running' => __( 'Running', 'paywallproject' ),
+					'lastRun' => __( 'Last run', 'paywallproject' ),
+				),
+			)
+		);
+	}
+
+	/**
 	 * Render the "Sync to Newsletter Glue" card, with the progress of the
 	 * current or last run.
 	 *
@@ -1285,7 +1339,7 @@ final class ToolsPage extends BasePage {
 				<?php esc_html_e( 'Adds the subscribers you already have to your Newsletter Glue list and fills in their subscription details. New changes sync on their own; run this once after turning the sync on, or again if the list gets out of step. People who were removed from the list in Newsletter Glue are not added back, and nobody is unsubscribed or resubscribed.', 'paywallproject' ); ?>
 			</p>
 			<?php if ( array() !== $state ) : ?>
-				<p class="description">
+				<p class="description" data-ppaccess-ng-sync="<?php echo $running ? 'running' : 'idle'; ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( NewsletterGlueBackfillStepHandler::ACTION ) ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
 					<?php
 					echo esc_html(
 						sprintf(
@@ -1302,6 +1356,10 @@ final class ToolsPage extends BasePage {
 					);
 					?>
 				</p>
+				<?php if ( $running ) : ?>
+					<p class="description"><?php esc_html_e( 'It goes fastest with this page open. You can leave: it carries on in the background.', 'paywallproject' ); ?></p>
+					<?php $this->render_newsletter_glue_sync_script(); ?>
+				<?php endif; ?>
 			<?php endif; ?>
 			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'ppaccess_newsletter_glue_backfill' ); ?>

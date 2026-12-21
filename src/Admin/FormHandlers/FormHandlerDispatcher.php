@@ -124,6 +124,11 @@ final class FormHandlerDispatcher {
 		}
 		$this->container->get( EEditionBatchHandler::class )->register();
 
+		if ( ! $this->container->has( NewsletterGlueBackfillStepHandler::class ) ) {
+			$this->container->factory( NewsletterGlueBackfillStepHandler::class, static fn( Container $c ) => new NewsletterGlueBackfillStepHandler( $c ) );
+		}
+		$this->container->get( NewsletterGlueBackfillStepHandler::class )->register();
+
 		if ( ! $this->container->has( McpSetupHandler::class ) ) {
 			$this->container->factory( McpSetupHandler::class, static fn( Container $c ) => new McpSetupHandler( $c ) );
 		}

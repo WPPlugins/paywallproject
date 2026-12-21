@@ -677,7 +677,7 @@ final class Plugin {
 		// on the same action start firing outbound requests.
 		add_action(
 			'ppaccess_subscriber_status_changed',
-			function ( int $user_id, string $new_status, string $old_status, string $source ): void {
+			function ( int $user_id, string $new_status, string $old_status, string $source = 'system' ): void {
 				$this->container->get( AnalyticsEvents::class )->status_changed( $user_id, $new_status, $old_status, $source );
 			},
 			5,

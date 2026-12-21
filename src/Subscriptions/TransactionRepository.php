@@ -18,6 +18,10 @@ namespace PaywallProjectAccess\Subscriptions;
  */
 final class TransactionRepository {
 
+	public const KIND_NEW         = 'new';
+	public const KIND_RENEWAL     = 'renewal';
+	public const KIND_PLAN_CHANGE = 'plan_change';
+
 	/**
 	 * Get the database table name.
 	 *
@@ -239,6 +243,116 @@ final class TransactionRepository {
 				$from,
 				$to
 			)
+		);
+	}
+
+	/**
+	 * What a payment was for: 'renewal', 'plan_change' or 'new'.
+	 *
+	 * Stripe says which on the invoice (billing_reason). WooCommerce renewal
+	 * orders are flagged `renewal` and Authorize.net renewals `type: renewal`
+	 * when they are recorded. Anything else, such as a checkout or a one-time
+	 * purchase, is a new subscription.
+	 *
+	 * @param array<string,mixed> $transaction Transaction row; metadata may still be JSON.
+	 * @return string
+	 */
+	public static function payment_kind( array $transaction ): string {
+		$metadata = $transaction['metadata'] ?? array();
+		if ( is_string( $metadata ) ) {
+			$metadata = json_decode( $metadata, true );
+		}
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$reason   = (string) ( $metadata['billing_reason'] ?? '' );
+
+		if ( 'subscription_cycle' === $reason || ! empty( $metadata['renewal'] ) || 'renewal' === ( $metadata['type'] ?? '' ) ) {
+			return self::KIND_RENEWAL;
+		}
+		if ( 'subscription_update' === $reason ) {
+			return self::KIND_PLAN_CHANGE;
+		}
+		return self::KIND_NEW;
+	}
+
+	/**
+	 * Each reader's latest subscription payment: when it was made and what
+	 * it was for (see payment_kind()).
+	 *
+	 * A subscription payment is one that kept money (succeeded or partly
+	 * refunded), for a level, by a reader. Gifts (no reader), add-on extras
+	 * (no level), free trials and fully refunded payments do not count.
+	 *
+	 * @param int[] $user_ids Users to look up.
+	 * @return array<int,array{at:int,kind:string}> By user ID; users with no payment are left out.
+	 */
+	public function latest_subscription_payments( array $user_ids ): array {
+		global $wpdb;
+		$user_ids = array_values( array_unique( array_filter( array_map( 'intval', $user_ids ) ) ) );
+		if ( array() === $user_ids ) {
+			return array();
+		}
+		$placeholders = implode( ', ', array_fill( 0, count( $user_ids ), '%d' ) );
+		$rows         = (array) $wpdb->get_results(
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- One %d placeholder per user ID.
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One %d placeholder per user ID.
+				"SELECT user_id, created_at, metadata FROM %i WHERE status IN ( %s, %s ) AND amount > 0 AND level_id > 0 AND user_id IN ( {$placeholders} ) ORDER BY created_at DESC, id DESC",
+				$this->table(),
+				'succeeded',
+				'partially_refunded',
+				...$user_ids
+			),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( $rows as $row ) {
+			$user_id = (int) ( $row['user_id'] ?? 0 );
+			if ( isset( $out[ $user_id ] ) ) {
+				continue;
+			}
+			$at = strtotime( (string) ( $row['created_at'] ?? '' ) . ' UTC' );
+			if ( false === $at ) {
+				continue;
+			}
+			$out[ $user_id ] = array(
+				'at'   => $at,
+				'kind' => self::payment_kind( $row ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * When every reader last made a subscription payment (same rule as
+	 * latest_subscription_payments()).
+	 *
+	 * @return array<int,int> Unix time by user ID.
+	 */
+	public function latest_subscription_payment_times(): array {
+		global $wpdb;
+		$rows = (array) $wpdb->get_results( $this->latest_subscription_payment_table(), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared in latest_subscription_payment_table().
+		$out  = array();
+		foreach ( $rows as $row ) {
+			$at = strtotime( (string) ( $row['last_paid'] ?? '' ) . ' UTC' );
+			if ( false !== $at ) {
+				$out[ (int) $row['user_id'] ] = $at;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * A derived table of each reader's latest subscription payment, with
+	 * columns user_id and last_paid, to join a user query on.
+	 *
+	 * @return string SQL, already prepared.
+	 */
+	public function latest_subscription_payment_table(): string {
+		global $wpdb;
+		return (string) $wpdb->prepare(
+			'SELECT user_id, MAX(created_at) AS last_paid FROM %i WHERE status IN ( %s, %s ) AND amount > 0 AND level_id > 0 AND user_id > 0 GROUP BY user_id',
+			$this->table(),
+			'succeeded',
+			'partially_refunded'
 		);
 	}
 

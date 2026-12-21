@@ -88,6 +88,7 @@ final class Level {
 	 * @param float|null  $addon_sale_price  Sale price when bought as an add-on, or null for none.
 	 * @param int|null    $addon_sale_starts When that sale starts (timestamp), or null.
 	 * @param int|null    $addon_sale_ends   When that sale ends (timestamp), or null.
+	 * @param bool        $addons_account_only Offer this level's add-ons in My Account only, not at checkout.
 	 */
 	public function __construct(
 		public int $id,
@@ -157,6 +158,7 @@ final class Level {
 		public ?float $addon_sale_price = null,
 		public ?int $addon_sale_starts = null,
 		public ?int $addon_sale_ends = null,
+		public bool $addons_account_only = false,
 	) {}
 
 	/**
@@ -233,6 +235,7 @@ final class Level {
 			addon_sale_price: $addon_sale->sale,
 			addon_sale_starts: $addon_sale->starts,
 			addon_sale_ends: $addon_sale->ends,
+			addons_account_only: ! empty( $row['addons_account_only'] ),
 		);
 	}
 
@@ -346,6 +349,7 @@ final class Level {
 			'addon_sale_price'       => $this->addon_sale_price,
 			'addon_sale_starts'      => $this->addon_sale_starts,
 			'addon_sale_ends'        => $this->addon_sale_ends,
+			'addons_account_only'    => $this->addons_account_only,
 		);
 	}
 

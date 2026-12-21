@@ -266,6 +266,16 @@ final class SubscribeIntentController extends RestController {
 		if ( array() === $picks || $user_id <= 0 ) {
 			return $result;
 		}
+		// A level that offers its add-ons in My Account only takes none at
+		// checkout. Check the level being bought: the reader's saved level can
+		// still be their old one, or none, when this runs.
+		$levels = $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class );
+		$slug   = sanitize_key( (string) ( $request->get_param( 'level' ) ?? '' ) );
+		$plan   = '' !== $slug ? $levels->find_by_slug( $slug ) : null;
+		$plan ??= $levels->find( (int) get_user_meta( $user_id, \PaywallProjectAccess\Domain\Subscriber::META_LEVEL_ID, true ) );
+		if ( null !== $plan && $plan->addons_account_only ) {
+			return $result;
+		}
 		try {
 			$raw_pm = sanitize_text_field( (string) ( $request->get_param( 'payment_method' ) ?? '' ) );
 			// Accept.js nonces are single-use and were already consumed by the plan checkout;

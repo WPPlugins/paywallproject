@@ -31,7 +31,7 @@ use WP_Error;
  */
 final class LevelAbilities {
 
-	private const SUMMARY_FIELDS = array( 'id', 'slug', 'name', 'price', 'currency', 'interval', 'interval_count', 'recurring', 'trial_days', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'offer_levels', 'offer_extras', 'include_levels', 'position', 'status' );
+	private const SUMMARY_FIELDS = array( 'id', 'slug', 'name', 'price', 'currency', 'interval', 'interval_count', 'recurring', 'trial_days', 'hidden_from_subscribe', 'group_accounts', 'article_gifts', 'offer_levels', 'offer_extras', 'addons_account_only', 'include_levels', 'position', 'status' );
 
 	/**
 	 * Definitions this class contributes.
@@ -193,6 +193,10 @@ final class LevelAbilities {
 								'minimum' => 1,
 							),
 							'description' => __( 'Add-ons at checkout: ids of products (list-extras) a reader buying this one may add. Replaces the whole list; an empty list offers none.', 'paywallproject' ),
+						),
+						'addons_account_only'   => array(
+							'type'        => 'boolean',
+							'description' => __( 'True offers this level\'s add-ons (offer_levels and offer_extras) in My Account only, not at checkout. False, the default, offers them in both places.', 'paywallproject' ),
 						),
 						'include_levels'        => array(
 							'type'        => 'array',

@@ -11,6 +11,7 @@ namespace PaywallProjectAccess\Emails;
 
 use PaywallProjectAccess\Domain\Subscriber;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
+use PaywallProjectAccess\Subscriptions\TransactionRepository;
 use PaywallProjectAccess\Support\CurrencyFormatter;
 use WP_User;
 
@@ -138,10 +139,8 @@ final class AdminNotifications {
 	 * What a payment was for, in words an admin reads at a glance: a new
 	 * subscription, a renewal or a plan change.
 	 *
-	 * Stripe says which on the invoice (billing_reason), and WooCommerce
-	 * renewal orders are flagged when they are recorded. Anything else, such
-	 * as a checkout or a one-time purchase, is a new subscription. Add-on
-	 * payments say so, so they are not mistaken for the reader's main plan.
+	 * TransactionRepository::payment_kind() decides which. Add-on payments
+	 * say so, so they are not mistaken for the reader's main plan.
 	 *
 	 * @param array<string,mixed> $transaction Recorded transaction row.
 	 * @return string
@@ -151,14 +150,13 @@ final class AdminNotifications {
 		if ( is_string( $metadata ) ) {
 			$metadata = json_decode( $metadata, true );
 		}
-		$metadata = is_array( $metadata ) ? $metadata : array();
-		$reason   = (string) ( $metadata['billing_reason'] ?? '' );
-		$addon    = ! empty( $metadata['addon'] );
+		$addon = is_array( $metadata ) && ! empty( $metadata['addon'] );
+		$kind  = TransactionRepository::payment_kind( $transaction );
 
-		if ( 'subscription_cycle' === $reason || ! empty( $metadata['renewal'] ) ) {
+		if ( TransactionRepository::KIND_RENEWAL === $kind ) {
 			return $addon ? __( 'Add-on renewal', 'paywallproject' ) : __( 'Renewal', 'paywallproject' );
 		}
-		if ( 'subscription_update' === $reason ) {
+		if ( TransactionRepository::KIND_PLAN_CHANGE === $kind ) {
 			return __( 'Plan change', 'paywallproject' );
 		}
 		return $addon ? __( 'New add-on', 'paywallproject' ) : __( 'New subscription', 'paywallproject' );

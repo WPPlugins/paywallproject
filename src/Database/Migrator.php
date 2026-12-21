@@ -21,7 +21,7 @@ use PaywallProjectAccess\Support\Capabilities;
 final class Migrator {
 
 	public const OPTION  = 'ppaccess_db_version';
-	public const VERSION = '1.24.6';
+	public const VERSION = '1.24.7';
 
 	public const LOCK     = 'ppaccess_db_migrating';
 	public const LOCK_TTL = 60;

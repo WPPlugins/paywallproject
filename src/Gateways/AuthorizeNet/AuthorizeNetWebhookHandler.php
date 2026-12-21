@@ -333,15 +333,9 @@ final class AuthorizeNetWebhookHandler {
 			return;
 		}
 
-		$old_status = $subscriber->status();
 		// If the reader still has paid time remaining, keep pending_cancel until ExpirationCron runs.
-		$new_status = $subscriber->expires_at() > time() ? Subscriber::STATUS_PENDING_CANCEL : Subscriber::STATUS_CANCELED;
-		if ( $old_status === $new_status ) {
-			return;
-		}
-
-		update_user_meta( $user_id, Subscriber::META_STATUS, $new_status );
-		do_action( 'ppaccess_subscriber_status_changed', $user_id, $new_status, $old_status );
+		// set_status() records the history and passes the source every listener expects.
+		$subscriber->set_status( $subscriber->expires_at() > time() ? Subscriber::STATUS_PENDING_CANCEL : Subscriber::STATUS_CANCELED, 'webhook' );
 	}
 
 	/**

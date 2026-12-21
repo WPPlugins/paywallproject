@@ -1746,6 +1746,15 @@ final class LevelsPage extends BasePage {
 				<?php endif; ?>
 			</div>
 		</div>
+		<?php $account_only = null !== $level && $level->addons_account_only; ?>
+		<div class="ppaccess-form-row">
+			<span class="ppaccess-form-row-label" style="font-weight:600"><?php esc_html_e( 'Where to offer them', 'paywallproject' ); ?></span>
+			<div>
+				<label style="display:block;margin-bottom:4px"><input type="radio" name="addons_offer_at" value="checkout" <?php checked( ! $account_only ); ?>> <?php esc_html_e( 'At checkout and in My Account', 'paywallproject' ); ?></label>
+				<label style="display:block"><input type="radio" name="addons_offer_at" value="account" <?php checked( $account_only ); ?>> <?php esc_html_e( 'In My Account only', 'paywallproject' ); ?></label>
+				<p class="description"><?php esc_html_e( 'My Account only keeps checkout short: readers subscribe first and add these later from their account.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
 		</div>
 		<?php
 		$this->close_section();
