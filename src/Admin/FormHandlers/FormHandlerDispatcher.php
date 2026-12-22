@@ -61,6 +61,7 @@ final class FormHandlerDispatcher {
 		RssFeedAccessHandler::class,
 		StripeConnectHandler::class,
 		NewsletterGlueBackfillHandler::class,
+		StripePaymentHistoryHandler::class,
 		MailchimpBackfillHandler::class,
 		CrmBackfillHandler::class,
 		StripeDisconnectHandler::class,
@@ -128,6 +129,11 @@ final class FormHandlerDispatcher {
 			$this->container->factory( NewsletterGlueBackfillStepHandler::class, static fn( Container $c ) => new NewsletterGlueBackfillStepHandler( $c ) );
 		}
 		$this->container->get( NewsletterGlueBackfillStepHandler::class )->register();
+
+		if ( ! $this->container->has( StripePaymentHistoryStepHandler::class ) ) {
+			$this->container->factory( StripePaymentHistoryStepHandler::class, static fn( Container $c ) => new StripePaymentHistoryStepHandler( $c ) );
+		}
+		$this->container->get( StripePaymentHistoryStepHandler::class )->register();
 
 		if ( ! $this->container->has( McpSetupHandler::class ) ) {
 			$this->container->factory( McpSetupHandler::class, static fn( Container $c ) => new McpSetupHandler( $c ) );

@@ -35,10 +35,12 @@ final class TransactionRepository {
 	/**
 	 * Record a transaction.
 	 *
-	 * @param array $data Transaction data.
+	 * @param array $data     Transaction data.
+	 * @param bool  $announce Fire ppaccess_transaction_recorded (admin email, Zapier, CRM, analytics).
+	 *                        False for past payments copied in as history.
 	 * @return int Transaction ID.
 	 */
-	public function record( array $data ): int {
+	public function record( array $data, bool $announce = true ): int {
 		global $wpdb;
 		$data = array_merge(
 			array(
@@ -60,7 +62,7 @@ final class TransactionRepository {
 		}
 		$wpdb->insert( $this->table(), $data );
 		$id = (int) $wpdb->insert_id;
-		if ( $id > 0 ) {
+		if ( $id > 0 && $announce ) {
 			$transaction       = $data;
 			$transaction['id'] = $id;
 			if ( is_string( $transaction['metadata'] ) && '' !== $transaction['metadata'] ) {

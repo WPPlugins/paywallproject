@@ -535,6 +535,7 @@ final class Plugin {
 		$c->factory( FormHandlerDispatcher::class, static fn( Container $cc ) => new FormHandlerDispatcher( $cc ) );
 		$c->factory( AbilitiesModule::class, static fn( Container $cc ) => new AbilitiesModule( $cc ) );
 		$c->factory( ReconcileService::class, static fn( Container $cc ) => new ReconcileService( $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ) ) );
+		$c->factory( \PaywallProjectAccess\Gateways\Stripe\StripePaymentHistoryImport::class, static fn( Container $cc ) => new \PaywallProjectAccess\Gateways\Stripe\StripePaymentHistoryImport( $cc->get( StripeGateway::class ), $cc->get( TransactionRepository::class ) ) );
 		$c->factory( StripeStatusReconciler::class, static fn( Container $cc ) => new StripeStatusReconciler( $cc->get( StripeGateway::class ), $cc->get( AuditLog::class ), $cc->get( LevelRepository::class ) ) );
 		$c->factory(
 			SupportActionService::class,
@@ -687,6 +688,7 @@ final class Plugin {
 		// Notifications + cron tasks.
 		$this->container->get( Slack::class )->register();
 		$this->container->get( Zapier::class )->register();
+		$this->container->get( \PaywallProjectAccess\Gateways\Stripe\StripePaymentHistoryImport::class )->register();
 		// Off by default. Nothing in it runs, and Newsletter Glue is never
 		// contacted, until an administrator switches it on.
 		if ( 1 === (int) $this->container->get( Settings::class )->get( 'newsletter_glue_enabled', 0 ) ) {

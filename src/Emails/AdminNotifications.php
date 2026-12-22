@@ -131,7 +131,8 @@ final class AdminNotifications {
 				'subscriber_url'  => $subscriber_url,
 				'admin_url'       => $subscriber_url, // Legacy alias for the renamed {subscriber_url} tag.
 			),
-			$user_id
+			$user_id,
+			$level_id
 		);
 	}
 
@@ -186,7 +187,7 @@ final class AdminNotifications {
 			return;
 		}
 
-		$this->dispatch( 'admin_subscription_canceled', $this->lifecycle_vars( $user_id ), $user_id );
+		$this->dispatch( 'admin_subscription_canceled', $this->lifecycle_vars( $user_id ), $user_id, (int) get_user_meta( $user_id, Subscriber::META_LEVEL_ID, true ) );
 	}
 
 	/**
@@ -261,7 +262,7 @@ final class AdminNotifications {
 				continue;
 			}
 
-			$this->dispatch( 'admin_subscription_expired', $this->lifecycle_vars( $uid ), $uid );
+			$this->dispatch( 'admin_subscription_expired', $this->lifecycle_vars( $uid ), $uid, $level_id );
 			update_user_meta( $uid, self::EXPIRED_SENT_META, $token . ':' . $expires );
 		}
 	}
@@ -293,10 +294,11 @@ final class AdminNotifications {
 	 * @param string              $template Template key.
 	 * @param array<string,mixed> $vars     Template variables.
 	 * @param int                 $user_id  Related subscriber ID.
+	 * @param int                 $level_id Level the email is about (adds that level's recipients).
 	 * @return void
 	 */
-	private function dispatch( string $template, array $vars, int $user_id ): void {
-		foreach ( $this->emails->admin_recipients() as $to ) {
+	private function dispatch( string $template, array $vars, int $user_id, int $level_id = 0 ): void {
+		foreach ( $this->emails->admin_recipients( $level_id ) as $to ) {
 			$this->emails->send( $template, $to, $vars, $user_id );
 		}
 	}

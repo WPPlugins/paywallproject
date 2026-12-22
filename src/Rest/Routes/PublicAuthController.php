@@ -963,7 +963,7 @@ final class PublicAuthController extends RestController {
 			'surcharge_note' => $note,
 			'subscriber_url' => admin_url( 'admin.php?page=ppaccess-subscriber-detail&user=' . $user_id ),
 		);
-		foreach ( $emails->admin_recipients() as $to ) {
+		foreach ( $emails->admin_recipients( $level ? (int) $level->id : 0 ) as $to ) {
 			$emails->send( 'admin_shipping_changed', $to, $vars, $user_id );
 		}
 	}

@@ -43,6 +43,10 @@ final class SettingsDescriptors {
 					'default'  => '',
 					'sanitize' => 'email_list',
 				),
+				'admin_level_recipients'   => array(
+					'default'  => array(),
+					'sanitize' => 'level_recipients',
+				),
 				'currency'                 => array(
 					'default'  => 'USD',
 					'sanitize' => 'currency',
@@ -1104,6 +1108,7 @@ final class SettingsDescriptors {
 			'int'              => self::clamp_int( (int) $value, $descriptor ),
 			'int_array'        => array_values( array_filter( array_map( 'absint', (array) $value ) ) ),
 			'int_array_unique' => array_values( array_unique( array_filter( array_map( 'absint', (array) $value ) ) ) ),
+			'level_recipients' => \PaywallProjectAccess\Emails\EmailService::sanitize_level_recipients( $value ),
 			'key'              => Sanitize::key_or_default( $value ?? '', (array) ( $descriptor['allowed'] ?? array() ), (string) ( $descriptor['default'] ?? '' ) ),
 			'raw_array'        => (array) $value,
 			'separator'        => self::sanitize_separator( $value, (string) ( $descriptor['default'] ?? '' ), (bool) ( $descriptor['allow_empty'] ?? true ) ),

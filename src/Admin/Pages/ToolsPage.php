@@ -19,6 +19,8 @@ use PaywallProjectAccess\Integrations\Crm\CrmServices;
 use PaywallProjectAccess\Integrations\Mailchimp\MailchimpBackfill;
 use PaywallProjectAccess\Integrations\NewsletterGlue\Backfill as NewsletterGlueBackfill;
 use PaywallProjectAccess\Admin\FormHandlers\NewsletterGlueBackfillStepHandler;
+use PaywallProjectAccess\Admin\FormHandlers\StripePaymentHistoryStepHandler;
+use PaywallProjectAccess\Gateways\Stripe\StripePaymentHistoryImport;
 use PaywallProjectAccess\Admin\FormHandlers\StripeStatusBatchHandler;
 use PaywallProjectAccess\Gateways\Stripe\StripeGateway;
 use PaywallProjectAccess\Subscriptions\LevelRepository;
@@ -135,6 +137,8 @@ final class ToolsPage extends BasePage {
 				</section>
 
 				<?php $this->render_reconcile_payments_card(); ?>
+
+				<?php $this->render_stripe_payment_history_card(); ?>
 
 				<?php if ( $newsletter_glue_on ) : ?>
 					<?php $this->render_newsletter_glue_card(); ?>
@@ -285,6 +289,116 @@ final class ToolsPage extends BasePage {
 			</form>
 		</section>
 		<?php
+	}
+
+	/**
+	 * The "Fetch past payments from Stripe" card, with the progress of the
+	 * current or last run. Shows whenever Stripe is connected.
+	 *
+	 * @return void
+	 */
+	private function render_stripe_payment_history_card(): void {
+		/** @var StripeGateway $stripe */
+		$stripe = $this->container->get( StripeGateway::class );
+		if ( ! $stripe->is_configured() ) {
+			return;
+		}
+		/** @var StripePaymentHistoryImport $import */
+		$import  = $this->container->get( StripePaymentHistoryImport::class );
+		$state   = $import->state();
+		$running = 'running' === ( $state['status'] ?? '' );
+		?>
+		<section class="ppaccess-card ppaccess-tool-card" id="ppaccess-stripe-history-card">
+			<div class="ppaccess-tool-card__heading">
+				<span class="ppaccess-tool-card__icon dashicons dashicons-backup" aria-hidden="true"></span>
+				<h3><?php esc_html_e( 'Fetch past payments from Stripe', 'paywallproject' ); ?></h3>
+			</div>
+			<p class="description">
+				<?php esc_html_e( 'Subscribers you imported keep their Stripe subscriptions, but their earlier payments were never recorded here, so their "Last paid" date stays blank until they renew. This copies each subscriber\'s paid Stripe invoices into Transactions, so "Last paid", payment history and exports fill in. It sends no emails and charges nobody, and payments already recorded are skipped, so you can run it again.', 'paywallproject' ); ?>
+			</p>
+			<?php if ( array() !== $state ) : ?>
+				<p class="description" data-ppaccess-stripe-history="<?php echo $running ? 'running' : 'idle'; ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( StripePaymentHistoryStepHandler::ACTION ) ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: run status, 2: subscribers checked, 3: total subscribers, 4: payments recorded, 5: subscribers Stripe could not be read for. */
+							__( '%1$s: %2$d of %3$d subscribers checked — %4$d payments added, %5$d failed.', 'paywallproject' ),
+							$running ? __( 'Running', 'paywallproject' ) : __( 'Last run', 'paywallproject' ),
+							(int) ( $state['processed'] ?? 0 ),
+							(int) ( $state['total'] ?? 0 ),
+							(int) ( $state['recorded'] ?? 0 ),
+							(int) ( $state['failed'] ?? 0 )
+						)
+					);
+					?>
+				</p>
+				<?php if ( $running ) : ?>
+					<p class="description"><?php esc_html_e( 'It goes fastest with this page open. You can leave: it carries on in the background.', 'paywallproject' ); ?></p>
+					<?php $this->render_stripe_payment_history_script(); ?>
+				<?php endif; ?>
+			<?php endif; ?>
+			<form class="ppaccess-tool-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'ppaccess_stripe_payment_history' ); ?>
+				<input type="hidden" name="action" value="ppaccess_stripe_payment_history">
+				<button class="ppaccess-button" type="submit" <?php disabled( $running ); ?>><?php esc_html_e( 'Fetch past payments', 'paywallproject' ); ?></button>
+			</form>
+		</section>
+		<?php
+	}
+
+	/**
+	 * While past payments are being fetched, run the batches from this page
+	 * one after another and show progress.
+	 *
+	 * @return void
+	 */
+	private function render_stripe_payment_history_script(): void {
+		\PaywallProjectAccess\Support\InlineAssets::script(
+			<<<'PPACCESS_JS'
+		( function () {
+			var line = document.querySelector( '[data-ppaccess-stripe-history="running"]' );
+			if ( ! line ) { return; }
+			var i18n = __PPACCESS_I18N__;
+			var misses = 0;
+			var last = -1;
+			function fill( d ) {
+				var v = [ d.running ? i18n.running : i18n.lastRun, d.processed, d.total, d.recorded, d.failed ];
+				return i18n.line.replace( /%(\d)\$[sd]/g, function ( m, n ) { return String( v[ n - 1 ] ); } );
+			}
+			function step() {
+				var body = new URLSearchParams();
+				body.set( 'action', 'ppaccess_stripe_payment_history_step' );
+				body.set( '_ajax_nonce', line.dataset.nonce );
+				fetch( line.dataset.ajax, { method: 'POST', credentials: 'same-origin', body: body } )
+					.then( function ( r ) { return r.json(); } )
+					.then( function ( res ) {
+						if ( ! res || ! res.success ) { throw new Error( 'failed' ); }
+						misses = 0;
+						line.textContent = fill( res.data );
+						if ( res.data.running ) {
+							// No progress means a background batch holds the lock: wait for it.
+							var moved = res.data.processed !== last;
+							last = res.data.processed;
+							window.setTimeout( step, moved ? 250 : 5000 );
+						} else {
+							window.location.reload();
+						}
+					} )
+					.catch( function () { if ( ++misses < 5 ) { window.setTimeout( step, 3000 ); } } );
+			}
+			step();
+		} )();
+		PPACCESS_JS,
+			array(),
+			array(
+				'__PPACCESS_I18N__' => array(
+					/* translators: 1: run status, 2: subscribers checked, 3: total subscribers, 4: payments recorded, 5: subscribers Stripe could not be read for. */
+					'line'    => __( '%1$s: %2$d of %3$d subscribers checked — %4$d payments added, %5$d failed.', 'paywallproject' ),
+					'running' => __( 'Running', 'paywallproject' ),
+					'lastRun' => __( 'Last run', 'paywallproject' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -1280,6 +1394,7 @@ final class ToolsPage extends BasePage {
 			if ( ! line ) { return; }
 			var i18n = __PPACCESS_I18N__;
 			var misses = 0;
+			var last = -1;
 			function fill( d ) {
 				var v = [ d.running ? i18n.running : i18n.lastRun, d.processed, d.total, d.added, d.updated, d.skipped, d.failed ];
 				return i18n.line.replace( /%(\d)\$[sd]/g, function ( m, n ) { return String( v[ n - 1 ] ); } );
@@ -1295,7 +1410,10 @@ final class ToolsPage extends BasePage {
 						misses = 0;
 						line.textContent = fill( res.data );
 						if ( res.data.running ) {
-							step();
+							// No progress means a background batch holds the lock: wait for it, don't keep asking.
+							var moved = res.data.processed !== last;
+							last = res.data.processed;
+							window.setTimeout( step, moved ? 250 : 5000 );
 						} else {
 							window.location.reload();
 						}

@@ -628,6 +628,48 @@ final class SettingsPage extends BasePage {
 	}
 
 	/**
+	 * "Notifications for certain levels": addresses that get the admin
+	 * notifications only for readers on the levels ticked next to them, on
+	 * top of the addresses above. Saved rows show, plus one empty row to add
+	 * another.
+	 *
+	 * @param Settings $settings Site settings instance.
+	 */
+	private function render_level_recipients( Settings $settings ): void {
+		/** @var \PaywallProjectAccess\Subscriptions\LevelRepository $level_repo */
+		$level_repo = $this->container->get( \PaywallProjectAccess\Subscriptions\LevelRepository::class );
+		$levels     = $level_repo->all();
+		if ( array() === $levels ) {
+			return;
+		}
+		$rows   = \PaywallProjectAccess\Emails\EmailService::sanitize_level_recipients( $settings->get( 'admin_level_recipients', array() ) );
+		$rows[] = array(
+			'email'  => '',
+			'levels' => array(),
+		);
+		?>
+		<div class="ppaccess-form-row">
+			<label><?php esc_html_e( 'Notifications for certain levels', 'paywallproject' ); ?></label>
+			<div>
+				<input type="hidden" name="admin_level_recipients" value="">
+				<?php foreach ( $rows as $i => $row ) : ?>
+					<fieldset class="ppaccess-level-recipient" style="margin-bottom:12px">
+						<legend class="screen-reader-text"><?php esc_html_e( 'Recipient', 'paywallproject' ); ?></legend>
+						<input type="email" class="regular-text" name="admin_level_recipients[<?php echo (int) $i; ?>][email]" value="<?php echo esc_attr( $row['email'] ); ?>" placeholder="<?php esc_attr_e( 'name@example.com', 'paywallproject' ); ?>" aria-label="<?php esc_attr_e( 'Email address', 'paywallproject' ); ?>">
+						<div style="margin-top:4px">
+							<?php foreach ( $levels as $level ) : ?>
+								<label style="display:inline-block;margin-right:12px"><input type="checkbox" name="admin_level_recipients[<?php echo (int) $i; ?>][levels][]" value="<?php echo (int) $level->id; ?>" <?php checked( in_array( (int) $level->id, $row['levels'], true ) ); ?>> <?php echo esc_html( $level->name ); ?></label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php endforeach; ?>
+				<p class="description"><?php esc_html_e( 'Each address here gets the admin notifications (payments, new subscribers, cancellations, expirations, gifts and address changes) only for readers on the levels ticked beside it. The addresses above keep getting them for every level. Emails switched off under Emails go to nobody. To remove an address, clear it and save.', 'paywallproject' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Render the General settings tab (email defaults, currency options).
 	 *
 	 * @param Settings $settings Site settings instance.
@@ -651,6 +693,7 @@ final class SettingsPage extends BasePage {
 				<p class="description"><?php esc_html_e( 'Separate multiple addresses with commas. Leave blank to use the site admin email.', 'paywallproject' ); ?></p>
 			</div>
 		</div>
+		<?php $this->render_level_recipients( $settings ); ?>
 		<h2 class="ppaccess-section-heading"><?php esc_html_e( 'Currency options', 'paywallproject' ); ?></h2>
 		<div class="ppaccess-form-row">
 			<label for="currency"><?php esc_html_e( 'Currency', 'paywallproject' ); ?></label>

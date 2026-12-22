@@ -897,11 +897,8 @@ final class Gifts {
 	 * @param array<string,mixed> $gift Gift subscription row.
 	 */
 	private function send_admin_email( array $gift ): void {
-		$setting = (string) $this->settings->get( 'admin_notification_email', '' );
-		$raw     = '' !== $setting ? $setting : (string) get_option( 'admin_email', '' );
-		$emails  = array_filter( array_map( 'sanitize_email', array_map( 'trim', explode( ',', $raw ) ) ) );
-		$vars    = $this->email_vars( $gift );
-		foreach ( $emails as $to ) {
+		$vars = $this->email_vars( $gift );
+		foreach ( $this->emails->admin_recipients( (int) ( $gift['level_id'] ?? 0 ) ) as $to ) {
 			$this->emails->send( 'admin_gift_subscription', $to, $vars );
 		}
 	}

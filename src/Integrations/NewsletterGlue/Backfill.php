@@ -57,6 +57,15 @@ final class Backfill {
 	private const PAGE = 200;
 
 	/**
+	 * People every batch finishes before it may stop for time, so a site where
+	 * each person is slow still moves at least this far per batch (the old
+	 * fixed batch size), however long they take.
+	 *
+	 * @var int
+	 */
+	private const MIN_PEOPLE = 20;
+
+	/**
 	 * A lock older than this belongs to a batch that died: take it over.
 	 *
 	 * @var int
@@ -69,11 +78,14 @@ final class Backfill {
 	 * @param SubscriberSync $sync  Subscriber sync.
 	 * @param SyncQueue      $queue Sync queue, for retries.
 	 * @param \Closure|null  $clock Seconds now, for tests. Null uses microtime().
+	 * @param \Closure|null  $ids   People after an ID, for tests: fn( int $after, int $limit ): int[]
+	 *                              ($limit -1 for all). Null queries the database.
 	 */
 	public function __construct(
 		private readonly SubscriberSync $sync,
 		private readonly SyncQueue $queue,
-		private readonly ?\Closure $clock = null
+		private readonly ?\Closure $clock = null,
+		private readonly ?\Closure $ids = null
 	) {}
 
 	/**
@@ -98,8 +110,9 @@ final class Backfill {
 			self::OPTION,
 			array(
 				'status'     => 'running',
-				'total'      => count( $this->user_ids( -1, 0 ) ),
+				'total'      => $this->count_people(),
 				'processed'  => 0,
+				'last_id'    => 0,
 				'added'      => 0,
 				'updated'    => 0,
 				'skipped'    => 0,
@@ -146,10 +159,12 @@ final class Backfill {
 
 		$started = $this->now();
 		$done    = false;
+		$count   = 0;
+		$after   = $this->resume_point( $state );
 
 		try {
-			while ( ! $done && $this->now() - $started < self::TIME_LIMIT ) {
-				$ids  = $this->user_ids( self::PAGE, (int) $state['processed'] );
+			while ( ! $done && ! $this->out_of_time( $started, $count ) ) {
+				$ids  = $this->user_ids_after( $after, self::PAGE );
 				$done = count( $ids ) < self::PAGE;
 
 				foreach ( $ids as $user_id ) {
@@ -162,9 +177,12 @@ final class Backfill {
 						$this->queue->retry_or_give_up( (int) $user_id, 0, $result['retry'], $result['message'] );
 					}
 					++$state['processed'];
+					++$count;
+					$after            = (int) $user_id;
+					$state['last_id'] = $after;
 
 					// Out of time mid-page: the rest of it is the next batch's.
-					if ( $this->now() - $started >= self::TIME_LIMIT ) {
+					if ( $this->out_of_time( $started, $count ) ) {
 						$done = false;
 						break 2;
 					}
@@ -268,34 +286,67 @@ final class Backfill {
 	}
 
 	/**
-	 * IDs of everyone with a subscription status or a group seat, oldest first
-	 * so paging by offset stays stable while new people subscribe.
+	 * Whether a batch that started at $started and has synced $count people should stop.
 	 *
-	 * @param int $number Page size, or -1 for all.
-	 * @param int $offset Offset.
+	 * @param float $started Batch start.
+	 * @param int   $count   People synced in this batch.
+	 * @return bool
+	 */
+	private function out_of_time( float $started, int $count ): bool {
+		return $count >= self::MIN_PEOPLE && $this->now() - $started >= self::TIME_LIMIT;
+	}
+
+	/**
+	 * The ID the next batch starts after. A run started before runs kept
+	 * last_id only counted people, so find who the count reached.
+	 *
+	 * @param array<string,int|string> $state Progress.
+	 * @return int
+	 */
+	private function resume_point( array $state ): int {
+		if ( isset( $state['last_id'] ) ) {
+			return (int) $state['last_id'];
+		}
+		$processed = (int) ( $state['processed'] ?? 0 );
+		if ( $processed <= 0 ) {
+			return 0;
+		}
+		$ids = $this->user_ids_after( 0, $processed );
+		return array() === $ids ? 0 : (int) end( $ids );
+	}
+
+	/**
+	 * How many people the run covers.
+	 *
+	 * @return int
+	 */
+	private function count_people(): int {
+		if ( null !== $this->ids ) {
+			return count( ( $this->ids )( 0, -1 ) );
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One count when an admin starts the sync.
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT m.user_id) FROM %i m INNER JOIN %i u ON u.ID = m.user_id WHERE m.meta_key IN (%s, %s)', $wpdb->usermeta, $wpdb->users, Subscriber::META_STATUS, GroupAccount::USER_META_ROLE ) );
+	}
+
+	/**
+	 * IDs of everyone with a subscription status or a group seat after $after,
+	 * lowest first. Paged by ID rather than offset, straight from the meta_key
+	 * index: get_users() with an OR meta query and an offset counted every
+	 * matching user on each page, which on a big site took seconds a page and
+	 * slowed the whole site.
+	 *
+	 * @param int $after Last ID already done.
+	 * @param int $limit How many.
 	 * @return int[]
 	 */
-	private function user_ids( int $number, int $offset ): array {
-		$ids = get_users(
-			array(
-				'fields'     => 'ID',
-				'number'     => $number,
-				'offset'     => $offset,
-				'orderby'    => 'ID',
-				'order'      => 'ASC',
-				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One admin-triggered backfill, paged.
-					'relation' => 'OR',
-					array(
-						'key'     => Subscriber::META_STATUS,
-						'compare' => 'EXISTS',
-					),
-					array(
-						'key'     => GroupAccount::USER_META_ROLE,
-						'compare' => 'EXISTS',
-					),
-				),
-			)
-		);
+	private function user_ids_after( int $after, int $limit ): array {
+		if ( null !== $this->ids ) {
+			return array_map( 'intval', ( $this->ids )( $after, $limit ) );
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One admin-triggered backfill, paged by ID.
+		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT m.user_id FROM %i m INNER JOIN %i u ON u.ID = m.user_id WHERE m.meta_key IN (%s, %s) AND m.user_id > %d ORDER BY m.user_id ASC LIMIT %d', $wpdb->usermeta, $wpdb->users, Subscriber::META_STATUS, GroupAccount::USER_META_ROLE, $after, $limit ) );
 		return array_map( 'intval', (array) $ids );
 	}
 }

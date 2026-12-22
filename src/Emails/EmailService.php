@@ -261,15 +261,54 @@ final class EmailService {
 	 *
 	 * Reads the plugin's "Admin notification email(s)" setting (comma
 	 * separated, supports multiple addresses) and falls back to the WordPress
-	 * site admin_email. Returns sanitized, de-duplicated addresses.
+	 * site admin_email. When the email is about a reader on a level, the
+	 * addresses set to hear about that level ("Notifications for certain
+	 * levels") are added. Returns sanitized, de-duplicated addresses.
 	 *
+	 * @param int $level_id Level the email is about; 0 when none.
 	 * @return string[]
 	 */
-	public function admin_recipients(): array {
+	public function admin_recipients( int $level_id = 0 ): array {
 		$setting = (string) $this->settings->get( 'admin_notification_email', '' );
 		$raw     = '' !== $setting ? $setting : (string) get_option( 'admin_email', '' );
 		$emails  = array_filter( array_map( 'sanitize_email', array_map( 'trim', explode( ',', $raw ) ) ) );
-		return array_values( array_unique( $emails ) );
+		if ( $level_id > 0 ) {
+			foreach ( self::sanitize_level_recipients( $this->settings->get( 'admin_level_recipients', array() ) ) as $row ) {
+				if ( in_array( $level_id, $row['levels'], true ) ) {
+					$emails[] = $row['email'];
+				}
+			}
+		}
+		$seen = array();
+		foreach ( $emails as $email ) {
+			$seen[ strtolower( $email ) ] ??= $email;
+		}
+		return array_values( $seen );
+	}
+
+	/**
+	 * Clean the "Notifications for certain levels" rows: an address and the
+	 * levels it hears about. Rows missing either are dropped.
+	 *
+	 * @param mixed $value Rows as posted or stored.
+	 * @return array<int,array{email:string,levels:int[]}>
+	 */
+	public static function sanitize_level_recipients( mixed $value ): array {
+		$rows = array();
+		foreach ( is_array( $value ) ? $value : array() as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$email  = sanitize_email( trim( (string) ( $row['email'] ?? '' ) ) );
+			$levels = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $row['levels'] ?? array() ) ) ) ) );
+			if ( '' !== $email && array() !== $levels ) {
+				$rows[] = array(
+					'email'  => $email,
+					'levels' => $levels,
+				);
+			}
+		}
+		return $rows;
 	}
 
 	/**

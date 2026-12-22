@@ -227,9 +227,7 @@ final class WelcomeEmail {
 			return;
 		}
 
-		$setting = (string) $this->settings->get( 'admin_notification_email', '' );
-		$raw     = '' !== $setting ? $setting : (string) get_option( 'admin_email', '' );
-		$emails  = array_filter( array_map( 'sanitize_email', array_map( 'trim', explode( ',', $raw ) ) ) );
+		$emails = $this->emails->admin_recipients( $level_id );
 		if ( empty( $emails ) ) {
 			return;
 		}

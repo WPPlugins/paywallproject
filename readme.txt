@@ -4,7 +4,7 @@ Tags: paywall, subscriptions, stripe, memberships, publishers
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 4.11.0
+Stable tag: 4.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -132,6 +132,11 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 
 == Changelog ==
 
+= 4.11.1 =
+* Feature: Fetch past payments from Stripe — a new Tools card copies the paid Stripe invoices of readers' subscriptions into Transactions, so "Last paid", payment history and exports fill in for readers you imported. It sends no emails, charges nobody and skips payments already recorded, so it's safe to run again.
+* Feature: Notifications for certain levels — under Settings → General, add an email address and tick levels. That address gets the admin notifications (payments, new subscribers, cancellations, expirations, gifts and address changes) only for readers on those levels, alongside your main admin addresses.
+* Fix: Newsletter Glue "Sync all subscribers" was very slow on large sites in 4.11.0 and could slow the site down. Each batch now covers many more people.
+
 = 4.11.0 =
 * Feature: Last paid on Subscribers — a new column shows when each reader last paid, with a New or Renewed badge for a week, and sorts newest first. Existing columns and sorting stay as they were, any column can be hidden from Screen Options, and export templates can sort by last payment and include it as a column.
 * Feature: Add-ons in My Account only — a level can offer its add-ons from My Account only, keeping checkout short. Set it per level under Add-ons at checkout → Where to offer them.
@@ -153,11 +158,3 @@ Visit [paywallproject.com](https://www.paywallproject.com/) for guides and suppo
 * Fix: A free level claimed from its sign-up link now sends the `subscriber.created` webhook.
 * Fix: A gift code meant for someone else, or already used, no longer cancels the signed-in member’s plan or changes their address. A gift refunded in full before it’s redeemed is canceled.
 * Fix: The admin “Payment received” email for a gift purchase shows the buyer’s email instead of `{user_email}`.
-
-= 4.8.0 =
-* Feature: Newsletter Glue ESP (Beta): on sites that send with Newsletter Glue’s new ESP, each reader’s status (free, active, payment failed, expired or canceled), plan and expiry date are kept on their Newsletter Glue profile, so paying members join “Paying members only” newsletters and leave them when they stop paying. No list or segments to set up. Sites without it work as before.
-* Fix: Group invite links now sign the new member in and open My Account, and the welcome email links to the Account page set under Settings → Pages.
-* Fix: A group owner with no plan of their own opens My Account on their group, without an empty subscriptions tab.
-* Fix: Only the group owner can resend an invite, and only to someone still invited to that group. In wp-admin, an invite that couldn’t be sent now shows an error.
-* Fix: The promo bar settings show on the Products page before you add your first product.
-* Fix: The Renewal reminder email no longer lists the unused `{renewal_amount}` merge tag, and settings text fields no longer overflow on narrow screens.
